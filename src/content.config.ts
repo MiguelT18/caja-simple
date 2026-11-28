@@ -13,6 +13,10 @@ const novedades = defineCollection({
     summary: z.string().max(120),
     /** Quién la ve: «dueña» (tiene un negocio), «empleada» (trabaja en uno) o «todos». */
     para: z.enum(["todos", "dueña", "empleada"]).default("todos"),
+    /** Versión de la app en que sale (x.y.z, la de package.json; ver AGENTS.md › Versiones y novedades). */
+    version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    /** Qué es: función nueva, mejora o arreglo. */
+    tipo: z.enum(["nuevo", "mejora", "arreglo"]).default("nuevo"),
   }),
 });
 

@@ -24,6 +24,9 @@ describe("notificationHref", () => {
     expect(notificationHref(note("plan_expiring"), [owner])).toBe("/app/tienda/plan");
     expect(notificationHref(note("ownership"), [employee])).toBe("/app/tienda/sucursales/centro/registrar-venta");
   });
+  it("una versión nueva lleva a su sección en Novedades, aunque no estés en ningún negocio", () => {
+    expect(notificationHref(note("app_release", { businessId: undefined, data: { version: "0.2.1" } } as Partial<Notification>), [])).toBe("/app/novedades#v0.2.1");
+  });
   it("un gasto o un retiro del equipo lleva a Gastos de la sucursal", () => {
     expect(notificationHref(note("expense_added"), [owner])).toBe("/app/tienda/sucursales/centro/gastos");
     expect(notificationHref(note("cash_withdrawal"), [owner])).toBe("/app/tienda/sucursales/centro/gastos");

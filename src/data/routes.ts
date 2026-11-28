@@ -24,6 +24,8 @@ export const colorAt = (index: number) => `var(--color-branch-${(index % 6) + 1}
  * negocio, según el rol. Sin un negocio donde estés (una invitación sin aceptar), no lleva a ningún lado.
  */
 export function notificationHref(n: Notification, memberships: Membership[]): string | undefined {
+  // Una versión nueva de la app no es de ningún negocio: lleva a su sección en Novedades.
+  if (n.kind === "app_release") return `/app/novedades#v${n.data.version}`;
   const m = memberships.find((x) => x.business.id === n.businessId);
   if (!m) return undefined;
   const branch = m.branches.find((b) => b.id === n.branchId);

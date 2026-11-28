@@ -13,11 +13,11 @@ const latest = path !== "/app/novedades" && !path.endsWith("/registrar-venta") &
 
 {
   latest ? (
-    <aside class="news-banner" aria-label="Novedades de la app" data-news-banner data-latest={notes[0].date}>
+    <aside class="news-banner" aria-label="Novedades de la app" data-news-banner data-latest={notes[0].version}>
       <Megaphone size={18} stroke-width={1.75} aria-hidden="true" />
       <p>
         <strong>Novedad:</strong> {latest.summary}{" "}
-        <a href="/app/novedades" class="news-link">
+        <a href={`/app/novedades#v${notes[0].version}`} class="news-link">
           {unseen.length > 1 ? `Ver las ${unseen.length} novedades` : "Ver novedades"}
         </a>
       </p>

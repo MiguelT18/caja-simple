@@ -1,88 +1,328 @@
 ---
-// Novedades de la app: las notas de src/content/novedades/ para los roles de la persona, de la más nueva a la más vieja.
-// Entrar las marca como vistas (cookie NEWS_SEEN_COOKIE); la franja y el «Nuevo» del menú se apagan (NewsBanner).
+// Novedades de la app: las notas de src/content/novedades/ para los roles de la persona, juntas por versión (la más nueva arriba).
+// Entrar las marca como vistas (cookie NEWS_SEEN_COOKIE con la versión); la franja y el «Nuevo» del menú se apagan (NewsBanner).
+// La franja, la campana y el push enlazan a #v{versión}.
 import { render } from "astro:content";
+import { ChevronDown, Megaphone, Sparkles, TrendingUp, Wrench } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
 import Layout from "@/layouts/Layout.astro";
 import { myNews, NEWS_SEEN_COOKIE } from "@/data/queries";
 import { longDate } from "@/lib/dates";
+import { groupByVersion } from "@/lib/news";
 
 const { notes, unseen } = await myNews(Astro.locals, Astro.cookies);
-if (notes[0]) Astro.cookies.set(NEWS_SEEN_COOKIE, notes[0].date, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+if (notes[0]) Astro.cookies.set(NEWS_SEEN_COOKIE, notes[0].version, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
 const fresh = new Set(unseen.map((n) => n.id));
 const rendered = await Promise.all(notes.map(async (n) => ({ ...n, Content: (await render(n.entry)).Content })));
+const releases = groupByVersion(rendered);
+
+// El tipo va escrito; el ícono y su color solo acompañan.
+const KINDS = {
+  nuevo: { label: "Función nueva", icon: Sparkles },
+  mejora: { label: "Mejora", icon: TrendingUp },
+  arreglo: { label: "Arreglo", icon: Wrench },
+};
+const plural = (n: number) => (n === 1 ? "1 cambio" : `${n} cambios`);
 ---
 
 <Layout title="Novedades">
-  <PageHeader title="Novedades" description="Lo nuevo y lo que mejoramos en Caja Simple." />
+  <PageHeader title="Novedades" description="Lo nuevo de Caja Simple, versión por versión." />
 
   {
-    rendered.length === 0 ? (
-      <p class="card empty-state">Todavía no hay novedades. Cuando cambiemos algo, te lo contamos aquí.</p>
+    releases.length === 0 ? (
+      <div class="card empty">
+        <Megaphone size={24} stroke-width={1.75} aria-hidden="true" />
+        <p>Todavía no hay novedades. Cuando cambiemos algo, te lo contamos aquí.</p>
+      </div>
     ) : (
-      <ol class="news" role="list">
-        {rendered.map(({ id, title, date, Content }) => (
-          <li>
-            <article class="card note" aria-labelledby={`note-${id}`}>
-              <header class="note-head">
-                <time datetime={date} class="note-date">{longDate(date)}</time>
-                {fresh.has(id) && <span class="chip chip-live">Nuevo</span>}
-              </header>
-              <h2 id={`note-${id}`}>{title}</h2>
-              <div class="note-body">
-                <Content />
-              </div>
-            </article>
-          </li>
+      <div class="releases">
+        {releases.map((r, i) => (
+          <section class="release" id={`v${r.version}`} aria-labelledby={`h-v${r.version}`}>
+            <header class="release-head">
+              <h2 id={`h-v${r.version}`}>
+                <span class="release-word">Versión</span> <span class="num">{r.version}</span>
+              </h2>
+              <p class="release-meta">
+                <time datetime={r.date}>{longDate(r.date)}</time>
+                <span>{plural(r.notes.length)}</span>
+              </p>
+              {(i === 0 || r.notes.some((n) => fresh.has(n.id))) && (
+                <p class="release-chips">
+                  {r.notes.some((n) => fresh.has(n.id)) && <span class="chip chip-new">Nuevo</span>}
+                  {i === 0 && <span class="chip chip-neutral">Actual</span>}
+                </p>
+              )}
+            </header>
+
+            <ol class="changes" role="list">
+              {r.notes.map(({ id, title, summary, tipo, Content }) => {
+                const kind = KINDS[tipo] ?? KINDS.nuevo;
+                return (
+                  <li class="change" data-kind={tipo}>
+                    <span class="change-art" aria-hidden="true">
+                      <kind.icon size={20} stroke-width={1.75} />
+                    </span>
+                    <article class="change-text" aria-labelledby={`note-${id}`}>
+                      <p class="change-kind">{kind.label}</p>
+                      <h3 id={`note-${id}`}>{title}</h3>
+                      <p class="change-summary">{summary}</p>
+                      <details class="change-more">
+                        <summary>
+                          Cómo funciona
+                          <ChevronDown size={16} stroke-width={1.75} aria-hidden="true" />
+                        </summary>
+                        <div class="change-body">
+                          <Content />
+                        </div>
+                      </details>
+                    </article>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
         ))}
-      </ol>
+      </div>
     )
   }
 </Layout>
 
 <style>
-  .news {
+  .releases {
+    container-type: inline-size;
+    display: grid;
+    gap: 3rem;
+    max-width: 60rem;
+  }
+
+  /* La versión a la izquierda, fija mientras se leen sus cambios; en angosto, encima. */
+  .release {
     display: grid;
     gap: 1rem;
-    max-width: 44rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    scroll-margin-top: 1.5rem;
   }
 
-  .note {
+  @container (min-width: 44rem) {
+    .release {
+      grid-template-columns: 13rem minmax(0, 1fr);
+      gap: 2rem;
+      align-items: start;
+    }
+
+    .release-head {
+      position: sticky;
+      top: 1.5rem;
+    }
+  }
+
+  .release-head {
     display: grid;
-    gap: 0.5rem;
-    padding: 1.25rem;
+    gap: 0.375rem;
+    justify-items: start;
   }
 
-  .note-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
+  .release h2 {
+    margin: 0;
+    font-size: var(--text-3xl);
+    line-height: var(--text-3xl-lh);
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.03em;
   }
 
-  .note-date {
+  .release-word {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    font-weight: var(--font-semibold);
+    letter-spacing: 0;
+  }
+
+  .release-meta {
+    display: grid;
+    margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     line-height: var(--text-sm-lh);
   }
 
-  .note h2 {
+  .release-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin: 0.25rem 0 0;
+  }
+
+  .chip-new {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-weight: var(--font-bold);
+  }
+
+  /* Los cambios de una versión: una sola superficie con filas, sin tarjeta por nota. */
+  .changes {
+    display: grid;
+    margin: 0;
+    padding: 0.5rem;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-muted);
+    list-style: none;
+  }
+
+  .change {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  @container (max-width: 30rem) {
+    .changes {
+      padding: 0.25rem;
+    }
+
+    .change {
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+      gap: 0.75rem;
+      padding: 0.875rem 0.75rem;
+    }
+
+    .change-art {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+  }
+
+  .change + .change {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .change-art {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.625rem;
+    background: var(--art-bg);
+    color: var(--art-fg);
+  }
+
+  .change[data-kind="nuevo"] {
+    --art-bg: var(--color-info-soft);
+    --art-fg: var(--color-info);
+  }
+
+  .change[data-kind="mejora"] {
+    --art-bg: var(--color-income-soft);
+    --art-fg: var(--color-income);
+  }
+
+  .change[data-kind="arreglo"] {
+    --art-bg: var(--color-warning-soft);
+    --art-fg: var(--color-warning);
+  }
+
+  .change-text {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .change-kind {
+    margin: 0;
+    color: var(--art-fg);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--font-bold);
+  }
+
+  .change h3 {
     margin: 0;
     font-size: var(--text-lg);
     line-height: var(--text-lg-lh);
-    font-weight: var(--font-semibold);
+    font-weight: var(--font-bold);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
   }
 
-  .note-body :global(p) {
+  .change-summary {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    max-width: 60ch;
+  }
+
+  .change-more {
+    margin-top: 0.375rem;
+  }
+
+  .change-more summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    margin-left: -0.5rem;
+    border-radius: 0.375rem;
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    font-weight: var(--font-bold);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .change-more summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .change-more summary:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .change-more summary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .change-more summary :global(svg) {
+    transition: rotate 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .change-more[open] summary :global(svg) {
+    rotate: 180deg;
+  }
+
+  .change-body {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 65ch;
+    padding-top: 0.25rem;
+    color: var(--color-text);
+  }
+
+  .change-body :global(p) {
     margin: 0;
   }
 
-  .note-body {
+  .empty {
     display: grid;
+    justify-items: center;
     gap: 0.75rem;
-    color: var(--color-text);
+    max-width: 36rem;
+    padding: 2.5rem 1.5rem;
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .empty p {
+    margin: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .change-more summary :global(svg) {
+      transition: none;
+    }
   }
 </style>

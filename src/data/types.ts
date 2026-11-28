@@ -336,6 +336,7 @@ export type Notification = {
   | { kind: "shift_change"; data: { person: string; business: string; branch: string; from: string | null; to: string } }
   | { kind: "plan_expiring"; data: { business: string; plan: string; until: string; days: number; trial?: boolean } }
   | { kind: "plan_expired"; data: { business: string; plan: string; trial?: boolean } }
+  | { kind: "app_release"; data: { version: string; summary: string; count: number } }
   | {
       kind: "reopen_request";
       requestId: string;

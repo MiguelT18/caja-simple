@@ -1,5 +1,5 @@
 ---
-import { AlarmClock, ArrowLeftRight, Bell, BellOff, CalendarClock, CheckCheck, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, Clock, Crown, HandCoins, Hourglass, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, RotateCcw, Trash2, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet, X } from "@lucide/astro";
+import { AlarmClock, ArrowLeftRight, Bell, BellOff, CalendarClock, CheckCheck, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, Clock, Crown, HandCoins, Hourglass, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, RotateCcw, Sparkles, Trash2, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet, X } from "@lucide/astro";
 import type { HTMLAttributes } from "astro/types";
 import { branchColor, branchImages, inbox, myBusinesses, notificationHref } from "@/data/queries";
 import type { Notification } from "@/data/types";
@@ -114,6 +114,12 @@ function describe(n: Notification) {
         title: `${n.data.person} pide reabrir el turno ${n.data.shift.toLowerCase()} ${dayOf(n.data.date)}`,
         detail: [n.data.branch, n.data.reason && `«${n.data.reason}»`].filter(Boolean).join(" · "),
         tone: n.pending ? "warning" : undefined,
+      };
+    case "app_release":
+      return {
+        icon: Sparkles,
+        title: `Salió la versión ${n.data.version} de Caja Simple`,
+        detail: n.data.count > 1 ? `${n.data.summary} Y ${n.data.count - 1} ${n.data.count === 2 ? "novedad más" : "novedades más"}` : n.data.summary,
       };
     case "ownership":
       return { icon: Crown, title: `Ahora eres la dueña de ${n.data.business}`, detail: `${n.data.person} te pasó la propiedad del negocio` };
