@@ -1,5 +1,5 @@
 ---
-import { BriefcaseBusiness, Focus, GripVertical, Store } from "@lucide/astro";
+import { BriefcaseBusiness, GripVertical, ListChevronsDownUp, ListChevronsUpDown, Store } from "@lucide/astro";
 import type { Branch, User } from "../data/types";
 import { NAV_ORDER_COOKIE, SHIFT_MODE_COOKIE, appNav, applyNavOrder } from "../data/navigation";
 import { branchColor, branchHref, branchImages, branchSections, businessHref, entryHref, founderPromo, myAffiliate, myBusinesses, myNews, type Membership } from "../data/queries";
@@ -29,7 +29,11 @@ const promo = freeOwned && !currentPath.endsWith("/plan") && !currentPath.includ
 // Novedades sin ver: «Nuevo» en el menú y punto en el ícono de UserCard (NewsBanner los apaga sin recargar).
 const hasNews = currentPath !== "/app/novedades" && (await myNews(Astro.locals, Astro.cookies)).unseen.length > 0;
 const shiftMode = !!branch && Astro.cookies.get(SHIFT_MODE_COOKIE)?.value === "1";
-const navSections = applyNavOrder(appNav(m, branch, !!myAffiliate(Astro.locals), shiftMode), Astro.cookies.get(NAV_ORDER_COOKIE)?.value);
+const navOrder = Astro.cookies.get(NAV_ORDER_COOKIE)?.value;
+const affiliate = !!myAffiliate(Astro.locals);
+// En una sucursal van los dos menús (completo y modo turno), el otro oculto: el botón cambia de uno a otro al instante.
+const navModes = (branch ? [false, true] : [false]).map((turno) => ({ turno, sections: applyNavOrder(appNav(m, branch, affiliate, turno), navOrder) }));
+const shiftTitles = { on: "Modo turno: muestra el menú completo", off: "Modo turno: solo Vender, Hoy, Inventario y Turnos" };
 
 const businessOptions = myBusinesses(Astro.locals).map((other) => ({
   label: other.business.name,
@@ -82,11 +86,15 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
             class="icon-btn shift-mode"
             aria-pressed={shiftMode ? "true" : "false"}
             aria-label="Modo turno"
-            title={shiftMode ? "Modo turno: muestra el menú completo" : "Modo turno: solo Vender, Hoy, Inventario y Turnos"}
+            title={shiftMode ? shiftTitles.on : shiftTitles.off}
             data-shift-mode
+            data-title-on={shiftTitles.on}
+            data-title-off={shiftTitles.off}
             data-hoy={branchHref(m!.business, branch, "hoy")}
           >
-            <Focus size={20} stroke-width={1.75} aria-hidden="true" />
+            {/* El ícono dice qué hace el clic: con el menú completo, achicarlo; en modo turno, desplegarlo (CSS según aria-pressed). */}
+            <ListChevronsDownUp class="mode-off" size={20} stroke-width={1.75} aria-hidden="true" />
+            <ListChevronsUpDown class="mode-on" size={20} stroke-width={1.75} aria-hidden="true" />
           </button>
         )
       }
@@ -121,29 +129,33 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
     }
     <nav class="sidebar-nav" aria-label="Navegación principal">
       {
-        navSections.map(({ key, title, items }, index) => (
-          <div class="nav-section">
-            <p class="nav-section-title" id={`nav-section-${index}`}>
-              {title}
-            </p>
-            <ul aria-labelledby={`nav-section-${index}`} class="nav-sortable" data-nav-section={key}>
-              {items.map(({ id, label, href, icon: Icon }, i) => (
-                <li data-nav-id={id}>
-                  <a
-                    href={href}
-                    class="nav-link"
-                    data-astro-prefetch
-                    aria-current={currentPath === href || (id === "catalogo" && currentPath.startsWith(`${href}/`)) ? "page" : undefined}
-                    aria-describedby={i === 0 ? "nav-reorder-hint" : undefined}
-                  >
-                    <Icon size={18} stroke-width={1.75} />
-                    {label}
-                    {id === "novedades" && hasNews && <span class="chip chip-live nav-new" data-news-dot>Nuevo</span>}
-                    <GripVertical class="nav-grip" size={16} stroke-width={1.75} aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
+        navModes.map(({ turno, sections }) => (
+          <div class="nav-mode" data-nav-mode={turno ? "turno" : "completo"} hidden={turno !== shiftMode}>
+            {sections.map(({ key, title, items }, index) => (
+              <div class="nav-section">
+                <p class="nav-section-title" id={`nav-section-${turno ? "t" : "c"}${index}`}>
+                  {title}
+                </p>
+                <ul aria-labelledby={`nav-section-${turno ? "t" : "c"}${index}`} class="nav-sortable" data-nav-section={key}>
+                  {items.map(({ id, label, href, icon: Icon }, i) => (
+                    <li data-nav-id={id}>
+                      <a
+                        href={href}
+                        class="nav-link"
+                        data-astro-prefetch
+                        aria-current={currentPath === href || (id === "catalogo" && currentPath.startsWith(`${href}/`)) ? "page" : undefined}
+                        aria-describedby={i === 0 ? "nav-reorder-hint" : undefined}
+                      >
+                        <Icon size={18} stroke-width={1.75} />
+                        {label}
+                        {id === "novedades" && hasNews && <span class="chip chip-live nav-new" data-news-dot>Nuevo</span>}
+                        <GripVertical class="nav-grip" size={16} stroke-width={1.75} aria-hidden="true" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         ))
       }
@@ -205,7 +217,7 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // Las secciones del menú: se atan al cargar y otra vez cuando el Modo turno las cambia (sin recargar la página).
+    // Las secciones del menú (las de los dos modos): se atan una vez al cargar.
     function bindNav(nav: HTMLElement) {
     // Orden del menú elegido por la persona: se guarda en una cookie para que el servidor ya lo pinte ordenado.
     const lists = nav.querySelectorAll<HTMLUListElement>(".nav-sortable");
@@ -216,7 +228,8 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
       try {
         order = JSON.parse(decodeURIComponent(document.cookie.match(/(?:^|; )nav-order=([^;]*)/)?.[1] ?? "{}"));
       } catch {}
-      for (const list of lists) order[list.dataset.navSection!] = [...list.children].map((li) => (li as HTMLElement).dataset.navId!);
+      // Solo el menú que se ve: el del otro modo tiene las mismas secciones.
+      for (const list of [...lists].filter((l) => !l.closest("[hidden]"))) order[list.dataset.navSection!] = [...list.children].map((li) => (li as HTMLElement).dataset.navId!);
       document.cookie = `nav-order=${encodeURIComponent(JSON.stringify(order))}; path=/; max-age=31536000; samesite=lax`;
     }
 
@@ -253,36 +266,19 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
     nav.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setOpen(false)));
     }
 
-    // Modo turno: si la página sigue en el menú, cambia solo el menú (y la clave persistKey, para que al navegar se
-    // conserve); el contenido no se vuelve a cargar. Al activarlo en una página que no está en el menú corto, va a Hoy.
-    root.querySelector<HTMLButtonElement>("[data-shift-mode]")?.addEventListener("click", async (event) => {
+    // Modo turno: cambia al instante entre los dos menús que ya están en la página (y la clave persistKey, para que al
+    // navegar se conserve). Al activarlo en una página que no está en el menú corto, va a Hoy.
+    root.querySelector<HTMLButtonElement>("[data-shift-mode]")?.addEventListener("click", (event) => {
       const button = event.currentTarget as HTMLButtonElement;
       const on = button.getAttribute("aria-pressed") !== "true";
       document.cookie = on ? "modo-turno=1; path=/; max-age=31536000; samesite=lax" : "modo-turno=; path=/; max-age=0; samesite=lax";
+      root.querySelectorAll<HTMLElement>("[data-nav-mode]").forEach((menu) => (menu.hidden = (menu.dataset.navMode === "turno") !== on));
+      button.setAttribute("aria-pressed", String(on));
+      button.title = (on ? button.dataset.titleOn : button.dataset.titleOff)!;
+      const key = root.getAttribute("data-astro-transition-persist");
+      if (key) root.setAttribute("data-astro-transition-persist", key.replace(/:(turno)?$/, on ? ":turno" : ":"));
       const kept = ["/registrar-venta", "/hoy", "/inventario", "/turnos"].some((end) => location.pathname.endsWith(end));
-      if (on && !kept) return navigate(button.dataset.hoy!, { history: "replace" });
-      // Sin disabled: el botón conserva el foco mientras llega el menú; un segundo clic espera.
-      if (button.getAttribute("aria-busy") === "true") return;
-      button.setAttribute("aria-busy", "true");
-      try {
-        const response = await fetch(location.href, { headers: { accept: "text/html" } });
-        if (!response.ok) throw new Error(String(response.status));
-        const fresh = new DOMParser().parseFromString(await response.text(), "text/html").querySelector<HTMLElement>(".sidebar");
-        const nav = fresh?.querySelector<HTMLElement>(".sidebar-nav");
-        const freshButton = fresh?.querySelector<HTMLButtonElement>("[data-shift-mode]");
-        if (!fresh || !nav || !freshButton) throw new Error("sin menú");
-        root.querySelector(".sidebar-nav")!.replaceWith(nav);
-        bindNav(nav);
-        button.setAttribute("aria-pressed", freshButton.getAttribute("aria-pressed")!);
-        button.title = freshButton.title;
-        const key = fresh.getAttribute("data-astro-transition-persist");
-        if (key) root.setAttribute("data-astro-transition-persist", key);
-      } catch {
-        // Sin red o sin menú en la respuesta: como antes, se vuelve a pedir la página.
-        return navigate(location.href, { history: "replace" });
-      } finally {
-        button.removeAttribute("aria-busy");
-      }
+      if (on && !kept) navigate(button.dataset.hoy!, { history: "replace" });
     });
 
     const sidebar = root;
@@ -405,6 +401,11 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
     padding: 0.75rem 0.5rem 0.5rem;
   }
 
+  .shift-mode[aria-pressed="true"] :global(.mode-off),
+  .shift-mode[aria-pressed="false"] :global(.mode-on) {
+    display: none;
+  }
+
   .menu-toggle {
     display: none;
   }
@@ -417,9 +418,15 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
   }
 
   .header-actions .sidebar-theme,
+  .header-actions .shift-mode,
   .header-actions :global(.bell-trigger) {
     width: 2.25rem;
     height: 2.25rem;
+  }
+
+  /* Sin caja propia: las secciones siguen siendo hijas directas del menú para el layout. */
+  .nav-mode:not([hidden]) {
+    display: contents;
   }
 
   .sidebar-nav {
@@ -672,6 +679,7 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
     }
 
     .header-actions .sidebar-theme,
+    .header-actions .shift-mode,
     .header-actions :global(.bell-trigger) {
       width: 2.75rem;
       height: 2.75rem;

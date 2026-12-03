@@ -1,6 +1,8 @@
 ---
 // Encabezado de página de /app: un degradado del color del negocio que se funde con el panel,
 // el título grande y, debajo, las acciones. El slot `back` pone un enlace de volver sobre el título. Con el slot `cover`, se arma como la portada de un álbum a la izquierda.
+import NewsBanner from "./app/NewsBanner.astro";
+
 interface Props {
   title: string;
   description?: string;
@@ -32,6 +34,7 @@ const hasActions = Astro.slots.has("default");
       </div>
     )
   }
+  <NewsBanner />
   {
     hasCover && (
       <div class="page-cover">
@@ -163,6 +166,11 @@ const hasActions = Astro.slots.has("default");
 
   .compact .page-head-text p:not(.eyebrow) {
     margin-top: 0.375rem;
+  }
+
+  /* Con la píldora de Novedades arriba, ella ocupa el aire de arriba: el título queda donde estaba. */
+  .page-head:has(> :global(.news-banner)) {
+    padding-top: 1rem;
   }
 
   .page-actions {
