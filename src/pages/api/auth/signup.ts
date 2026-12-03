@@ -25,7 +25,7 @@ export const POST: APIRoute = async ({ request, locals, url, clientAddress, cook
   });
   if (error) return authResponse(request, { back, message: authMessage(error) });
   // Con confirmación de correo activa no hay sesión todavía.
-  if (!data.session) return authResponse(request, { back, message: `Te enviamos un correo a ${email}. Ábrelo para confirmar tu cuenta y entrar.` });
+  if (!data.session) return authResponse(request, { back, message: `Te enviamos un correo a ${email}. Ábrelo para confirmar tu cuenta y entrar.`, info: true });
   await claimReferral(locals.supabase, cookies);
   return authResponse(request, { back, redirect: "/app" });
 };

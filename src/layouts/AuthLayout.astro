@@ -18,6 +18,8 @@ interface Props {
 const { title, heading, description, pitch } = Astro.props;
 // Mensaje de un intento anterior sin JavaScript, o de la vuelta de Google o del correo.
 const error = Astro.url.searchParams.get("error");
+// Lo mismo, cuando no es un error (p. ej. «Te enviamos un correo»).
+const info = !error ? Astro.url.searchParams.get("aviso") : null;
 ---
 
 <html lang="es">
@@ -42,7 +44,7 @@ const error = Astro.url.searchParams.get("error");
           <p>{description}</p>
         </header>
 
-        <p class="notice notice-error" role="alert" tabindex="-1" data-auth-notice>{error}</p>
+        <p class:list={["notice", !info && "notice-error"]} role={info ? "status" : "alert"} tabindex="-1" data-auth-notice>{error ?? info}</p>
 
         <slot />
 
