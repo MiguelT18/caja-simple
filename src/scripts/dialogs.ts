@@ -103,7 +103,12 @@ const inBrowser = typeof document !== "undefined";
 if (inBrowser) {
   if (document.body) regions();
   else document.addEventListener("DOMContentLoaded", regions, { once: true });
+  // Apenas cambia la página, los avisos siguen a la vista con su tiempo (antes volvían recién con el próximo aviso).
+  document.addEventListener("astro:after-swap", () => regions());
 }
+
+/** Avisos a la vista a la vez: con uno más, el más viejo se va. */
+const MAX_TOASTS = 3;
 
 /** Anuncia un texto solo a lectores de pantalla (carrito, búsqueda, paginación, carga). */
 export function announce(message: string, politeness: "polite" | "assertive" = "polite") {
@@ -147,7 +152,13 @@ export function toast(message: string, tone: "error" | "success" | "warning" | "
   };
   el.querySelector("button")!.addEventListener("click", dismiss);
   el.addEventListener("keydown", (e) => e.key === "Escape" && dismiss());
+  // El mismo aviso otra vez reemplaza al que está a la vista (y su tiempo empieza de nuevo).
+  for (const old of toasts.querySelectorAll<HTMLElement>(".toast:not(.toast-leaving)")) {
+    if (old.querySelector("p")?.textContent === message && old.classList.contains(`toast-${tone}`)) old.remove();
+  }
   toasts.append(el);
+  const shown = [...toasts.querySelectorAll<HTMLElement>(".toast:not(.toast-leaving)")];
+  for (const old of shown.slice(0, Math.max(0, shown.length - MAX_TOASTS))) old.querySelector<HTMLButtonElement>(".toast-close")!.click();
   announce(link ? `${message} ${link.label}` : message, tone === "error" ? "assertive" : "polite");
 
   if (tone === "error" || link) return;
