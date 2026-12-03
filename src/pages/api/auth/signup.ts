@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { rateLimit } from "@/lib/cache";
-import { authMessage, authResponse, claimReferral } from "@/lib/auth";
+import { CONFIRM_COOKIE, authMessage, authResponse, claimReferral } from "@/lib/auth";
 
 export const POST: APIRoute = async ({ request, locals, url, clientAddress, cookies }) => {
   const form = await request.formData();
@@ -25,7 +25,11 @@ export const POST: APIRoute = async ({ request, locals, url, clientAddress, cook
   });
   if (error) return authResponse(request, { back, message: authMessage(error) });
   // Con confirmación de correo activa no hay sesión todavía.
-  if (!data.session) return authResponse(request, { back, message: `Te enviamos un correo a ${email}. Ábrelo para confirmar tu cuenta y entrar.`, info: true });
+  if (!data.session) {
+    // El enlace del correo, abierto en este navegador, avisa a esta pestaña y se cierra (auth/confirmada).
+    cookies.set(CONFIRM_COOKIE, "1", { path: "/", httpOnly: true, sameSite: "lax", secure: url.protocol === "https:", maxAge: 60 * 60 * 24 });
+    return authResponse(request, { back, message: `Te enviamos un correo a ${email}. Ábrelo para confirmar tu cuenta y entrar.`, info: true });
+  }
   await claimReferral(locals.supabase, cookies);
   return authResponse(request, { back, redirect: "/app" });
 };

@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { claimReferral, needsSecondFactor, verifyHref } from "@/lib/auth";
+import { CONFIRM_COOKIE, claimReferral, needsSecondFactor, verifyHref } from "@/lib/auth";
 import { safeNext } from "@/middleware";
 
 /**
@@ -20,7 +20,10 @@ export const GET: APIRoute = async ({ locals, url, redirect, cookies }) => {
   if (!error) {
     await claimReferral(locals.supabase, cookies);
     // Al aceptar una invitación, primero elige su contraseña.
-    const next = type === "invite" ? "/auth/nueva-contrasena" : safeNext(url.searchParams.get("next"));
+    // Al confirmar el correo de una cuenta creada en este navegador, /auth/confirmada cierra una de las dos pestañas.
+    const confirming = cookies.get(CONFIRM_COOKIE)?.value === "1";
+    if (confirming) cookies.delete(CONFIRM_COOKIE, { path: "/" });
+    const next = type === "invite" ? "/auth/nueva-contrasena" : confirming ? "/auth/confirmada" : safeNext(url.searchParams.get("next"));
     return redirect((await needsSecondFactor(locals.supabase)) ? verifyHref(next) : next, 303);
   }
   return redirect(`/auth/iniciar-sesion?error=${encodeURIComponent("El enlace venció o ya se usó. Inicia sesión de nuevo.")}`, 303);
