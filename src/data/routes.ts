@@ -56,6 +56,8 @@ export function notificationHref(n: Notification, memberships: Membership[]): st
     case "expense_added":
     case "cash_withdrawal":
       return inBranch("gastos");
+    case "sale_voided":
+      return inBranch("ventas");
     case "category_request":
     case "category_answer":
     case "fixed_change_request":

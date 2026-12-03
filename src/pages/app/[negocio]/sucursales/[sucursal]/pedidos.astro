@@ -127,7 +127,7 @@ const tab = (ver: string) => (ver === "encargos" ? Astro.url.pathname : `${Astro
                         </button>
                       </form>
                     )}
-                    {ctx.works && (
+                    {ctx.canSell && (
                       <a href={`${branchHref(business, branch, "registrar-venta")}?pedido=${o.id}`} class="btn btn-primary">
                         <ShoppingCart size={18} stroke-width={1.75} />
                         Cobrar en Vender

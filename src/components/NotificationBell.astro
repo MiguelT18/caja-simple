@@ -75,6 +75,8 @@ function describe(n: Notification) {
         : { icon: CircleX, title: `${n.data.person} rechazó tus horas extra`, detail: `Turno ${n.data.shift.toLowerCase()} en ${n.data.branch}` };
     case "shift_overdue":
       return { icon: TriangleAlert, title: `Turno ${n.data.shift.toLowerCase()} sin cerrar en ${n.data.branch}`, detail: `Debía cerrar a las ${n.data.end}${n.data.person ? ` · lo abrió ${n.data.person}` : ""}`, tone: "warning" };
+    case "sale_voided":
+      return { icon: CircleX, title: `${n.data.person} anuló tu venta de ${formatBs(Number(n.data.total))}`, detail: `${n.data.branch} · Ya no suma en la caja del turno`, tone: "warning" };
     case "category_request":
       return { icon: Tags, title: `${n.data.person} propone la categoría «${n.data.category}»`, detail: "Acéptala o recházala en Por pagar" };
     case "category_answer":

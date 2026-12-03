@@ -61,14 +61,14 @@ const expenseRows = [...expenses]
 <Layout title={`Hoy · ${branch.name}`} context={{ membership: ctx.membership, branch, shift: shiftBarData(ctx) }}>
   <PageHeader {...ctx.backdrop} eyebrow={longDate(today)} title="Hoy" description={`Lo esencial de ${scope} en ${branch.name}.`}>
     {
-      !ctx.works ? null : currentShift ? (
+      !ctx.works ? null : ctx.canSell ? (
         <a class="btn btn-primary" href={branchHref(business, branch, "registrar-venta")}>
           <Plus size={18} stroke-width={2} />
           Registrar venta
         </a>
       ) : (
         <a class="btn btn-secondary" href={branchHref(business, branch, "turnos")}>
-          Abre un turno<span class="label-rest"> para vender</span>
+          {currentShift ? "Abre tu turno" : "Abre un turno"}<span class="label-rest"> para vender</span>
         </a>
       )
     }

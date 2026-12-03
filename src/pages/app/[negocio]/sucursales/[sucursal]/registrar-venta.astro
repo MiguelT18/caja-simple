@@ -12,7 +12,10 @@ import { formatBs } from "@/lib/format";
 const { negocio, sucursal } = Astro.params;
 const ctx = await branchContext(Astro.locals, negocio!, sucursal!);
 if (!ctx) return Astro.rewrite("/404");
-const { branch, business, categories, products, currentShift: shift, today } = ctx;
+const { branch, business, categories, products, today } = ctx;
+// Solo en su turno: si el abierto es de otra persona, la página queda como sin turno (la base tampoco deja vender).
+const shift = ctx.canSell ? ctx.currentShift : undefined;
+const othersShift = !shift && ctx.currentShift;
 // Vende solo quien trabaja en la sucursal: la dueña sin ficha aquí ve las ventas (la base tampoco la deja vender).
 if (!ctx.works) return Astro.redirect(branchHref(business, branch, "ventas"), 303);
 // Pedidos abiertos: solo sirven con turno (cargarlos es para seguir vendiendo o cobrar).
@@ -58,7 +61,9 @@ const colorOf = (categoryId?: string) => {
     !shift && (
       <div class="closed">
         <Clock size={20} stroke-width={1.75} />
-        {bar.reopen ? (
+        {othersShift ? (
+          <p>El turno {othersShift.name.toLowerCase()} que está abierto es de otra persona. Vendes en tu turno: ábrelo en Turnos cuando te toque.</p>
+        ) : bar.reopen ? (
           bar.reopen.pending ? (
             <p>Pediste reabrir el turno {bar.reopen.shiftName.toLowerCase()}. Puedes vender cuando quien administra el negocio lo acepte.</p>
           ) : (

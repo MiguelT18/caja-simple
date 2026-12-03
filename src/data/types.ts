@@ -338,6 +338,8 @@ export type Notification = {
   | { kind: "plan_expiring"; data: { business: string; plan: string; until: string; days: number; trial?: boolean } }
   | { kind: "plan_expired"; data: { business: string; plan: string; trial?: boolean } }
   | { kind: "app_release"; data: { version: string; summary: string; count: number } }
+  /** La dueña anuló una venta que registró quien recibe el aviso. */
+  | { kind: "sale_voided"; data: { person: string; branch: string; total: number } }
   /** Alguien del equipo propone una categoría de Por pagar (a la dueña) y la respuesta (a quien la propuso). */
   | { kind: "category_request"; data: { person: string; category: string; branch: string | null } }
   | { kind: "category_answer"; data: { category: string; approved: boolean; branch: string | null } }

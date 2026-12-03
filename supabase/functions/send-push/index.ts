@@ -72,6 +72,8 @@ function describe({ kind, data }: Notice) {
         body: [data.branch, data.reason && `«${data.reason}»`, data.pending && "La sucursal confirma cuánto llegó"].filter(Boolean).join(" · "),
       };
     }
+    case "sale_voided":
+      return { title: `${data.person} anuló tu venta de ${money(Number(data.total))}`, body: `${data.branch} · Ya no suma en la caja del turno` };
     case "category_request":
       return { title: `${data.person} propone la categoría «${data.category}»`, body: "Acéptala o recházala en Por pagar" };
     case "category_answer":

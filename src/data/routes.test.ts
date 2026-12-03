@@ -31,6 +31,11 @@ describe("notificationHref", () => {
     expect(notificationHref(note("expense_added"), [owner])).toBe("/app/tienda/sucursales/centro/gastos");
     expect(notificationHref(note("cash_withdrawal"), [owner])).toBe("/app/tienda/sucursales/centro/gastos");
   });
+  it("una venta anulada lleva a Ventas; categorías y cambios a gastos fijos, a Por pagar de la sucursal", () => {
+    expect(notificationHref(note("sale_voided"), [owner])).toBe("/app/tienda/sucursales/centro/ventas");
+    expect(notificationHref(note("category_request"), [owner])).toBe("/app/tienda/sucursales/centro/por-pagar");
+    expect(notificationHref(note("fixed_change_answer"), [owner])).toBe("/app/tienda/sucursales/centro/por-pagar");
+  });
   it("sin un negocio donde estés (invitación sin aceptar), no lleva a ningún lado", () => {
     expect(notificationHref(note("invitation", { businessId: "otro" }), [owner])).toBeUndefined();
   });

@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader.astro";
 import ShiftChip from "@/components/ShiftChip.astro";
 import MovementsTable from "@/components/app/MovementsTable";
 import RangeFilter from "@/components/app/RangeFilter.astro";
+import LiveStatus from "@/components/app/LiveStatus.astro";
 import Layout from "@/layouts/Layout.astro";
 import { branchContext, shiftBarData, branchHref, orderLabels, pendingOrders, receiptUrls, saleLines, sum } from "@/data/queries";
 import { addDays, inRange, longDate, parseRange, shortDate, today as todayOf } from "@/lib/dates";
@@ -24,7 +25,7 @@ const rangeText =
   range.days === 7 && range.to === ctx.today && !range.fromTime
     ? "los últimos 7 días"
     : `del ${at(range.from, range.fromTime)} al ${at(range.to, range.toTime)}`;
-const { branch, business, canCorrect, currentShift, receiptOf, sales, shiftById, shifts, today } = ctx;
+const { branch, business, canVoidSale, currentShift, receiptOf, sales, shiftById, shifts, today } = ctx;
 // La base trae días enteros; con hora se recortan las puntas aquí.
 const salesHistory = ctx.salesHistory.filter((s) => inRange(range, s.date, s.time));
 const receipts = await receiptUrls(Astro.locals.supabase, salesHistory);
@@ -52,7 +53,7 @@ const rows = [...salesHistory]
       kind: "sale" as const,
       payment: s.payment,
       voided: s.voided !== null,
-      canVoid: canCorrect(s),
+      canVoid: canVoidSale(s),
       detail: lines.get(s.id),
       ...receiptOf(s, receipts),
     };
@@ -67,18 +68,21 @@ const rows = [...salesHistory]
   >
     {
       // Registra quien trabaja en la sucursal; la dueña sin ficha aquí solo mira.
-      !ctx.works ? null : currentShift ? (
+      !ctx.works ? null : ctx.canSell ? (
         <a class="btn btn-primary" href={branchHref(business, branch, "registrar-venta")}>
           <Plus size={18} stroke-width={2} />
           Registrar venta
         </a>
       ) : (
         <a class="btn btn-secondary" href={branchHref(business, branch, "turnos")}>
-          Abre un turno<span class="label-rest"> para vender</span>
+          {currentShift ? "Abre tu turno" : "Abre un turno"}<span class="label-rest"> para vender</span>
         </a>
       )
     }
   </PageHeader>
+
+  <!-- En vivo: una venta nueva o anulada en esta sucursal actualiza los totales y el historial (canal de la sucursal). -->
+  <LiveStatus topic={`sucursal:${branch.id}`} names={{ [branch.id]: branch.name }} regions={["totals", "history", "orders"]} branch={branch.id} />
 
   <dl class="card totals" data-region="totals">
     <div class="totals-main">
