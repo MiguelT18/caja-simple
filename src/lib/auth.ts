@@ -28,11 +28,12 @@ export function authMessage(error: AuthError) {
  * Respuesta de los endpoints de acceso. Con JavaScript (fetch) devuelve JSON;
  * sin JavaScript (POST normal del formulario) redirige.
  */
-export function authResponse(request: Request, result: { redirect?: string; message?: string; back: string }) {
+/** `info`: el mensaje no es un error (p. ej. «Te enviamos un correo»): se muestra como aviso, no en rojo. */
+export function authResponse(request: Request, result: { redirect?: string; message?: string; back: string; info?: boolean }) {
   if (request.headers.get("accept")?.includes("application/json")) {
-    return Response.json({ redirect: result.redirect, message: result.message }, { status: result.redirect ? 200 : 400 });
+    return Response.json({ redirect: result.redirect, message: result.message, info: result.info }, { status: result.redirect || result.info ? 200 : 400 });
   }
-  const to = result.redirect ?? `${result.back}?error=${encodeURIComponent(result.message ?? "")}`;
+  const to = result.redirect ?? `${result.back}?${result.info ? "aviso" : "error"}=${encodeURIComponent(result.message ?? "")}`;
   return new Response(null, { status: 303, headers: { Location: to } });
 }
 

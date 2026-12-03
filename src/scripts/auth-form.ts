@@ -10,9 +10,14 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const notice = document.querySelector<HTMLElement>("[data-auth-notice]");
 
-/** Error del envío: se anuncia (role="alert") y recibe el foco, así quien usa lector de pantalla no queda perdido. */
-function showNotice(message: string) {
+/**
+ * Mensaje del envío: se anuncia y recibe el foco, así quien usa lector de pantalla no queda perdido. Un error va en rojo
+ * (role="alert"); un aviso (`info`, p. ej. «Te enviamos un correo») va en el color de aviso (role="status").
+ */
+function showNotice(message: string, info = false) {
   if (!notice) return;
+  notice.classList.toggle("notice-error", !info);
+  notice.setAttribute("role", info ? "status" : "alert");
   notice.textContent = message;
   if (message) notice.focus();
 }
@@ -86,6 +91,34 @@ document.querySelectorAll<HTMLFormElement>("form[data-auth-form]").forEach((form
 
 // Error que llega en la URL (?error=…, p. ej. un enlace vencido): se anuncia al cargar.
 if (notice?.textContent?.trim()) notice.focus();
+// Sin JavaScript al enviar, el aviso del correo llega en la URL (?aviso=…): también se espera la confirmación.
+if (notice?.getAttribute("role") === "status" && notice.textContent?.trim()) waitForConfirmation();
+
+/**
+ * Tras crear la cuenta, espera a que la persona confirme su correo: el enlace abre otra pestaña que deja la sesión en
+ * las cookies de este navegador. Al verla, esta pestaña se cierra (la persona sigue en la nueva, ya en /app). Si el
+ * navegador no la deja cerrarse (solo se cierra una pestaña sin historial atrás), entra sola a /app.
+ * Pregunta cada 4 s y apenas se vuelve a ella.
+ * shortcut: si confirma en otro dispositivo, aquí no hay sesión y no pasa nada (entra con «Iniciar sesión»).
+ */
+function waitForConfirmation() {
+  let done = false;
+  const check = async () => {
+    if (done || document.hidden) return;
+    try {
+      const response = await fetch("/api/auth/session", { headers: { Accept: "application/json" } });
+      if (!response.ok || !(await response.json()).signedIn) return;
+      done = true;
+      clearInterval(timer);
+      window.close();
+      // Si sigue abierta, el navegador no la dejó cerrarse.
+      setTimeout(() => window.location.assign("/app"), 300);
+    } catch {}
+  };
+  const timer = setInterval(check, 4000);
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("focus", check);
+}
 
 /** Envía el formulario al endpoint de acceso y sigue su respuesta: redirige o muestra el mensaje. */
 async function submit(form: HTMLFormElement) {
@@ -94,12 +127,13 @@ async function submit(form: HTMLFormElement) {
   showNotice("");
   try {
     const response = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
-    const result: { redirect?: string; message?: string } = await response.json();
+    const result: { redirect?: string; message?: string; info?: boolean } = await response.json();
     if (result.redirect) {
       window.location.assign(result.redirect);
       return;
     }
-    showNotice(result.message ?? "No pudimos completar el acceso. Intenta de nuevo.");
+    showNotice(result.message ?? "No pudimos completar el acceso. Intenta de nuevo.", result.info);
+    if (result.info) waitForConfirmation();
   } catch {
     showNotice("No hay conexión. Revisa tu internet e intenta de nuevo.");
   }
