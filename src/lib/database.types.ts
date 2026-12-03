@@ -243,6 +243,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"expense_categories": {
+                  Row: {
+                    "approved": boolean,"business_id": string,"created_at": string,"created_by": string | null,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved"?: boolean,"business_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "approved"?: boolean,"business_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expense_categories_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expense_categories_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"expenses": {
                   Row: {
                     "amount": number,"branch_id": string,"business_date": string,"category": string,"concept": string,"id": string,"occurred_at": string,"owed_on": string | null,"recorded_by": string | null,"shift_id": string,"voided_at": string | null,"voided_by": string | null
@@ -340,6 +366,64 @@ isOneToOne: false
                     {
       foreignKeyName: "feedback_person_id_fkey"
       columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fixed_expense_change_votes": {
+                  Row: {
+                    "accepted": boolean,"change_id": string,"decided_at": string,"person_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted": boolean,"change_id": string,"decided_at"?: string,"person_id": string
+                  }
+                  Update: {
+                    "accepted"?: boolean,"change_id"?: string,"decided_at"?: string,"person_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fixed_expense_change_votes_change_id_fkey"
+      columns: ["change_id"]
+isOneToOne: false
+      referencedRelation: "fixed_expense_changes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fixed_expense_change_votes_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fixed_expense_changes": {
+                  Row: {
+                    "approvers": (string)[],"before": NonNullable<Json>,"branch_id": string,"changes": NonNullable<Json>,"created_at": string,"decided_at": string | null,"fixed_expense_id": string,"id": string,"proposed_by": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approvers": (string)[],"before": NonNullable<Json>,"branch_id": string,"changes": NonNullable<Json>,"created_at"?: string,"decided_at"?: string | null,"fixed_expense_id": string,"id"?: string,"proposed_by"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "approvers"?: (string)[],"before"?: NonNullable<Json>,"branch_id"?: string,"changes"?: NonNullable<Json>,"created_at"?: string,"decided_at"?: string | null,"fixed_expense_id"?: string,"id"?: string,"proposed_by"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fixed_expense_changes_branch_id_fkey"
+      columns: ["branch_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fixed_expense_changes_fixed_expense_id_fkey"
+      columns: ["fixed_expense_id"]
+isOneToOne: false
+      referencedRelation: "fixed_expenses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fixed_expense_changes_proposed_by_fkey"
+      columns: ["proposed_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -1370,6 +1454,9 @@ isOneToOne: false
 "answer_extra_shift":
 { Args: { "p_accept": boolean,"p_request": string }; Returns: undefined
                            },
+"answer_fixed_change":
+{ Args: { "p_accept": boolean,"p_change": string }; Returns: string
+                           },
 "answer_join":
 { Args: { "p_accept": boolean,"p_branch"?: string,"p_job_title"?: string,"p_request": string,"p_shift"?: string }; Returns: undefined
                            },
@@ -1421,6 +1508,9 @@ isOneToOne: false
                            },
 "pay_pending_from_pocket":
 { Args: { "p_amount": number,"p_payment": string,"p_pending": string }; Returns: undefined
+                           },
+"propose_fixed_change":
+{ Args: { "p_changes": Json,"p_fixed": string }; Returns: string
                            },
 "receive_stock":
 { Args: { "p_delivery": string,"p_note"?: string,"p_qty": number }; Returns: undefined
@@ -1508,10 +1598,13 @@ isOneToOne: false
                            },
 "wa_set_paused":
 { Args: { "p_business": string,"p_paused": boolean }; Returns: undefined
+                           },
+"withdraw_fixed_change":
+{ Args: { "p_change": string }; Returns: undefined
                            }
           }
           Enums: {
-            "business_kind": "tienda"|"ropa"|"restaurante","charge_method": "qr"|"transferencia"|"tarjeta","close_status": "en-curso"|"cerrado","employee_status": "activo"|"invitado","expense_frequency": "semanal"|"quincenal"|"mensual"|"diario","join_status": "pendiente"|"aceptada"|"rechazada","loss_kind": "perdido"|"roto"|"defectuoso"|"vencido"|"otro","notification_kind": "invitation"|"invitation_answer"|"cash_mismatch"|"low_stock"|"shift_change"|"plan_expiring"|"plan_expired"|"shift_closed"|"shift_reminder"|"shift_late"|"reopen_request"|"reopen_answer"|"reopen_sent"|"ownership"|"join_request"|"join_answer"|"shift_overdue"|"stock_request"|"stock_answer"|"stock_delivery"|"stock_received"|"expense_added"|"cash_withdrawal"|"stock_move"|"wa_handoff"|"shift_opened_late"|"shift_opened_early"|"extra_shift_request"|"extra_shift_answer"|"app_release","overtime_status": "pendiente"|"pagada"|"descontada"|"repuesta","payment_method": "efectivo"|"qr"|"transferencia","plan": "Gratis"|"Negocio"|"Sucursales","plan_period": "mensual"|"anual","promo_kind": "percent"|"price"|"bundle","reopen_status": "pendiente"|"aceptada"|"rechazada","shift_tone": "morning"|"afternoon"|"night","stock_move_kind": "entrada"|"merma"|"ajuste"
+            "business_kind": "tienda"|"ropa"|"restaurante","charge_method": "qr"|"transferencia"|"tarjeta","close_status": "en-curso"|"cerrado","employee_status": "activo"|"invitado","expense_frequency": "semanal"|"quincenal"|"mensual"|"diario","join_status": "pendiente"|"aceptada"|"rechazada","loss_kind": "perdido"|"roto"|"defectuoso"|"vencido"|"otro","notification_kind": "invitation"|"invitation_answer"|"cash_mismatch"|"low_stock"|"shift_change"|"plan_expiring"|"plan_expired"|"shift_closed"|"shift_reminder"|"shift_late"|"reopen_request"|"reopen_answer"|"reopen_sent"|"ownership"|"join_request"|"join_answer"|"shift_overdue"|"stock_request"|"stock_answer"|"stock_delivery"|"stock_received"|"expense_added"|"cash_withdrawal"|"stock_move"|"wa_handoff"|"shift_opened_late"|"shift_opened_early"|"extra_shift_request"|"extra_shift_answer"|"app_release"|"category_request"|"category_answer"|"fixed_change_request"|"fixed_change_answer","overtime_status": "pendiente"|"pagada"|"descontada"|"repuesta","payment_method": "efectivo"|"qr"|"transferencia","plan": "Gratis"|"Negocio"|"Sucursales","plan_period": "mensual"|"anual","promo_kind": "percent"|"price"|"bundle","reopen_status": "pendiente"|"aceptada"|"rechazada","shift_tone": "morning"|"afternoon"|"night","stock_move_kind": "entrada"|"merma"|"ajuste"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1627,7 +1720,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "business_kind": ["tienda", "ropa", "restaurante"],"charge_method": ["qr", "transferencia", "tarjeta"],"close_status": ["en-curso", "cerrado"],"employee_status": ["activo", "invitado"],"expense_frequency": ["semanal", "quincenal", "mensual", "diario"],"join_status": ["pendiente", "aceptada", "rechazada"],"loss_kind": ["perdido", "roto", "defectuoso", "vencido", "otro"],"notification_kind": ["invitation", "invitation_answer", "cash_mismatch", "low_stock", "shift_change", "plan_expiring", "plan_expired", "shift_closed", "shift_reminder", "shift_late", "reopen_request", "reopen_answer", "reopen_sent", "ownership", "join_request", "join_answer", "shift_overdue", "stock_request", "stock_answer", "stock_delivery", "stock_received", "expense_added", "cash_withdrawal", "stock_move", "wa_handoff", "shift_opened_late", "shift_opened_early", "extra_shift_request", "extra_shift_answer", "app_release"],"overtime_status": ["pendiente", "pagada", "descontada", "repuesta"],"payment_method": ["efectivo", "qr", "transferencia"],"plan": ["Gratis", "Negocio", "Sucursales"],"plan_period": ["mensual", "anual"],"promo_kind": ["percent", "price", "bundle"],"reopen_status": ["pendiente", "aceptada", "rechazada"],"shift_tone": ["morning", "afternoon", "night"],"stock_move_kind": ["entrada", "merma", "ajuste"]
+            "business_kind": ["tienda", "ropa", "restaurante"],"charge_method": ["qr", "transferencia", "tarjeta"],"close_status": ["en-curso", "cerrado"],"employee_status": ["activo", "invitado"],"expense_frequency": ["semanal", "quincenal", "mensual", "diario"],"join_status": ["pendiente", "aceptada", "rechazada"],"loss_kind": ["perdido", "roto", "defectuoso", "vencido", "otro"],"notification_kind": ["invitation", "invitation_answer", "cash_mismatch", "low_stock", "shift_change", "plan_expiring", "plan_expired", "shift_closed", "shift_reminder", "shift_late", "reopen_request", "reopen_answer", "reopen_sent", "ownership", "join_request", "join_answer", "shift_overdue", "stock_request", "stock_answer", "stock_delivery", "stock_received", "expense_added", "cash_withdrawal", "stock_move", "wa_handoff", "shift_opened_late", "shift_opened_early", "extra_shift_request", "extra_shift_answer", "app_release", "category_request", "category_answer", "fixed_change_request", "fixed_change_answer"],"overtime_status": ["pendiente", "pagada", "descontada", "repuesta"],"payment_method": ["efectivo", "qr", "transferencia"],"plan": ["Gratis", "Negocio", "Sucursales"],"plan_period": ["mensual", "anual"],"promo_kind": ["percent", "price", "bundle"],"reopen_status": ["pendiente", "aceptada", "rechazada"],"shift_tone": ["morning", "afternoon", "night"],"stock_move_kind": ["entrada", "merma", "ajuste"]
           }
         }
 } as const

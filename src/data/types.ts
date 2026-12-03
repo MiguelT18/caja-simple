@@ -338,6 +338,12 @@ export type Notification = {
   | { kind: "plan_expiring"; data: { business: string; plan: string; until: string; days: number; trial?: boolean } }
   | { kind: "plan_expired"; data: { business: string; plan: string; trial?: boolean } }
   | { kind: "app_release"; data: { version: string; summary: string; count: number } }
+  /** Alguien del equipo propone una categoría de Por pagar (a la dueña) y la respuesta (a quien la propuso). */
+  | { kind: "category_request"; data: { person: string; category: string; branch: string | null } }
+  | { kind: "category_answer"; data: { category: string; approved: boolean; branch: string | null } }
+  /** La dueña quiere cambiar o quitar un gasto fijo (a la gente de la sucursal) y cómo terminó (a la dueña). */
+  | { kind: "fixed_change_request"; data: { concept: string; archived: boolean; branch: string } }
+  | { kind: "fixed_change_answer"; data: { concept: string; approved: boolean; person: string; branch: string } }
   | {
       kind: "reopen_request";
       requestId: string;

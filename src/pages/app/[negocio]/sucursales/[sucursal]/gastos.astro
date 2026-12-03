@@ -9,7 +9,8 @@ import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import RangeFilter from "@/components/app/RangeFilter.astro";
 import Layout from "@/layouts/Layout.astro";
-import { branchContext, shiftBarData, branchHref, expensesByCategory, fullName, payables, sum } from "@/data/queries";
+import { branchContext, shiftBarData, branchHref, expenseCategories, expensesByCategory, fixedChanges, fullName, payables, sum } from "@/data/queries";
+import { payableCategories } from "@/lib/payables";
 import { formatBs } from "@/lib/format";
 import { addDays, longDate, parseRange, shortDate, today as todayOf } from "@/lib/dates";
 
@@ -20,7 +21,14 @@ if (!ctx) return Astro.rewrite("/404");
 const rangeText = range.days === 7 && range.to === ctx.today ? "los últimos 7 días" : `del ${shortDate(range.from)} al ${shortDate(range.to)}`;
 const { branch, business, canCorrect, currentShift, expenseHistory, expenses, shiftById, shifts, today, withdrawalHistory } = ctx;
 const isOwner = ctx.membership.role === "dueño";
-const owed = await payables(Astro.locals.supabase, [branch.id], today, range);
+const [owed, ownCategories, changes] = await Promise.all([
+  payables(Astro.locals.supabase, [branch.id], today, range),
+  expenseCategories(Astro.locals.supabase, business.id),
+  fixedChanges(Astro.locals.supabase, branch.id),
+]);
+const needsApproval = ctx.employees.some((e) => e.status === "activo" && e.personId && e.personId !== business.ownerId);
+// Por pagar elige de las categorías de siempre y las aceptadas del negocio.
+const payableChoices = payableCategories(ownCategories.filter((c) => c.approved).map((c) => c.name));
 // Nuevo en cada carga: un doble envío del mismo formulario no duplica el retiro.
 const withdrawalId = crypto.randomUUID();
 // La dueña retira aunque no tenga ficha aquí; quien trabaja aquí, también (la dueña recibe un aviso).
@@ -244,7 +252,9 @@ const rows: ExpenseRow[] = [
       userId={Astro.locals.userId!}
       isOwner={isOwner}
       cashShift={ctx.works && currentShift ? { id: currentShift.id, name: currentShift.name } : null}
-      categories={usedCategories}
+      categories={payableChoices}
+      changes={changes}
+      needsApproval={needsApproval}
       settled={owed.settled}
       staff={staff}
       myEmployeeId={myEmployeeId}

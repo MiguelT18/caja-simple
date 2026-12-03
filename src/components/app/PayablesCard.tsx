@@ -1,7 +1,7 @@
 import { actions } from "astro:actions";
 import { Archive, Crown, CalendarDays, CircleAlert, CircleCheck, Clock, Ellipsis, Pencil, Plus, Repeat, UserRound, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import type { FixedExpense, Payable, Payer } from "@/data/payables";
+import type { FixedChange, FixedExpense, Payable, Payer } from "@/data/payables";
 import { shortDate } from "@/lib/dates";
 import { formatBs } from "@/lib/format";
 import { dueState, frequencyLabel, type Frequency } from "@/lib/payables";
@@ -55,7 +55,7 @@ type Staff = { id: string; name: string };
 
 type Dialog =
   | { kind: "pay"; item: Payable }
-  | { kind: "edit"; item: Payable }
+  | { kind: "edit"; item: Payable; payerOnly?: boolean }
   | { kind: "pocket"; item: Payable }
   | { kind: "new" }
   | { kind: "fixed"; item?: FixedExpense }
@@ -78,6 +78,8 @@ export default function PayablesCard({
   settled = [],
   staff = [],
   myEmployeeId = null,
+  changes = [],
+  needsApproval = false,
 }: {
   branchId: string;
   title?: string;
@@ -89,7 +91,12 @@ export default function PayablesCard({
   isOwner: boolean;
   /** El turno abierto de quien trabaja aquí: habilita «De la caja». */
   cashShift: { id: string; name: string } | null;
+  /** Categorías para elegir: las de siempre y las aceptadas del negocio (payableCategories). */
   categories?: string[];
+  /** Cambios a gastos fijos que esperan que los acepte la sucursal. */
+  changes?: FixedChange[];
+  /** Hay gente en la sucursal que acepta los cambios a los gastos fijos (sin nadie, se aplican al momento). */
+  needsApproval?: boolean;
   /** Saldados en el rango: la lista «Saldados», plegada. */
   settled?: Payable[];
   /** Fichas de la sucursal: «Sueldo de» en los gastos fijos y el nombre en cada sueldo. */
@@ -116,15 +123,15 @@ export default function PayablesCard({
   }
 
   async function archive(f: FixedExpense) {
-    const ok = await confirmDialog(`«${f.concept}» deja de generar pendientes. Lo que ya se debe sigue a la vista.`, {
+    const ok = await confirmDialog(`«${f.concept}» deja de generar pendientes. Lo que ya se debe sigue a la vista.${needsApproval ? " Se quita cuando lo acepte la gente de la sucursal." : ""}`, {
       title: "¿Quitar el gasto fijo?",
       confirmLabel: "Quitar gasto fijo",
       danger: true,
     });
     if (!ok) return;
-    const { error } = await safeAction(() => actions.archiveFixedExpense({ fixedId: f.id }));
+    const { data, error } = await safeAction(() => actions.archiveFixedExpense({ fixedId: f.id }));
     if (error) return toast(error.message, "error");
-    toast("Gasto fijo quitado.", "success");
+    toast(data?.status === "pendiente" ? "Se quita cuando lo acepte la gente de la sucursal." : "Gasto fijo quitado.", "success");
     await refreshRegions();
   }
 
@@ -178,7 +185,9 @@ export default function PayablesCard({
               {g.items.map((p) => {
                 const due = dueState(p.dueOn, today);
                 const DueIcon = DUE_ICON[due.tone];
-                const canCancel = isOwner || p.createdById === userId;
+                // Lo que anotó otra persona (o un reembolso) solo lo corrige o cancela ella; lo de un gasto fijo, la dueña.
+                const mine = p.createdById === null ? isOwner : p.createdById === userId;
+                const canCancel = mine;
                 return (
                   <li key={p.id} className={ROW}>
                     <Art className={DUE_ART[due.tone]}>
@@ -235,7 +244,7 @@ export default function PayablesCard({
                           {p.employeeId && p.employeeId === myEmployeeId ? "Me pagaron" : isOwner ? "Pagar" : "Saldar"}
                         </Button>
                       )}
-                      {(isOwner || canCancel) && (
+                      {(mine || (isOwner && !p.reimbursement)) && (
                         // modal={false}: el menú abre un diálogo; así Radix no deja la página bloqueada al cerrarlo.
                         <DropdownMenu modal={false}>
                           <DropdownMenuTrigger asChild>
@@ -244,10 +253,16 @@ export default function PayablesCard({
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            {isOwner && (
+                            {mine ? (
                               <DropdownMenuItem onSelect={() => setDialog({ kind: "edit", item: p })}>
                                 <Pencil />
                                 Corregir monto o vencimiento
+                              </DropdownMenuItem>
+                            ) : (
+                              // Anotado por otra persona: la dueña solo decide quién lo paga.
+                              <DropdownMenuItem onSelect={() => setDialog({ kind: "edit", item: p, payerOnly: true })}>
+                                <Pencil />
+                                Cambiar quién lo paga
                               </DropdownMenuItem>
                             )}
                             {canCancel && (
@@ -327,6 +342,12 @@ export default function PayablesCard({
                             <span className="inline-flex flex-wrap items-center gap-1.5 font-bold [overflow-wrap:anywhere]">
                               {f.concept}
                               <span className="chip chip-neutral">{frequencyLabel[f.frequency]}</span>
+                              {changes.some((c) => c.fixedId === f.id) && (
+                                <span className="chip chip-warning">
+                                  <Clock size={12} strokeWidth={1.75} aria-hidden="true" />
+                                  Cambio por aceptar
+                                </span>
+                              )}
                             </span>
                             <span className="text-sm text-muted-foreground">
                               {periods.length > 0 ? (
@@ -389,18 +410,13 @@ export default function PayablesCard({
         </section>
       )}
 
-      <datalist id={`payable-categories-${branchId}`}>
-        {[...new Set(["Alquiler", "Sueldos", "Servicios", "Proveedores", ...categories])].map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
       {dialog?.kind === "pay" && (
         <PayDialog key={dialog.item.id} item={dialog.item} cashShift={cashShift} isOwner={isOwner} ownSalary={!!dialog.item.employeeId && dialog.item.employeeId === myEmployeeId} onClose={close} />
       )}
-      {dialog?.kind === "edit" && <EditDialog key={dialog.item.id} item={dialog.item} onClose={close} />}
-      {dialog?.kind === "new" && <NewDialog branchId={branchId} isOwner={isOwner} onClose={close} />}
+      {dialog?.kind === "edit" && <EditDialog key={dialog.item.id} item={dialog.item} isOwner={isOwner} payerOnly={dialog.payerOnly} onClose={close} />}
+      {dialog?.kind === "new" && <NewDialog branchId={branchId} isOwner={isOwner} categories={categories} onClose={close} />}
       {dialog?.kind === "pocket" && <PocketDialog key={dialog.item.id} item={dialog.item} onClose={close} />}
-      {dialog?.kind === "fixed" && <FixedDialog branchId={branchId} item={dialog.item} today={today} staff={staff} onClose={close} />}
+      {dialog?.kind === "fixed" && <FixedDialog branchId={branchId} item={dialog.item} today={today} staff={staff} categories={categories} needsApproval={needsApproval} onClose={close} />}
     </div>
   );
 }
@@ -542,19 +558,32 @@ function PocketDialog({ item, onClose }: { item: Payable; onClose: () => void })
   );
 }
 
-function EditDialog({ item, onClose }: { item: Payable; onClose: () => void }) {
+function EditDialog({ item, isOwner, payerOnly = false, onClose }: { item: Payable; isOwner: boolean; payerOnly?: boolean; onClose: () => void }) {
   const save = useActionForm((form) => actions.updatePendingExpense(form) as never, onClose, "Pendiente actualizado.");
   return (
-    <AppDialog title={`Corregir ${item.concept}`} description={`Tocaba el ${shortDate(item.owedOn)}.`} onClose={onClose}>
+    <AppDialog
+      title={payerOnly ? `Quién paga ${item.concept}` : `Corregir ${item.concept}`}
+      description={payerOnly ? "Lo anotó otra persona: el monto y el vencimiento solo los corrige ella." : `Tocaba el ${shortDate(item.owedOn)}.`}
+      onClose={onClose}
+    >
       <form className="grid min-w-0 gap-4" onSubmit={save.onSubmit} noValidate>
         <input type="hidden" name="pendingId" value={item.id} />
+        {payerOnly ? (
+          <>
+            <input type="hidden" name="amount" value={item.amount} />
+            <input type="hidden" name="dueOn" value={item.dueOn ?? ""} />
+          </>
+        ) : (
+          <>
         <Field id="edit-pending-amount" label="Monto" error={save.errors.amount} hint={item.paid > 0 ? `Ya se pagó ${formatBs(item.paid)}.` : "Si la factura llegó distinta."}>
           <MoneyInput id="edit-pending-amount" name="amount" min="0.01" defaultValue={item.amount} required />
         </Field>
         <Field id="edit-pending-due" label="Vence el (opcional)" error={save.errors.dueOn}>
           <input id="edit-pending-due" name="dueOn" type="date" className="input" min={item.owedOn} defaultValue={item.dueOn ?? ""} />
         </Field>
-        {!item.reimbursement && <PayerField id="edit-pending-payer" defaultValue={item.payer} />}
+          </>
+        )}
+        {isOwner && !item.reimbursement && <PayerField id="edit-pending-payer" defaultValue={item.payer} />}
         <ErrorNotice message={save.message} />
         <Footer onClose={onClose} busy={save.busy} submitProps={save.submitProps} label="Guardar cambios" />
       </form>
@@ -562,7 +591,7 @@ function EditDialog({ item, onClose }: { item: Payable; onClose: () => void }) {
   );
 }
 
-function NewDialog({ branchId, isOwner, onClose }: { branchId: string; isOwner: boolean; onClose: () => void }) {
+function NewDialog({ branchId, isOwner, categories, onClose }: { branchId: string; isOwner: boolean; categories: string[]; onClose: () => void }) {
   const [pendingId] = useState(() => crypto.randomUUID());
   const save = useActionForm((form) => actions.createPendingExpense(form) as never, onClose, "Pendiente anotado.");
   return (
@@ -574,8 +603,8 @@ function NewDialog({ branchId, isOwner, onClose }: { branchId: string; isOwner: 
           <input id="new-pending-concept" name="concept" className="input" placeholder="Ej.: Pago al proveedor de leche" maxLength={120} required />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="new-pending-category" label="Categoría" error={save.errors.category}>
-            <input id="new-pending-category" name="category" className="input" list={`payable-categories-${branchId}`} placeholder="Ej.: Proveedores" maxLength={40} required />
+          <Field id="new-pending-category" label="Categoría" error={save.errors.category} hint="¿Falta una? Créala en Categorías, más abajo.">
+            <CategorySelect id="new-pending-category" categories={categories} />
           </Field>
           <Field id="new-pending-amount" label="Monto" error={save.errors.amount}>
             <MoneyInput id="new-pending-amount" name="amount" min="0.01" required />
@@ -592,17 +621,37 @@ function NewDialog({ branchId, isOwner, onClose }: { branchId: string; isOwner: 
   );
 }
 
-function FixedDialog({ branchId, item, today, staff, onClose }: { branchId: string; item?: FixedExpense; today: string; staff: Staff[]; onClose: () => void }) {
+function FixedDialog({
+  branchId,
+  item,
+  today,
+  staff,
+  categories,
+  needsApproval,
+  onClose,
+}: {
+  branchId: string;
+  item?: FixedExpense;
+  today: string;
+  staff: Staff[];
+  categories: string[];
+  needsApproval: boolean;
+  onClose: () => void;
+}) {
   const [fixedId] = useState(() => item?.id ?? crypto.randomUUID());
   const save = useActionForm(
     (form) => (item ? actions.updateFixedExpense(form) : actions.createFixedExpense(form)) as never,
     onClose,
-    item ? "Gasto fijo actualizado." : "Gasto fijo agregado.",
+    item ? (needsApproval ? "Cambio enviado: se aplica cuando lo acepte la gente de la sucursal." : "Gasto fijo actualizado.") : "Gasto fijo agregado.",
   );
   return (
     <AppDialog
       title={item ? `Editar ${item.concept}` : "Agregar gasto fijo"}
-      description={item ? "Cambia los próximos períodos; lo que ya se debe queda como está." : "Cada período aparece solo en Por pagar, con el monto habitual."}
+      description={
+        item
+          ? `Cambia los próximos períodos; lo que ya se debe queda como está.${needsApproval ? " Se aplica cuando lo acepte toda la gente de la sucursal." : ""}`
+          : "Cada período aparece solo en Por pagar, con el monto habitual."
+      }
       onClose={onClose}
     >
       <form className="grid min-w-0 gap-4" onSubmit={save.onSubmit} noValidate>
@@ -613,7 +662,7 @@ function FixedDialog({ branchId, item, today, staff, onClose }: { branchId: stri
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="fixed-category" label="Categoría" error={save.errors.category}>
-            <input id="fixed-category" name="category" className="input" list={`payable-categories-${branchId}`} placeholder="Ej.: Alquiler" defaultValue={item?.category} maxLength={40} required />
+            <CategorySelect id="fixed-category" categories={categories} defaultValue={item?.category} />
           </Field>
           <Field id="fixed-amount" label="Monto habitual" error={save.errors.amount}>
             <MoneyInput id="fixed-amount" name="amount" min="0.01" defaultValue={item?.amount} required />
@@ -653,5 +702,22 @@ function FixedDialog({ branchId, item, today, staff, onClose }: { branchId: stri
         <Footer onClose={onClose} busy={save.busy} submitProps={save.submitProps} label={item ? "Guardar cambios" : "Agregar gasto fijo"} />
       </form>
     </AppDialog>
+  );
+}
+
+/** Categoría de la lista (las de siempre y las aceptadas del negocio); una vieja que ya no está se conserva. */
+function CategorySelect({ id, categories, defaultValue }: { id: string; categories: string[]; defaultValue?: string }) {
+  const options = defaultValue && !categories.some((c) => c.toLowerCase() === defaultValue.toLowerCase()) ? [...categories, defaultValue] : categories;
+  return (
+    <select id={id} name="category" className="input" defaultValue={defaultValue ?? ""} required>
+      <option value="" disabled>
+        Elige una
+      </option>
+      {options.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+    </select>
   );
 }

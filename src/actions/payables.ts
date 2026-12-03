@@ -3,7 +3,7 @@
 import { defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { amount, expenseFields } from "./sales";
-import { check, db, optional, uuid } from "./shared";
+import { check, db, name, optional, uuid } from "./shared";
 
 const dueOn = optional.pipe(z.iso.date({ error: "Usa una fecha válida" }).optional());
 // Quién paga: solo lo decide la dueña (la base ignora lo que mande otra persona, private.keep_payer).
@@ -38,21 +38,77 @@ export const payables = {
     },
   }),
 
-  /** Cambia los próximos períodos; los pendientes ya generados quedan como están. */
+  /**
+   * Cambia los próximos períodos (los pendientes ya generados quedan como están). Donde trabaja alguien, queda por
+   * aceptar hasta que lo acepta toda la gente activa de la sucursal (propose_fixed_change). Devuelve 'aplicado' o 'pendiente'.
+   */
   updateFixedExpense: defineAction({
     accept: "form",
     input: z.object({ fixedId: uuid, ...fixedFields }),
     handler: async ({ fixedId, ...fields }, context) => {
-      check((await db(context).from("fixed_expenses").update(fixedRow(fields)).eq("id", fixedId).select("id").single()).error);
+      const { data, error } = await db(context).rpc("propose_fixed_change", { p_fixed: fixedId, p_changes: fixedRow(fields) });
+      check(error);
+      return { status: data };
+    },
+  }),
+
+  /** Deja de generar pendientes (lo que ya se debe sigue a la vista). Igual que editar: puede quedar por aceptar. */
+  archiveFixedExpense: defineAction({
+    input: z.object({ fixedId: uuid }),
+    handler: async ({ fixedId }, context) => {
+      const { data, error } = await db(context).rpc("propose_fixed_change", { p_fixed: fixedId, p_changes: { archived: true } });
+      check(error);
+      return { status: data };
+    },
+  }),
+
+  /** Quien trabaja en la sucursal acepta o rechaza un cambio a un gasto fijo. */
+  answerFixedChange: defineAction({
+    accept: "form",
+    input: z.object({ changeId: uuid, accept: z.enum(["si", "no"]) }),
+    handler: async ({ changeId, accept }, context) => {
+      const { data, error } = await db(context).rpc("answer_fixed_change", { p_change: changeId, p_accept: accept === "si" });
+      check(error);
+      return { status: data };
+    },
+  }),
+
+  /** La dueña retira un cambio que todavía no aceptan todos. */
+  withdrawFixedChange: defineAction({
+    accept: "form",
+    input: z.object({ changeId: uuid }),
+    handler: async ({ changeId }, context) => {
+      check((await db(context).rpc("withdraw_fixed_change", { p_change: changeId })).error);
       return { ok: true };
     },
   }),
 
-  /** Deja de generar pendientes; lo que ya se debe sigue a la vista. */
-  archiveFixedExpense: defineAction({
-    input: z.object({ fixedId: uuid }),
-    handler: async ({ fixedId }, context) => {
-      check((await db(context).from("fixed_expenses").update({ archived_at: new Date().toISOString() }).eq("id", fixedId).select("id").single()).error);
+  /** Categoría propia: la de la dueña queda aceptada; la de otra persona, propuesta (la base decide y avisa). */
+  createExpenseCategory: defineAction({
+    accept: "form",
+    input: z.object({ businessId: uuid, name: name(40, "Escribe un nombre") }),
+    handler: async ({ businessId, name }, context) => {
+      const { data, error } = await db(context).from("expense_categories").insert({ business_id: businessId, name }).select("approved").single();
+      check(error, `Ya existe la categoría «${name}».`);
+      return { approved: data!.approved };
+    },
+  }),
+
+  approveExpenseCategory: defineAction({
+    accept: "form",
+    input: z.object({ categoryId: uuid }),
+    handler: async ({ categoryId }, context) => {
+      check((await db(context).from("expense_categories").update({ approved: true }).eq("id", categoryId).select("id").single()).error);
+      return { ok: true };
+    },
+  }),
+
+  /** Borra una categoría (o rechaza una propuesta). Los pendientes que ya la usan la conservan como texto. */
+  deleteExpenseCategory: defineAction({
+    accept: "form",
+    input: z.object({ categoryId: uuid }),
+    handler: async ({ categoryId }, context) => {
+      check((await db(context).from("expense_categories").delete().eq("id", categoryId)).error);
       return { ok: true };
     },
   }),

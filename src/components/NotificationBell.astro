@@ -1,5 +1,5 @@
 ---
-import { AlarmClock, ArrowLeftRight, Bell, BellOff, CalendarClock, CheckCheck, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, Clock, Crown, HandCoins, Hourglass, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, RotateCcw, Sparkles, Trash2, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet, X } from "@lucide/astro";
+import { AlarmClock, ArrowLeftRight, Bell, BellOff, CalendarClock, CheckCheck, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, Clock, Crown, HandCoins, Hourglass, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, Repeat, RotateCcw, Sparkles, Tags, Trash2, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet, X } from "@lucide/astro";
 import type { HTMLAttributes } from "astro/types";
 import { branchColor, branchImages, inbox, myBusinesses, notificationHref } from "@/data/queries";
 import type { Notification } from "@/data/types";
@@ -75,6 +75,18 @@ function describe(n: Notification) {
         : { icon: CircleX, title: `${n.data.person} rechazó tus horas extra`, detail: `Turno ${n.data.shift.toLowerCase()} en ${n.data.branch}` };
     case "shift_overdue":
       return { icon: TriangleAlert, title: `Turno ${n.data.shift.toLowerCase()} sin cerrar en ${n.data.branch}`, detail: `Debía cerrar a las ${n.data.end}${n.data.person ? ` · lo abrió ${n.data.person}` : ""}`, tone: "warning" };
+    case "category_request":
+      return { icon: Tags, title: `${n.data.person} propone la categoría «${n.data.category}»`, detail: "Acéptala o recházala en Por pagar" };
+    case "category_answer":
+      return n.data.approved
+        ? { icon: CircleCheck, title: `La dueña aceptó la categoría «${n.data.category}»`, detail: "Ya la puedes usar en Por pagar", tone: "success" }
+        : { icon: CircleX, title: `La dueña no aceptó la categoría «${n.data.category}»`, detail: "Elige otra de la lista" };
+    case "fixed_change_request":
+      return { icon: Repeat, title: n.data.archived ? `La dueña quiere quitar el gasto fijo «${n.data.concept}»` : `La dueña quiere cambiar el gasto fijo «${n.data.concept}»`, detail: `${n.data.branch} · Acéptalo o recházalo en Por pagar` };
+    case "fixed_change_answer":
+      return n.data.approved
+        ? { icon: CircleCheck, title: `Se aplicó el cambio a «${n.data.concept}»`, detail: `Lo aceptó todo el equipo de ${n.data.branch}`, tone: "success" }
+        : { icon: CircleX, title: `${n.data.person} rechazó el cambio a «${n.data.concept}»`, detail: `${n.data.branch} · El gasto fijo quedó como estaba` };
     case "expense_added":
       return { icon: Wallet, title: `${n.data.person ?? "Alguien"} registró un gasto en ${n.data.branch}`, detail: `${n.data.concept ?? "Gasto"} · ${formatBs(Number(n.data.amount))}` };
     case "cash_withdrawal":

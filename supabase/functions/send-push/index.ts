@@ -72,6 +72,14 @@ function describe({ kind, data }: Notice) {
         body: [data.branch, data.reason && `«${data.reason}»`, data.pending && "La sucursal confirma cuánto llegó"].filter(Boolean).join(" · "),
       };
     }
+    case "category_request":
+      return { title: `${data.person} propone la categoría «${data.category}»`, body: "Acéptala o recházala en Por pagar" };
+    case "category_answer":
+      return { title: data.approved ? `La dueña aceptó la categoría «${data.category}»` : `La dueña no aceptó la categoría «${data.category}»`, body: data.approved ? "Ya la puedes usar en Por pagar" : "Elige otra de la lista" };
+    case "fixed_change_request":
+      return { title: data.archived ? `La dueña quiere quitar el gasto fijo «${data.concept}»` : `La dueña quiere cambiar el gasto fijo «${data.concept}»`, body: `${data.branch} · Acéptalo o recházalo en Por pagar` };
+    case "fixed_change_answer":
+      return { title: data.approved ? `Se aplicó el cambio a «${data.concept}»` : `${data.person} rechazó el cambio a «${data.concept}»`, body: data.approved ? `Lo aceptó todo el equipo de ${data.branch}` : `${data.branch} · El gasto fijo quedó como estaba` };
     case "expense_added":
       return { title: `${data.person ?? "Alguien"} registró un gasto en ${data.branch}`, body: `${data.concept ?? "Gasto"} · ${money(Number(data.amount))}` };
     case "cash_withdrawal":

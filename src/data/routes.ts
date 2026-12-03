@@ -56,6 +56,11 @@ export function notificationHref(n: Notification, memberships: Membership[]): st
     case "expense_added":
     case "cash_withdrawal":
       return inBranch("gastos");
+    case "category_request":
+    case "category_answer":
+    case "fixed_change_request":
+    case "fixed_change_answer":
+      return inBranch("por-pagar");
     case "low_stock":
       return branch ? branchHref(m.business, branch, "inventario") : owner ? `${businessHref(m.business)}/catalogo` : entryHref(m);
     case "shift_change":
