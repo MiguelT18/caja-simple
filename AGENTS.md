@@ -98,7 +98,7 @@ src/
     └── auth.css      # redefine los tokens solo bajo body.auth-surface
 ```
 
-Fuera de `src/`: `supabase/migrations/` (esquema), `supabase/functions/` (`send-push` y `send-invite`, Edge Functions en Deno; excluidas del tsconfig) y `public/sw.js` + `public/manifest.webmanifest` + `public/offline.html` (avisos push, PWA y Vender sin conexión).
+Fuera de `src/`: `scripts/release/` (notas de la versión actual para el aviso; lo usa `.github/workflows/announce-release.yml`), `supabase/migrations/` (esquema), `supabase/functions/` (`send-push` y `send-invite`, Edge Functions en Deno; excluidas del tsconfig) y `public/sw.js` + `public/manifest.webmanifest` + `public/offline.html` (avisos push, PWA y Vender sin conexión).
 
 `/` (landing) y `/planes` (planes y precios) se renderizan con la sesión: sin ella invitan a crear cuenta; con ella llevan a `/app`. La dirección de diseño de la landing está en `.impeccable/surfaces/src-pages-index-astro.md`.
 
@@ -118,7 +118,12 @@ Fuera de `src/`: `supabase/migrations/` (esquema), `supabase/functions/` (`send-
   - Inputs de al menos 16px.
   - Nada se comunica solo con color.
   - `aria-*` correctos en los controles personalizados (popover, menú, toggles).
-- **Novedades:** un cambio que la persona nota lleva una nota en `src/content/novedades/AAAA-MM-DD-slug.md` (`title`, `date`, `summary` de una línea para la franja, `para`: `todos`, `dueña` o `empleada`). Sale con el deploy: la franja de arriba y el «Nuevo» del menú se apagan al verla (cookie `novedades-vistas`).
+- **Versiones y novedades (obligatorio):** la app usa semver `x.y.z`; la versión es la de `package.json`. Todo cambio que la persona nota (cambia cómo se usa la app o la actualiza) sube la versión **y** lleva su nota en el mismo commit:
+  - **Mayor (x):** cambia cómo se usa algo que ya existía (flujo rehecho, se quita una función, rediseño grande). **Menor (y):** función nueva; el parche vuelve a 0. **Parche (z):** mejora o arreglo que se nota.
+  - Lo que no se nota (refactor, docs, CI, tests) no sube la versión ni lleva nota.
+  - La nota va en `src/content/novedades/AAAA-MM-DD-slug.md`: `title`, `date`, `summary` (una línea: franja y aviso), `para` (`todos`, `dueña` o `empleada`), `version` (la nueva de `package.json`) y `tipo` (`nuevo`, `mejora` o `arreglo`). Varias notas pueden compartir versión.
+  - El aviso «Salió la versión x.y.z» (campana y push, lleva a `/app/novedades#vx.y.z`) lo manda solo `.github/workflows/announce-release.yml` cuando termina el deploy a producción, una vez por versión. No crees avisos a mano. En local: `DB_URL=… pnpm release:announce`.
+  - `pnpm test` falla si `package.json` no coincide con la versión de la nota más nueva. Novedades guarda el historial por versión; la franja y el «Nuevo» del menú se apagan al verla (cookie `novedades-vistas`, con la versión).
 - **Datos falsos:** no inventes clientes, métricas ni testimonios. Si hace falta mostrar algo, rotúlalo como «Ejemplo».
 - **Datos y permisos:** las páginas leen solo por `src/data/queries.ts` y escriben solo por `src/actions/`. La autorización real es RLS en la base (ver `docs/modelo-de-datos.md`): nunca la reemplaces con chequeos en el cliente. Cambios de esquema, siempre con una migración nueva. Toda tabla nueva lleva RLS y la política restrictiva «Exige la verificación en dos pasos» (`private.mfa_ok()`). Una función solo para planes pagos sigue el checklist de [`docs/planes-de-suscripcion.md`](docs/planes-de-suscripcion.md) › Límites en la app (en la base, con `private.effective_plan`).
 - **Caché (Redis):** solo lo que cambia poco (sesión, catálogo, turnos, equipo, URLs firmadas), con clave por persona. Caja, stock y avisos nunca van a la caché. El middleware la invalida tras cada Action; si una Action nueva solo toca datos frescos, agrégala a `LIVE_ACTIONS` en `src/middleware.ts`. Ver `docs/modelo-de-datos.md` › Caché.

@@ -39,10 +39,9 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
         ...(m.role === "dueño" ? [{ id: "reportes", label: "Reportes", href: href("reportes"), icon: ChartLine }] : []),
         // La dueña ve y administra a su equipo en Empleados; la empleada, quién trabaja en su sucursal.
         ...(m.role !== "dueño" ? [{ id: "equipo", label: "Equipo", href: href("equipo"), icon: Users }] : []),
-        // Lo que falta pagar en la sucursal; la dueña lo ve en la sección del negocio.
-        ...(m.role !== "dueño" ? [{ id: "por-pagar", label: "Por pagar", href: `${businessHref(m.business)}/por-pagar`, icon: CalendarClock }] : []),
-        // Los encargos de la sucursal; la dueña los ve en la sección del negocio.
-        ...(m.role !== "dueño" ? [{ id: "pedidos", label: "Pedidos", href: `${businessHref(m.business)}/pedidos`, icon: ClipboardList }] : []),
+        // Encargos y lo que falta pagar son de cada sucursal: quedan dentro de ella, para todos.
+        { id: "pedidos", label: "Pedidos", href: href("pedidos"), icon: ClipboardList },
+        { id: "por-pagar", label: "Por pagar", href: href("por-pagar"), icon: CalendarClock },
       ],
     });
     // Modo turno: solo lo del día a día, y sin la sección del negocio.
@@ -61,10 +60,8 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
       items: [
         { id: "resumen", label: "Resumen del negocio", href: base, icon: ChartColumn },
         { id: "catalogo", label: catalogLabel(m.business.kind), href: `${base}/catalogo`, icon: Package },
-        { id: "pedidos", label: "Pedidos", href: `${base}/pedidos`, icon: ClipboardList },
         // Las promociones son de los planes pagos: en Gratis (o con el plan vencido) no aparecen.
         ...(planLimits[m.business.plan].promotions ? [{ id: "promociones", label: "Promociones", href: `${base}/promociones`, icon: BadgePercent }] : []),
-        { id: "por-pagar", label: "Por pagar", href: `${base}/por-pagar`, icon: CalendarClock },
         { id: "empleados", label: "Empleados", href: `${base}/empleados`, icon: Users },
         { id: "whatsapp", label: "WhatsApp", href: `${base}/whatsapp`, icon: MessageCircle },
         { id: "configuracion", label: "Configuración", href: `${base}/configuracion`, icon: Settings },

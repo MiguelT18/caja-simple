@@ -72,6 +72,16 @@ function describe({ kind, data }: Notice) {
         body: [data.branch, data.reason && `«${data.reason}»`, data.pending && "La sucursal confirma cuánto llegó"].filter(Boolean).join(" · "),
       };
     }
+    case "sale_voided":
+      return { title: `${data.person} anuló tu venta de ${money(Number(data.total))}`, body: `${data.branch} · Ya no suma en la caja del turno` };
+    case "category_request":
+      return { title: `${data.person} propone la categoría «${data.category}»`, body: "Acéptala o recházala en Por pagar" };
+    case "category_answer":
+      return { title: data.approved ? `La dueña aceptó la categoría «${data.category}»` : `La dueña no aceptó la categoría «${data.category}»`, body: data.approved ? "Ya la puedes usar en Por pagar" : "Elige otra de la lista" };
+    case "fixed_change_request":
+      return { title: data.archived ? `La dueña quiere quitar el gasto fijo «${data.concept}»` : `La dueña quiere cambiar el gasto fijo «${data.concept}»`, body: `${data.branch} · Acéptalo o recházalo en Por pagar` };
+    case "fixed_change_answer":
+      return { title: data.approved ? `Se aplicó el cambio a «${data.concept}»` : `${data.person} rechazó el cambio a «${data.concept}»`, body: data.approved ? `Lo aceptó todo el equipo de ${data.branch}` : `${data.branch} · El gasto fijo quedó como estaba` };
     case "expense_added":
       return { title: `${data.person ?? "Alguien"} registró un gasto en ${data.branch}`, body: `${data.concept ?? "Gasto"} · ${money(Number(data.amount))}` };
     case "cash_withdrawal":
@@ -84,6 +94,11 @@ function describe({ kind, data }: Notice) {
       return { title: `Tu plan ${data.plan} de ${data.business} vence ${data.days === 1 ? "mañana" : `en ${data.days} días`}`, body: "Renuévalo para no volver al plan Gratis" };
     case "plan_expired":
       return { title: `${data.business} volvió al plan Gratis`, body: `Venció el plan ${data.plan}. Tus datos siguen guardados` };
+    case "app_release":
+      return {
+        title: `Salió la versión ${data.version} de Caja Simple`,
+        body: data.count > 1 ? `${data.summary} Y ${data.count - 1} ${data.count === 2 ? "novedad más" : "novedades más"}` : data.summary,
+      };
     default:
       return { title: "Caja Simple", body: "Tienes un aviso nuevo" };
   }
@@ -97,7 +112,9 @@ Deno.serve(async (req) => {
   const { data: subs, error } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", notice.user_id);
   if (error) return new Response(error.message, { status: 500 });
 
-  const payload = JSON.stringify({ ...describe(notice), url: "/app" });
+  // Mismo destino que notificationHref (src/data/routes.ts) para los avisos que no son de un negocio.
+  const url = notice.kind === "app_release" ? `/app/novedades#v${notice.data.version}` : "/app";
+  const payload = JSON.stringify({ ...describe(notice), url });
   const gone: string[] = [];
   let sent = 0;
   await Promise.all(

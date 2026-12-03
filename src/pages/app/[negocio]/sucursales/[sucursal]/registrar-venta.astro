@@ -12,7 +12,10 @@ import { formatBs } from "@/lib/format";
 const { negocio, sucursal } = Astro.params;
 const ctx = await branchContext(Astro.locals, negocio!, sucursal!);
 if (!ctx) return Astro.rewrite("/404");
-const { branch, business, categories, products, currentShift: shift, today } = ctx;
+const { branch, business, categories, products, today } = ctx;
+// Solo en su turno: si el abierto es de otra persona, la página queda como sin turno (la base tampoco deja vender).
+const shift = ctx.canSell ? ctx.currentShift : undefined;
+const othersShift = !shift && ctx.currentShift;
 // Vende solo quien trabaja en la sucursal: la dueña sin ficha aquí ve las ventas (la base tampoco la deja vender).
 if (!ctx.works) return Astro.redirect(branchHref(business, branch, "ventas"), 303);
 // Pedidos abiertos: solo sirven con turno (cargarlos es para seguir vendiendo o cobrar).
@@ -58,7 +61,9 @@ const colorOf = (categoryId?: string) => {
     !shift && (
       <div class="closed">
         <Clock size={20} stroke-width={1.75} />
-        {bar.reopen ? (
+        {othersShift ? (
+          <p>El turno {othersShift.name.toLowerCase()} que está abierto es de otra persona. Vendes en tu turno: ábrelo en Turnos cuando te toque.</p>
+        ) : bar.reopen ? (
           bar.reopen.pending ? (
             <p>Pediste reabrir el turno {bar.reopen.shiftName.toLowerCase()}. Puedes vender cuando quien administra el negocio lo acepte.</p>
           ) : (
@@ -280,6 +285,8 @@ const colorOf = (categoryId?: string) => {
           <label><input type="radio" name="payment" value="efectivo" checked /> Efectivo</label>
           <label><input type="radio" name="payment" value="qr" /> QR</label>
           <label><input type="radio" name="payment" value="transferencia" /> Transferencia</label>
+          <!-- Encargo: se guarda con nombre y, si deja algo, con su adelanto; se cobra después (en partes o de una vez). -->
+          <label data-order-option><input type="radio" name="payment" value="pedido" /> Pedido</label>
         </fieldset>
 
         <!-- QR o transferencia: la captura del pago. Con conexión es obligatoria para cobrar; sin conexión se adjunta después en Ventas. -->
@@ -323,7 +330,7 @@ const colorOf = (categoryId?: string) => {
         <p class="cart-deposit num" data-deposit hidden></p>
         <p class="notice cart-notice" data-notice role="status"></p>
         <button type="button" class="btn btn-primary btn-block cart-confirm" data-charge data-branch={branch.id} data-shift={shift?.id} disabled>
-          <span>Cobrar<span class="confirm-rest"> <span data-confirm-total>{formatBs(0)}</span></span></span>
+          <span><span data-charge-verb>Cobrar</span><span class="confirm-rest"> <span data-confirm-total>{formatBs(0)}</span></span></span>
         </button>
       </footer>
     </aside>
@@ -332,13 +339,13 @@ const colorOf = (categoryId?: string) => {
       <form class="modal-form" method="dialog" data-order-form novalidate>
         <header class="modal-head">
           <h2 id="order-name-title">Guardar como pedido</h2>
-          <p>Queda en «Pedidos abiertos» para seguir agregando o cobrarlo después.</p>
+          <p>Queda en Pedidos de esta sucursal para seguir agregando o cobrarlo después, de una vez o en partes.</p>
         </header>
         <div class="field">
           <label class="field-label" for="order-label">Nombre del pedido</label>
           <input id="order-label" class="input" name="label" maxlength="40" placeholder="Ej.: Mesa 3, Juan" autocomplete="off" required />
         </div>
-        <!-- Encargo: todo opcional. El adelanto se recibe en Pedidos. -->
+        <!-- Encargo: todo opcional. Más adelantos se reciben después en Pedidos. -->
         <div class="field">
           <label class="field-label" for="order-phone">Teléfono del cliente (opcional)</label>
           <input id="order-phone" class="input" name="phone" type="tel" maxlength="30" autocomplete="off" />
@@ -351,6 +358,29 @@ const colorOf = (categoryId?: string) => {
           <label class="field-label" for="order-delivery">Entrega (opcional)</label>
           <input id="order-delivery" class="input" name="delivery" maxlength="120" placeholder="Ej.: Encomienda a Oruro, la recoge el sábado" autocomplete="off" />
         </div>
+        <!-- Lo que deja ahora: a la caja del turno o a la dueña (fuera de la caja, no cuenta en el arqueo). -->
+        <fieldset class="order-deposit">
+          <legend class="field-label">Adelanto (opcional)</legend>
+          <div class="field">
+            <label class="field-label" for="order-amount">Monto (Bs)</label>
+            <input id="order-amount" class="input num" name="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="order-receiver">Quién lo recibe</label>
+            <select id="order-receiver" class="input" name="receiver">
+              <option value="caja" selected>La caja del turno</option>
+              <option value="dueña">La dueña (fuera de la caja)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="order-payment">Cómo pagó</label>
+            <select id="order-payment" class="input" name="depositPayment">
+              <option value="efectivo" selected>Efectivo</option>
+              <option value="qr">QR</option>
+              <option value="transferencia">Transferencia</option>
+            </select>
+          </div>
+        </fieldset>
         <p class="notice notice-error" role="alert" data-order-notice></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
@@ -405,6 +435,10 @@ const colorOf = (categoryId?: string) => {
   const changeResult = $("[data-change-result]");
   const paymentBox = $<HTMLFieldSetElement>("[data-payment]");
   const payment = () => paymentBox.querySelector<HTMLInputElement>("input:checked")!.value as "efectivo" | "qr" | "transferencia";
+  // «Pedido» en Cómo paga: no se cobra ahora, se guarda como encargo (solo para una venta nueva).
+  const orderOption = $<HTMLLabelElement>("[data-order-option]");
+  const asOrder = () => (payment() as string) === "pedido" && !current;
+  const chargeVerb = $("[data-charge-verb]");
   const receiptBox = $("[data-receipt]");
   const receiptInput = $<HTMLInputElement>("[data-receipt-input]");
   const receiptPreview = $<HTMLImageElement>("[data-receipt-preview]");
@@ -523,8 +557,12 @@ const colorOf = (categoryId?: string) => {
   /** Lo que da de cambio el efectivo recibido; si no alcanza, cuánto falta (con ícono, no solo color). */
   function showChange() {
     paymentBox.hidden = cart.size === 0;
+    // Un pedido abierto se cobra: ahí no va «Pedido» (se guarda con «Guardar cambios del pedido»).
+    orderOption.hidden = current !== null;
+    if (current && (payment() as string) === "pedido") paymentBox.querySelector<HTMLInputElement>('[value="efectivo"]')!.checked = true;
+    chargeVerb.textContent = asOrder() ? "Guardar pedido" : "Cobrar";
     change.hidden = cart.size === 0 || payment() !== "efectivo";
-    receiptBox.hidden = cart.size === 0 || payment() === "efectivo";
+    receiptBox.hidden = cart.size === 0 || payment() === "efectivo" || asOrder();
     const value = paid.value === "" ? null : Number(paid.value);
     changeResult.replaceChildren();
     changeResult.classList.remove("short");
@@ -714,7 +752,8 @@ const colorOf = (categoryId?: string) => {
     emptyCart.hidden = cart.size > 0;
     clear.hidden = cart.size === 0 || current !== null;
     discard.hidden = current === null;
-    saveOrderButton.hidden = cart.size === 0;
+    // Venta nueva: se guarda como pedido desde «Cómo paga»; este botón queda para guardar cambios de un pedido abierto.
+    saveOrderButton.hidden = cart.size === 0 || current === null;
     dirty = true;
     showTotal();
     showCounts();
@@ -762,6 +801,12 @@ const colorOf = (categoryId?: string) => {
 
   confirm.addEventListener("click", async () => {
     if (isBusy(confirm)) return;
+    if (asOrder()) {
+      orderNotice.textContent = "";
+      orderDialog.showModal();
+      orderForm.querySelector("input")!.focus();
+      return;
+    }
     const missingIndex = [...cart.values()].findIndex((l) => l.price === null);
     if (missingIndex >= 0) {
       const missing = [...cart.values()][missingIndex];
@@ -940,7 +985,8 @@ const colorOf = (categoryId?: string) => {
   });
 
   /** Guarda el carro como pedido y vuelve a una venta nueva, sin recargar. Devuelve el error, si lo hubo. */
-  async function saveOrder(orderId: string, label: string, button: HTMLButtonElement, details?: { phone: string; dueOn: string; delivery: string }) {
+  type Deposit = { amount: number; receiver: string; payment: string };
+  async function saveOrder(orderId: string, label: string, button: HTMLButtonElement, details?: { phone: string; dueOn: string; delivery: string }, deposit?: Deposit) {
     if (isBusy(button)) return;
     setBusy(button, true, "Guardando pedido…");
     let error: { message: string } | undefined;
@@ -959,12 +1005,27 @@ const colorOf = (categoryId?: string) => {
     if (index >= 0) orders[index] = saved;
     else orders.push(saved);
     if (orderId === draftId) draftId = crypto.randomUUID();
+    // El adelanto va aparte: si falla, el pedido ya quedó guardado y el adelanto se anota en Pedidos.
+    let depositError = "";
+    if (deposit) {
+      const form = new FormData();
+      form.set("depositId", crypto.randomUUID());
+      form.set("orderId", orderId);
+      form.set("amount", String(deposit.amount));
+      form.set("receiver", deposit.receiver);
+      form.set("payment", deposit.payment);
+      const result = await actions.addOrderDeposit(form).catch(() => ({ error: { message: "No hay conexión." } }));
+      if (result.error) depositError = result.error.message;
+      else saved.deposit = (saved.deposit ?? 0) + deposit.amount;
+    }
     setBusy(button, false);
     if (orderDialog.open) {
       orderDialog.close();
       orderForm.reset();
     }
-    toast(`Pedido «${label}» guardado.`, "success");
+    paymentBox.querySelector<HTMLInputElement>('[value="efectivo"]')!.checked = true;
+    if (depositError) toast(`Pedido «${label}» guardado, pero el adelanto no (${depositError}). Anótalo en Pedidos.`, "error");
+    else toast(deposit ? `Pedido «${label}» guardado con ${formatBs(deposit.amount)} de adelanto.` : `Pedido «${label}» guardado.`, "success");
     await loadOrder("", true);
     search.focus();
   }
@@ -993,7 +1054,18 @@ const colorOf = (categoryId?: string) => {
     input.removeAttribute("aria-invalid");
     const field = (name: string) => orderForm.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value.trim();
     const details = { phone: field("phone"), dueOn: field("dueOn"), delivery: field("delivery") };
-    const message = await saveOrder(draftId, label, orderForm.querySelector<HTMLButtonElement>("[type=submit]")!, details);
+    const amountInput = orderForm.querySelector<HTMLInputElement>('[name="amount"]')!;
+    const amount = Number(amountInput.value || 0);
+    if (!(amount >= 0) || amount > totalValue) {
+      orderNotice.textContent = amount > totalValue ? `El adelanto no puede pasar del total (${formatBs(totalValue)}).` : "Revisa el monto del adelanto.";
+      amountInput.setAttribute("aria-invalid", "true");
+      amountInput.focus();
+      return;
+    }
+    amountInput.removeAttribute("aria-invalid");
+    const select = (name: string) => orderForm.querySelector<HTMLSelectElement>(`[name="${name}"]`)!.value;
+    const deposit = amount > 0 ? { amount, receiver: select("receiver"), payment: select("depositPayment") } : undefined;
+    const message = await saveOrder(draftId, label, orderForm.querySelector<HTMLButtonElement>("[type=submit]")!, details, deposit);
     if (message) orderNotice.textContent = message;
   });
 
@@ -1836,6 +1908,15 @@ const colorOf = (categoryId?: string) => {
   }
 
   /* Cómo paga: tres opciones con su texto, la elegida con borde y fondo (no solo color). */
+  .order-deposit {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.75rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
   .payment {
     display: flex;
     flex-wrap: wrap;
@@ -1868,6 +1949,10 @@ const colorOf = (categoryId?: string) => {
     color: var(--color-text);
     font-size: var(--text-sm);
     font-weight: var(--font-semibold);
+  }
+
+  .payment label[hidden] {
+    display: none;
   }
 
   .payment label:has(:checked) {

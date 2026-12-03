@@ -156,6 +156,11 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
     mv.recordedById === locals.userId &&
     closes.some((c) => c.status === "en-curso" && c.shift_id === mv.shiftId && c.business_date === mv.date);
 
+  /** Una venta la anula quien la registró o la dueña, mientras su turno sigue abierto (como en void_sale). */
+  const canVoidSale = (s: { recordedById: string | null; shiftId: string; date: string; voided: number | null }) =>
+    canCorrect(s) ||
+    (m.role === "dueño" && s.voided === null && closes.some((c) => c.status === "en-curso" && c.shift_id === s.shiftId && c.business_date === s.date));
+
   /**
    * Comprobante de una venta por QR o transferencia: su enlace, si falta, y si esta persona lo puede adjuntar
    * (solo para mostrar el botón: la base decide; quien la registró o la dueña).
@@ -183,12 +188,17 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
   // El turno abierto es el que se usa al registrar una venta o un gasto.
   const openClose = closes.find((c) => c.status === "en-curso");
   const currentShift = openClose ? shiftById(openClose.shift_id) : undefined;
+  const works = m.employee?.branchId === branch.id;
+  // Vende solo en su turno: uno de los suyos o el que abrió ella (la base lo exige, require_open_shift).
+  const canSell = !!openClose && works && (openClose.opened_by === locals.userId || (m.employee?.shiftIds ?? []).includes(openClose.shift_id));
 
   return {
     ...m,
     membership: m,
     /** ¿Opera la caja aquí? Solo con ficha activa en esta sucursal: la dueña, si se agregó como empleada (la base decide igual). */
-    works: m.employee?.branchId === branch.id,
+    works,
+    /** ¿Vende en el turno abierto? Es suyo (asignado o lo abrió); si es de otra persona, no. */
+    canSell,
     backdrop,
     branch,
     today: day,
@@ -219,6 +229,7 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
     margins,
     canOpenNow,
     canCorrect,
+    canVoidSale,
     receiptOf,
     salesByCategory,
   };
@@ -271,7 +282,8 @@ export function shiftBarData(ctx: NonNullable<Awaited<ReturnType<typeof branchCo
     image,
     shiftsHref: href("turnos"),
     // Quien no trabaja aquí ve la caja del turno, sin registrar venta.
-    saleHref: ctx.works ? href("registrar-venta") : undefined,
+    // Vende solo quien tiene este turno (asignado o lo abrió).
+    saleHref: ctx.canSell ? href("registrar-venta") : undefined,
     shift: { name: shift.name, tone: shift.tone, start: shift.start, end: shift.end },
     openedOn: totals.openedOn,
     // Un turno olvidado: más de 24 h abierto.

@@ -166,3 +166,50 @@ export async function paidSince(sb: Supabase, branchIds: string[], from: string)
   fail(error);
   return (data ?? []).filter((x) => !x.expenses?.voided_at).reduce((s, x) => s + Number(x.amount), 0);
 }
+
+/** Una categoría propia del negocio: la dueña la crea aceptada; la que propone otra persona espera su visto bueno. */
+export interface ExpenseCategory {
+  id: string;
+  name: string;
+  approved: boolean;
+  createdById: string | null;
+}
+
+/** Categorías propias del negocio (las de siempre no se guardan: ver payableCategories). */
+export async function expenseCategories(sb: Supabase, businessId: string): Promise<ExpenseCategory[]> {
+  const { data, error } = await sb.from("expense_categories").select("id, name, approved, created_by").eq("business_id", businessId).order("name");
+  fail(error);
+  return (data ?? []).map((c) => ({ id: c.id, name: c.name, approved: c.approved, createdById: c.created_by }));
+}
+
+/** Un cambio a un gasto fijo que espera que lo acepte la gente de la sucursal. */
+export interface FixedChange {
+  id: string;
+  fixedId: string;
+  changes: Record<string, unknown>;
+  before: Record<string, unknown>;
+  approvers: string[];
+  /** Quién ya aceptó (ids de persona). */
+  accepted: string[];
+  createdAt: string;
+}
+
+/** Cambios a gastos fijos por aceptar en la sucursal. Siempre frescos. */
+export async function fixedChanges(sb: Supabase, branchId: string): Promise<FixedChange[]> {
+  const { data, error } = await sb
+    .from("fixed_expense_changes")
+    .select("id, fixed_expense_id, changes, before, approvers, created_at, fixed_expense_change_votes(person_id, accepted)")
+    .eq("branch_id", branchId)
+    .eq("status", "pendiente")
+    .order("created_at");
+  fail(error);
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    fixedId: c.fixed_expense_id,
+    changes: c.changes as Record<string, unknown>,
+    before: c.before as Record<string, unknown>,
+    approvers: c.approvers,
+    accepted: c.fixed_expense_change_votes.filter((v) => v.accepted).map((v) => v.person_id),
+    createdAt: c.created_at,
+  }));
+}

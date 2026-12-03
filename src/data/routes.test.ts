@@ -24,9 +24,17 @@ describe("notificationHref", () => {
     expect(notificationHref(note("plan_expiring"), [owner])).toBe("/app/tienda/plan");
     expect(notificationHref(note("ownership"), [employee])).toBe("/app/tienda/sucursales/centro/registrar-venta");
   });
+  it("una versión nueva lleva a su sección en Novedades, aunque no estés en ningún negocio", () => {
+    expect(notificationHref(note("app_release", { businessId: undefined, data: { version: "0.2.1" } } as Partial<Notification>), [])).toBe("/app/novedades#v0.2.1");
+  });
   it("un gasto o un retiro del equipo lleva a Gastos de la sucursal", () => {
     expect(notificationHref(note("expense_added"), [owner])).toBe("/app/tienda/sucursales/centro/gastos");
     expect(notificationHref(note("cash_withdrawal"), [owner])).toBe("/app/tienda/sucursales/centro/gastos");
+  });
+  it("una venta anulada lleva a Ventas; categorías y cambios a gastos fijos, a Por pagar de la sucursal", () => {
+    expect(notificationHref(note("sale_voided"), [owner])).toBe("/app/tienda/sucursales/centro/ventas");
+    expect(notificationHref(note("category_request"), [owner])).toBe("/app/tienda/sucursales/centro/por-pagar");
+    expect(notificationHref(note("fixed_change_answer"), [owner])).toBe("/app/tienda/sucursales/centro/por-pagar");
   });
   it("sin un negocio donde estés (invitación sin aceptar), no lleva a ningún lado", () => {
     expect(notificationHref(note("invitation", { businessId: "otro" }), [owner])).toBeUndefined();

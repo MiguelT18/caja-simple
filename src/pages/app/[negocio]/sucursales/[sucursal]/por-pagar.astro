@@ -1,0 +1,334 @@
+---
+import PageHeader from "@/components/PageHeader.astro";
+import PayablesCard from "@/components/app/PayablesCard";
+import Layout from "@/layouts/Layout.astro";
+import { Check, CircleAlert, CircleCheck, Tags, Trash2, X } from "@lucide/astro";
+import FormInput from "@/components/app/FormInput.astro";
+import { branchContext, expenseCategories, fixedChanges, fullName, paidSince, payables, shiftBarData } from "@/data/queries";
+import { shortDate } from "@/lib/dates";
+import { formatBs, plural } from "@/lib/format";
+import { dueState, fixedChangeLines, payableCategories } from "@/lib/payables";
+
+// Lo que falta pagar en la sucursal y, para la dueña, sus gastos fijos. La empleada ve lo que le toca saldar, lo que
+// paga la dueña y sus reembolsos (RLS).
+const ctx = await branchContext(Astro.locals, Astro.params.negocio!, Astro.params.sucursal!);
+if (!ctx) return Astro.rewrite("/404");
+const { branch, today, currentShift } = ctx;
+const isOwner = ctx.membership.role === "dueño";
+const sb = Astro.locals.supabase;
+const userId = Astro.locals.userId!;
+const [owed, paidThisMonth, categories, changes] = await Promise.all([
+  payables(sb, [branch.id], today),
+  paidSince(sb, [branch.id], `${today.slice(0, 8)}01`),
+  expenseCategories(sb, ctx.business.id),
+  fixedChanges(sb, branch.id),
+]);
+const total = owed.pending.reduce((s, p) => s + p.balance, 0);
+const lateItems = owed.pending.filter((p) => dueState(p.dueOn, today).tone === "late");
+const late = lateItems.reduce((s, p) => s + p.balance, 0);
+const myEmployeeId = ctx.membership.employee?.branchId === branch.id ? ctx.membership.employee.id : null;
+const staff = ctx.employees.filter((e) => e.status === "activo").map((e) => ({ id: e.id, name: fullName(e) }));
+const choices = payableCategories(categories.filter((c) => c.approved).map((c) => c.name));
+// Propuestas por aceptar: la dueña ve todas; cada persona, las suyas.
+const proposals = categories.filter((c) => !c.approved && (isOwner || c.createdById === userId));
+const ownCategories = categories.filter((c) => c.approved);
+// Quienes aceptan los cambios a gastos fijos: la gente activa de la sucursal con cuenta, sin la dueña.
+const personName = (id: string) => ctx.employees.find((e) => e.personId === id);
+const needsApproval = ctx.employees.some((e) => e.status === "activo" && e.personId && e.personId !== ctx.business.ownerId);
+const nameOfEmployee = (employeeId: string) => staff.find((e) => e.id === employeeId)?.name;
+---
+
+<Layout title={`Por pagar · ${branch.name}`} context={{ membership: ctx.membership, branch, shift: shiftBarData(ctx) }}>
+  <PageHeader {...ctx.backdrop} title="Por pagar" live description={isOwner ? `Gastos fijos y pendientes de ${branch.name}. Al pagarlos, quedan con el día que tocaba.` : `Lo que falta pagar en ${branch.name}. Lo que pagues de tu bolsillo queda como reembolso que te paga la dueña.`} />
+
+  <section class="kpis" aria-label={`Totales de ${branch.name}`} data-region="payables-totals">
+    <div class="kpi">
+      <p class="kpi-label">Por pagar</p>
+      <p class="kpi-value num">{formatBs(total)}</p>
+      <p class="kpi-note">{owed.pending.length === 0 ? "Nada pendiente" : plural(owed.pending.length, "pago", "pagos")}</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Vencido</p>
+      <p class:list={["kpi-value num", late > 0 && "amount-expense"]}>{formatBs(late)}</p>
+      <p class:list={["kpi-note late-note", late > 0 && "is-late"]}>
+        {late > 0 ? <CircleAlert size={16} stroke-width={1.75} /> : <CircleCheck size={16} stroke-width={1.75} />}
+        {late > 0 ? plural(lateItems.length, "pago vencido", "pagos vencidos") : "Nada vencido"}
+      </p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Pagado este mes</p>
+      <p class="kpi-value num">{formatBs(paidThisMonth)}</p>
+      <p class="kpi-note">Desde el día 1</p>
+    </div>
+  </section>
+
+  <div data-region="payables">
+    <PayablesCard
+      client:load
+      branchId={branch.id}
+      pending={owed.pending}
+      fixed={owed.fixed}
+      today={today}
+      userId={Astro.locals.userId!}
+      isOwner={isOwner}
+      cashShift={ctx.works && currentShift ? { id: currentShift.id, name: currentShift.name } : null}
+      categories={choices}
+      staff={staff}
+      myEmployeeId={myEmployeeId}
+      changes={changes}
+      needsApproval={needsApproval}
+    />
+  </div>
+
+  <!-- Cambios a gastos fijos: la gente de la sucursal los acepta (todos) antes de que se apliquen. -->
+  <section class="card side-card" aria-labelledby="changes-title" data-region="fixed-changes" hidden={changes.length === 0}>
+    <h2 id="changes-title" class="card-title">{isOwner ? "Cambios esperando que los acepten" : "Cambios a gastos fijos por aceptar"}</h2>
+    <p class="side-hint">
+      {isOwner ? "Se aplican cuando los acepta toda la gente de la sucursal. Si alguien rechaza, se descartan." : "La dueña quiere cambiar un gasto fijo de la sucursal. Se aplica cuando lo acepta todo el equipo."}
+    </p>
+    <ul class="side-list" role="list">
+      {
+        changes.map((c) => {
+          const lines = fixedChangeLines(c.before, c.changes, (n) => formatBs(n), nameOfEmployee);
+          const waiting = c.approvers.filter((a) => !c.accepted.includes(a));
+          const mineToAnswer = c.approvers.includes(userId) && !c.accepted.includes(userId);
+          return (
+            <li class="change">
+              <p class="change-title">
+                «{String(c.before.concept)}»
+                <span class="change-meta">
+                  · propuesto el {shortDate(c.createdAt.slice(0, 10))} · aceptaron {c.accepted.length} de {c.approvers.length}
+                </span>
+              </p>
+              <ul class="change-lines" role="list">
+                {lines.length ? lines.map((l) => <li>{l}</li>) : <li>Sin cambios visibles.</li>}
+              </ul>
+              {isOwner && waiting.length > 0 && (
+                <p class="change-meta">
+                  Falta: {waiting.map((id) => { const e = personName(id); return e ? fullName(e) : "alguien del equipo"; }).join(", ")}
+                </p>
+              )}
+              <div class="change-actions">
+                {mineToAnswer && (
+                  <>
+                    <form data-action="answerFixedChange" data-success="Aceptaste el cambio.">
+                      <input type="hidden" name="changeId" value={c.id} />
+                      <input type="hidden" name="accept" value="si" />
+                      <button type="submit" class="btn btn-primary">
+                        <Check size={18} stroke-width={1.75} />
+                        Aceptar
+                      </button>
+                    </form>
+                    <form data-action="answerFixedChange" data-success="Rechazaste el cambio. Le avisamos a la dueña." data-confirm="El cambio se descarta y el gasto fijo queda como estaba." data-confirm-label="Rechazar" data-danger>
+                      <input type="hidden" name="changeId" value={c.id} />
+                      <input type="hidden" name="accept" value="no" />
+                      <button type="submit" class="btn btn-secondary">
+                        <X size={18} stroke-width={1.75} />
+                        Rechazar
+                      </button>
+                    </form>
+                  </>
+                )}
+                {!isOwner && !mineToAnswer && c.accepted.includes(userId) && <p class="change-meta">Ya lo aceptaste. Falta que lo acepte el resto.</p>}
+                {isOwner && (
+                  <form data-action="withdrawFixedChange" data-success="Cambio retirado." data-confirm="El gasto fijo queda como estaba." data-confirm-label="Retirar cambio">
+                    <input type="hidden" name="changeId" value={c.id} />
+                    <button type="submit" class="btn btn-secondary">Retirar cambio</button>
+                  </form>
+                )}
+              </div>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+
+  <!-- Categorías propias del negocio: la dueña las crea; el resto las propone y ella las acepta. -->
+  <section class="card side-card" id="categorias" aria-labelledby="categories-title" data-region="categories">
+    <h2 id="categories-title" class="card-title">
+      <Tags size={18} stroke-width={1.75} aria-hidden="true" />
+      Categorías
+    </h2>
+    <p class="side-hint">
+      Siempre están {["Alquiler", "Sueldos", "Servicios", "Proveedores", "Reembolsos", "Otros"].join(", ")}.
+      {isOwner ? " Agrega las de tu negocio: valen en todas las sucursales." : " Si falta una, propónla: la dueña la acepta y queda para todos."}
+    </p>
+    {
+      ownCategories.length > 0 && (
+        <ul class="tag-list" role="list" aria-label="Categorías del negocio">
+          {ownCategories.map((c) => (
+            <li class="tag">
+              {c.name}
+              {isOwner && (
+                <form data-action="deleteExpenseCategory" data-success="Categoría borrada." data-confirm={`Lo que ya se anotó con «${c.name}» la conserva.`} data-confirm-label="Borrar" data-danger>
+                  <input type="hidden" name="categoryId" value={c.id} />
+                  <button type="submit" class="icon-btn" aria-label={`Borrar la categoría ${c.name}`}>
+                    <Trash2 size={16} stroke-width={1.75} />
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    {
+      proposals.length > 0 && (
+        <>
+          <h3 class="side-subtitle">{isOwner ? "Propuestas por aceptar" : "Tus propuestas"}</h3>
+          <ul class="side-list" role="list">
+            {proposals.map((c) => (
+              <li class="proposal">
+                <span>
+                  <strong>{c.name}</strong>
+                  {isOwner ? <span class="change-meta"> · la propuso {(() => { const e = c.createdById && personName(c.createdById); return e ? fullName(e) : "alguien del equipo"; })()}</span> : <span class="change-meta"> · espera que la acepte la dueña</span>}
+                </span>
+                <span class="change-actions">
+                  {isOwner && (
+                    <form data-action="approveExpenseCategory" data-success={`«${c.name}» ya se puede usar.`}>
+                      <input type="hidden" name="categoryId" value={c.id} />
+                      <button type="submit" class="btn btn-primary">Aceptar</button>
+                    </form>
+                  )}
+                  <form data-action="deleteExpenseCategory" data-success={isOwner ? "Propuesta rechazada." : "Propuesta retirada."}>
+                    <input type="hidden" name="categoryId" value={c.id} />
+                    <button type="submit" class="btn btn-secondary">{isOwner ? "Rechazar" : "Retirar"}</button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )
+    }
+    <form class="category-form" id="category-form" data-action="createExpenseCategory" data-success={isOwner ? "Categoría agregada." : "Propuesta enviada a la dueña."} data-reset>
+      <input type="hidden" name="businessId" value={ctx.business.id} />
+      <FormInput form="category-form" name="name" label={isOwner ? "Nueva categoría" : "Proponer una categoría"} maxlength="40" placeholder="Ej.: Mantenimiento" required />
+      <button type="submit" class="btn btn-secondary">{isOwner ? "Agregar" : "Proponer"}</button>
+    </form>
+  </section>
+</Layout>
+
+<style>
+  .side-card {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+  }
+
+  .side-card[hidden] {
+    display: none;
+  }
+
+  .side-card .card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  .side-hint,
+  .change-meta {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .side-subtitle {
+    margin: 0.5rem 0 0;
+    font-size: var(--text-base);
+  }
+
+  .side-list {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  .change {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .change-title {
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .change-title .change-meta {
+    font-weight: 400;
+  }
+
+  .change-lines {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+
+  .change-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .proposal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding: 0 0.25rem 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  .category-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem;
+  }
+
+  .category-form > :global(:first-child) {
+    flex: 1 1 14rem;
+  }
+
+  .kpis {
+    margin: 0 0 2.5rem;
+  }
+
+  .late-note {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .late-note.is-late {
+    color: var(--color-expense);
+    font-weight: var(--font-semibold);
+  }
+</style>

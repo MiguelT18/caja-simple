@@ -147,7 +147,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
           <span>Pediste abrir el turno {data.wait.shiftName.toLowerCase()} fuera de horario. Esperando respuesta.</span>
         </p>
       ) : (
-        <>
+        <div class="wait">
           <p class="reopen-wait">
             <Clock size={16} stroke-width={1.75} aria-hidden="true" />
             <span>
@@ -158,7 +158,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
             <Clock size={18} stroke-width={1.75} />
             Pedir horas extra
           </button>
-        </>
+        </div>
       )
     ) : (
       // La dueña sin ficha en la sucursal solo mira: no abre turnos (readonly).
@@ -521,6 +521,25 @@ const here = Astro.url.pathname.replace(/\/$/, "");
     justify-self: end;
   }
 
+  /* Fuera de horario: cuándo abre y «Pedir horas extra» en una sola fila, a la derecha. */
+  .wait {
+    grid-column: 2 / -1;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  /* En una línea: así la columna del medio crece hasta que entre, y el botón no se aprieta. */
+  .wait .reopen-wait {
+    white-space: nowrap;
+  }
+
+  .wait .open {
+    flex-shrink: 0;
+  }
+
   /* Pedido de reapertura enviado: texto con ícono (no solo color), sin botón. */
   .reopen-wait {
     display: flex;
@@ -627,6 +646,29 @@ const here = Astro.url.pathname.replace(/\/$/, "");
     .open,
     .reopen-wait {
       grid-column: 2 / -1;
+    }
+
+    /* No cabe todo en una fila: el botón va al lado del turno y el horario, en una línea corta debajo. */
+    .wait {
+      display: contents;
+    }
+
+    /* Sin el ícono y con menos relleno, para que el nombre del turno y la sucursal no se corten. */
+    .wait .open {
+      grid-row: 1;
+      padding-inline: 0.875rem;
+    }
+
+    .wait .open :global(svg) {
+      display: none;
+    }
+
+    .wait .reopen-wait {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: start;
+      white-space: normal;
+      font-size: var(--text-xs);
     }
   }
 </style>

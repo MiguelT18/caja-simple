@@ -11,7 +11,9 @@ export const entryHref = (m: Membership) =>
 
 /** Secciones de sucursal que ve cada rol ("" es el resumen de la sucursal). */
 export const branchSections = (role: Role) =>
-  role === "dueño" ? ["", "registrar-venta", "ventas", "gastos", "inventario", "turnos", "reportes"] : ["registrar-venta", "ventas", "gastos", "inventario", "turnos", "equipo"];
+  role === "dueño"
+    ? ["", "registrar-venta", "ventas", "gastos", "inventario", "turnos", "reportes", "pedidos", "por-pagar"]
+    : ["registrar-venta", "ventas", "gastos", "inventario", "turnos", "equipo", "pedidos", "por-pagar"];
 
 /** Color de una sucursal: el mismo que en «Sucursales» (por su orden en el negocio). */
 export const branchColor = (m: Membership, branchId: string) => colorAt(Math.max(0, m.branches.findIndex((b) => b.id === branchId)));
@@ -24,6 +26,8 @@ export const colorAt = (index: number) => `var(--color-branch-${(index % 6) + 1}
  * negocio, según el rol. Sin un negocio donde estés (una invitación sin aceptar), no lleva a ningún lado.
  */
 export function notificationHref(n: Notification, memberships: Membership[]): string | undefined {
+  // Una versión nueva de la app no es de ningún negocio: lleva a su sección en Novedades.
+  if (n.kind === "app_release") return `/app/novedades#v${n.data.version}`;
   const m = memberships.find((x) => x.business.id === n.businessId);
   if (!m) return undefined;
   const branch = m.branches.find((b) => b.id === n.branchId);
@@ -52,6 +56,13 @@ export function notificationHref(n: Notification, memberships: Membership[]): st
     case "expense_added":
     case "cash_withdrawal":
       return inBranch("gastos");
+    case "sale_voided":
+      return inBranch("ventas");
+    case "category_request":
+    case "category_answer":
+    case "fixed_change_request":
+    case "fixed_change_answer":
+      return inBranch("por-pagar");
     case "low_stock":
       return branch ? branchHref(m.business, branch, "inventario") : owner ? `${businessHref(m.business)}/catalogo` : entryHref(m);
     case "shift_change":

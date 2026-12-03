@@ -39,3 +39,49 @@ export function dueState(dueOn: string | null, today: string): { tone: "late" | 
 /** Primero lo vencido, después lo que vence antes y al final lo que no tiene fecha (por el día que tocaba). */
 export const payableOrder = (a: { dueOn: string | null; owedOn: string }, b: { dueOn: string | null; owedOn: string }) =>
   (a.dueOn ?? "9999-12-31").localeCompare(b.dueOn ?? "9999-12-31") || a.owedOn.localeCompare(b.owedOn);
+
+/** Categorías de Por pagar que valen en todos los negocios (las mismas que private.default_expense_category). */
+export const DEFAULT_PAYABLE_CATEGORIES = ["Alquiler", "Sueldos", "Servicios", "Proveedores", "Reembolsos", "Otros"];
+
+/** Las de siempre más las aceptadas del negocio, sin repetir (sin importar mayúsculas), en orden alfabético. */
+export function payableCategories(custom: string[]) {
+  const byKey = new Map<string, string>();
+  for (const name of [...DEFAULT_PAYABLE_CATEGORIES, ...custom]) if (!byKey.has(name.trim().toLowerCase())) byKey.set(name.trim().toLowerCase(), name.trim());
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b, "es"));
+}
+
+type FixedValues = Partial<Record<"concept" | "category" | "amount" | "frequency" | "starts_on" | "grace_days" | "payer" | "employee_id", unknown>> & { archived?: boolean };
+
+/**
+ * Qué cambia un cambio propuesto a un gasto fijo, en texto («Monto: Bs 500,00 → Bs 600,00»), para quien lo acepta.
+ * `money` da formato a los montos y `person` el nombre de una ficha (el sueldo de quién).
+ */
+export function fixedChangeLines(before: FixedValues, after: FixedValues, money: (n: number) => string, person: (id: string) => string | undefined = () => undefined) {
+  if (after.archived) return ["Se quita: deja de sumar pendientes nuevos. Lo que ya se debe sigue a la vista."];
+  const show: Record<string, (v: unknown) => string> = {
+    concept: (v) => `«${v}»`,
+    category: (v) => String(v),
+    amount: (v) => money(Number(v)),
+    frequency: (v) => frequencyLabel[v as Frequency] ?? String(v),
+    starts_on: (v) => String(v),
+    grace_days: (v) => (v == null ? "sin vencimiento" : `${v} días`),
+    payer: (v) => (v === "dueña" ? "la dueña" : "la sucursal"),
+    employee_id: (v) => (v ? (person(String(v)) ?? "una persona del equipo") : "nadie"),
+  };
+  const label: Record<string, string> = {
+    concept: "Concepto",
+    category: "Categoría",
+    amount: "Monto",
+    frequency: "Cada cuánto",
+    starts_on: "Primer pago",
+    grace_days: "Días para pagar",
+    payer: "Lo paga",
+    employee_id: "Sueldo de",
+  };
+  const same = (a: unknown, b: unknown) => (typeof a === "number" || typeof b === "number" ? Number(a) === Number(b) : (a ?? null) === (b ?? null));
+  return Object.keys(label).flatMap((key) =>
+    key in after && !same(before[key as keyof FixedValues], after[key as keyof FixedValues])
+      ? [`${label[key]}: ${show[key](before[key as keyof FixedValues])} → ${show[key](after[key as keyof FixedValues])}`]
+      : [],
+  );
+}

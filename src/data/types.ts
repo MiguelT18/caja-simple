@@ -272,7 +272,8 @@ export interface Deposit {
   orderId: string | null;
   branchId: string;
   date: string;
-  shiftId: string;
+  /** Sin turno: lo recibió (o devolvió) la dueña, fuera de la caja. */
+  shiftId: string | null;
   kind: "adelanto" | "aplicado" | "devuelto";
   amount: number;
   payment: PaymentMethod;
@@ -336,6 +337,15 @@ export type Notification = {
   | { kind: "shift_change"; data: { person: string; business: string; branch: string; from: string | null; to: string } }
   | { kind: "plan_expiring"; data: { business: string; plan: string; until: string; days: number; trial?: boolean } }
   | { kind: "plan_expired"; data: { business: string; plan: string; trial?: boolean } }
+  | { kind: "app_release"; data: { version: string; summary: string; count: number } }
+  /** La dueña anuló una venta que registró quien recibe el aviso. */
+  | { kind: "sale_voided"; data: { person: string; branch: string; total: number } }
+  /** Alguien del equipo propone una categoría de Por pagar (a la dueña) y la respuesta (a quien la propuso). */
+  | { kind: "category_request"; data: { person: string; category: string; branch: string | null } }
+  | { kind: "category_answer"; data: { category: string; approved: boolean; branch: string | null } }
+  /** La dueña quiere cambiar o quitar un gasto fijo (a la gente de la sucursal) y cómo terminó (a la dueña). */
+  | { kind: "fixed_change_request"; data: { concept: string; archived: boolean; branch: string } }
+  | { kind: "fixed_change_answer"; data: { concept: string; approved: boolean; person: string; branch: string } }
   | {
       kind: "reopen_request";
       requestId: string;
@@ -409,6 +419,8 @@ export interface Order {
   delivery?: string | null;
   /** Adelanto que queda (lo recibido menos lo devuelto): al cobrar, se descuenta de lo que entra a la caja. */
   deposit?: number;
+  /** De ese adelanto, lo que recibió la dueña fuera de la caja. */
+  ownerDeposit?: number;
 }
 
 /** Cobro de un plan (docs/planes-de-suscripcion.md): el monto en Bs queda fijo hasta `expiresAt`. */

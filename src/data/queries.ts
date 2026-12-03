@@ -16,7 +16,7 @@ export { DIRECTORY_PAGE_SIZE, joinRequests, searchBusinesses, type DirectoryBusi
 export { businessStats, statsPeriods, statsRange, type BusinessStats } from "./stats"; // estadísticas del Resumen
 export { daysSince, hourSpan, marketingIdeas, peakHour, trend, weekdayName, weekdayRange } from "./insights"; // ideas para vender más
 export { today } from "@/lib/dates";
-export { paidSince, payables, type FixedExpense, type OutsidePayment, type Payable } from "./payables"; // gastos fijos y pendientes
+export { expenseCategories, fixedChanges, paidSince, payables, type ExpenseCategory, type FixedChange, type FixedExpense, type OutsidePayment, type Payable } from "./payables"; // gastos fijos y pendientes
 export { businessPromotions, promotionsToday, type Promotion } from "./promotions"; // promociones con descuento
 export { myNews, NEWS_SEEN_COOKIE } from "./news"; // novedades de la app
 export { whatsappState, type WaConversation, type WhatsappState } from "./whatsapp"; // asistente de WhatsApp

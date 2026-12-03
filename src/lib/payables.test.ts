@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueState, nextOccurrence, occurrence, payableOrder } from "./payables";
+import { dueState, fixedChangeLines, nextOccurrence, occurrence, payableCategories, payableOrder } from "./payables";
 
 describe("gastos fijos", () => {
   it("cuenta los meses desde el primero, como la base", () => {
@@ -35,5 +35,20 @@ describe("pendientes", () => {
       { id: "vencido", dueOn: "2026-11-05", owedOn: "2026-11-01" },
     ];
     expect(list.sort(payableOrder).map((p) => p.id)).toEqual(["vencido", "después", "sin fecha"]);
+  });
+});
+
+describe("categorías y cambios a gastos fijos", () => {
+  it("junta las de siempre con las del negocio, sin repetir", () => {
+    expect(payableCategories(["luz", "Mantenimiento", "  otros "])).toEqual(["Alquiler", "luz", "Mantenimiento", "Otros", "Proveedores", "Reembolsos", "Servicios", "Sueldos"]);
+  });
+  const money = (n: number) => `Bs ${n}`;
+  it("muestra solo lo que cambia", () => {
+    const before = { concept: "Alquiler", amount: 500, frequency: "mensual", grace_days: null, payer: "sucursal" };
+    expect(fixedChangeLines(before, { ...before, amount: "600", grace_days: 10 }, money)).toEqual(["Monto: Bs 500 → Bs 600", "Días para pagar: sin vencimiento → 10 días"]);
+    expect(fixedChangeLines(before, { ...before }, money)).toEqual([]);
+  });
+  it("quitarlo se dice aparte", () => {
+    expect(fixedChangeLines({ concept: "Luz" }, { archived: true }, money)[0]).toMatch(/^Se quita/);
   });
 });
