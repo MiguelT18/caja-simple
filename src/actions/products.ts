@@ -74,6 +74,9 @@ export const products = {
       attrValue: z.array(z.string().trim().max(120, "Máximo 120 caracteres")).max(20).default([]),
       // Combo: lo que incluye (mismo orden que componentQty). Al crearlo, priceBranch lo agrega a esas sucursales.
       combo: z.coerce.boolean().default(false),
+      // Cómo se vende. Al editar, «stock» empieza a controlarlo donde no se controlaba (stock vacío = inicial) y
+      // «open»/«free» lo deja de controlar en todas sus sucursales.
+      saleMode: z.enum(["stock", "open", "free", "combo"]).optional(),
       componentId: z.array(uuid).max(20, "Un combo incluye hasta 20 productos").default([]),
       componentQty: z.array(z.coerce.number({ error: "Ingresa un número" }).int("Usa un número entero").min(1, "Al menos 1").max(99, "Hasta 99")).max(20).default([]),
     })
@@ -81,12 +84,23 @@ export const products = {
       .refine((v) => v.stock.length === 0 || v.stock.length === v.priceBranch.length, { message: "Revisa el stock", path: ["stock"] })
       .refine((v) => v.minStock.length === 0 || v.minStock.length === v.stock.length, { message: "Revisa el stock mínimo", path: ["minStock"] })
       .refine((v) => v.attrId.length === v.attrValue.length, { message: "Revisa los datos del producto", path: ["attributes"] })
+      .refine((v) => v.id || v.saleMode !== "stock" || v.stock.every((s) => s !== undefined), { message: "Ingresa el stock inicial de cada sucursal.", path: ["stock"] })
       .refine((v) => v.componentId.length === v.componentQty.length, { message: "Revisa las cantidades", path: ["components"] })
       .refine((v) => new Set(v.componentId).size === v.componentId.length, { message: "Hay un producto repetido", path: ["components"] })
       .refine((v) => !v.combo || v.componentQty.reduce((a, b) => a + b, 0) >= 2, { message: "Un combo lleva al menos dos productos", path: ["components"] }),
-    handler: async ({ businessId, id, name, categoryId, extraCategoryIds, barcode, description, image, removeImage, priceBranch, price, stock, minStock, attrId, attrValue, combo, componentId, componentQty }, context) => {
+    handler: async ({ businessId, id, name, categoryId, extraCategoryIds, barcode, description, image, removeImage, priceBranch, price, stock, minStock, attrId, attrValue, combo, saleMode, componentId, componentQty }, context) => {
       await uploadLimit(context, image);
       const sb = db(context);
+      // Al editar con «Con stock», cada sucursal que todavía no lo controla necesita su stock inicial (se revisa antes de guardar nada).
+      const startsStock = Boolean(id && !combo && saleMode === "stock" && (await limitsOf(sb, businessId)).stock);
+      if (startsStock) {
+        const { data, error } = await sb.from("inventory").select("branch_id").eq("product_id", id!).is("stock", null);
+        check(error);
+        const untracked = new Set((data ?? []).map((r) => r.branch_id));
+        if (priceBranch.some((b, i) => untracked.has(b) && stock[i] === undefined)) {
+          throw new ActionError({ code: "BAD_REQUEST", message: "Ingresa el stock inicial de cada sucursal." });
+        }
+      }
       // Solo los campos que el negocio tiene hoy: uno quitado de la configuración no deja valores sueltos.
       const config = await sb.from("businesses").select("product_form").eq("id", businessId).single();
       check(config.error);
@@ -136,6 +150,20 @@ export const products = {
           priceBranch.map((branchId, i) => sb.from("inventory").update({ price: price[i] ?? null }).eq("branch_id", branchId).eq("product_id", id)),
         );
         for (const r of results) check(r.error);
+        // Empieza a controlar el stock solo donde no se controlaba; donde alguien más trabaja, entra como envío a confirmar
+        // (inventory_hold_stock). Donde ya se controlaba, el stock cambia con entradas, mermas y ajustes.
+        if (startsStock) {
+          const started = await Promise.all(
+            priceBranch.flatMap((branchId, i) =>
+              stock[i] === undefined ? [] : [sb.from("inventory").update({ stock: stock[i]!, min_stock: 0 }).eq("branch_id", branchId).eq("product_id", id).is("stock", null)],
+            ),
+          );
+          for (const r of started) check(r.error);
+        }
+        // Sin stock o precio al vender: deja de controlarlo en todas (Gratis: congelado, no se toca).
+        if (!combo && (saleMode === "open" || saleMode === "free") && (await limitsOf(sb, businessId)).stock) {
+          check((await sb.from("inventory").update({ stock: null, min_stock: null }).eq("product_id", id).not("stock", "is", null)).error);
+        }
       }
       return { id: product.id };
     },

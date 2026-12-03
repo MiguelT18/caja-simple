@@ -251,6 +251,8 @@ export default function ProductEditor({
   const soldIn = product?.soldIn ?? [];
   const priced = mode !== "free";
   const stocked = mode === "stock";
+  const dropsStock = !creating && !isCombo && withStock && !stocked && soldIn.some((s) => s.stock !== null);
+  const dropConfirmed = useRef(false);
 
   /** Copia el precio de la primera sucursal marcada a las demás. */
   function samePrice() {
@@ -271,8 +273,9 @@ export default function ProductEditor({
         return s?.on ? [{ branchId: b.id, branch: b.name, price: priced && s.price ? Number(s.price) : null, stock: stocked && withStock && s.stock ? Number(s.stock) : null }] : [];
       })
     : soldIn.map((s) => {
-        const typed = snap.branches.find((b) => b.id === s.branchId)?.price;
-        return { branchId: s.branchId, branch: s.branch, price: priced && typed ? Number(typed) : null, stock: stocked ? s.stock : null };
+        const typed = snap.branches.find((b) => b.id === s.branchId);
+        const initial = typed?.stock ? Number(typed.stock) : null;
+        return { branchId: s.branchId, branch: s.branch, price: priced && typed?.price ? Number(typed.price) : null, stock: stocked ? (s.stock ?? initial) : null };
       });
   const previewItem: CatalogEntry = {
     id: product?.id ?? "preview",
@@ -301,6 +304,18 @@ export default function ProductEditor({
       onChange={sync}
       onSubmit={(e) => {
         if (shrinking) return e.preventDefault();
+        // Dejar de controlar el stock borra el conteo de cada sucursal: se confirma antes.
+        if (dropsStock && !dropConfirmed.current) {
+          e.preventDefault();
+          const submitter = (e.nativeEvent as SubmitEvent).submitter;
+          void confirmDialog(`«${product!.name}» dejará de controlar el stock en todas sus sucursales y se pierde lo que tienen contado. ¿Seguir?`, { confirmLabel: "Dejar de controlar", danger: true }).then((ok) => {
+            if (!ok) return;
+            dropConfirmed.current = true;
+            formRef.current?.requestSubmit(submitter);
+          });
+          return;
+        }
+        dropConfirmed.current = false;
         another.current = Boolean((e.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-another"));
         save.onSubmit(e);
       }}
@@ -337,7 +352,7 @@ export default function ProductEditor({
               dirty={dirtyIds}
               id="mode"
               title="¿Cómo se vende?"
-              hint={product ? "Cambia los campos de abajo. El stock de cada sucursal se cambia en su inventario." : "La página muestra solo lo que sirve para ese tipo."}
+              hint={product ? "Cambia los campos de abajo. Las entradas, mermas y ajustes de stock se anotan en el inventario de cada sucursal." : "La página muestra solo lo que sirve para ese tipo."}
               aside={<ProductFormSettings businessId={businessId} config={config} />}
               bare
             >
@@ -457,7 +472,7 @@ export default function ProductEditor({
               title={placing ? "Dónde se vende" : "Precio en cada sucursal"}
               hint={
                 (!priced ? "Quien vende escribe el precio en cada venta." : placing ? "Sin precio, quien vende lo escribe en cada venta." : "Déjalo vacío para que quien vende escriba el precio.") +
-                (placing && stocked && withStock ? " Si alguien más trabaja en la sucursal, el stock entra cuando confirma que le llegó." : "")
+                (stocked && withStock && (placing || soldIn.some((s) => s.stock === null)) ? " Si alguien más trabaja en la sucursal, el stock entra cuando confirma que le llegó." : "")
               }
               aside={
                 priced && (placing ? branches.length : soldIn.length) > 1 ? (
@@ -495,8 +510,8 @@ export default function ProductEditor({
                           ) : null}
                           {stocked && withStock && (
                             <>
-                              <Field id={`stock-${b.id}`} label="Stock">
-                                <input id={`stock-${b.id}`} name="stock" type="number" inputMode="numeric" step="1" min="0" className="input num" placeholder="0" />
+                              <Field id={`stock-${b.id}`} label="Stock inicial">
+                                <input id={`stock-${b.id}`} name="stock" type="number" inputMode="numeric" step="1" min="0" required className="input num" placeholder="0" />
                               </Field>
                               <Field id={`min-${b.id}`} label="Mínimo">
                                 <input id={`min-${b.id}`} name="minStock" type="number" inputMode="numeric" step="1" min="0" className="input num" placeholder="0" />
@@ -512,7 +527,7 @@ export default function ProductEditor({
                 })}
               {!placing &&
                 soldIn.map((s) => (
-                  <div key={s.branchId}>
+                  <div key={s.branchId} className={cn(stocked && withStock && "grid min-w-0 grid-cols-2 items-end gap-3")}>
                     <input type="hidden" name="priceBranch" value={s.branchId} />
                     {priced ? (
                       <Field id={`price-${s.branchId}`} label={s.branch}>
@@ -533,6 +548,19 @@ export default function ProductEditor({
                         </p>
                       </>
                     )}
+                    {/* Con stock: donde todavía no se controla, pide el inicial; donde ya se controla, solo lo muestra. */}
+                    {stocked &&
+                      withStock &&
+                      (s.stock === null ? (
+                        <Field id={`stock-${s.branchId}`} label={priced ? "Stock inicial" : `Stock inicial en ${s.branch}`}>
+                          <input id={`stock-${s.branchId}`} name="stock" type="number" inputMode="numeric" step="1" min="0" required className="input num" placeholder="0" />
+                        </Field>
+                      ) : (
+                        <p className="m-0 flex min-h-11 items-center text-sm text-[var(--color-text-muted)]">
+                          <input type="hidden" name="stock" value="" />
+                          Stock: <span className="num ml-1 font-semibold text-[var(--color-text)]">{s.stock}</span>
+                        </p>
+                      ))}
                   </div>
                 ))}
               {stocked && !withStock && (
