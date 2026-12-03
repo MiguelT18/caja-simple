@@ -41,26 +41,37 @@ export const orders = {
     },
   }),
 
-  /** Adelanto de un encargo: entra a la caja del turno abierto de la sucursal (la base exige trabajar ahí). */
+  /**
+   * Adelanto de un encargo: entra a la caja del turno abierto de la sucursal (la base exige trabajar ahí) o, con
+   * `toOwner`, lo recibió la dueña fuera de la caja (sin turno; no cuenta en el arqueo).
+   */
   addOrderDeposit: defineAction({
     accept: "form",
-    input: z.object({ depositId: uuid, orderId: uuid, amount: money.refine((v) => v > 0, { error: "El adelanto tiene que ser mayor a cero" }), payment }),
-    handler: async ({ depositId, orderId, amount, payment }, context) => {
+    input: z.object({
+      depositId: uuid,
+      orderId: uuid,
+      amount: money.refine((v) => v > 0, { error: "El adelanto tiene que ser mayor a cero" }),
+      payment,
+      receiver: z.enum(["caja", "dueña"]).default("caja"),
+    }),
+    handler: async ({ depositId, orderId, amount, payment, receiver }, context) => {
       const sb = db(context);
-      const shiftId = await openShiftOf(sb, orderId);
-      check((await sb.rpc("add_order_deposit", { p_id: depositId, p_order: orderId, p_shift: shiftId, p_amount: amount, p_payment: payment })).error);
+      const toOwner = receiver === "dueña";
+      const shiftId = toOwner ? null : await openShiftOf(sb, orderId);
+      if (!toOwner && !shiftId) throw new ActionError({ code: "BAD_REQUEST", message: "El turno no está abierto. Ábrelo en Turnos para recibir el adelanto en caja." });
+      check((await sb.rpc("add_order_deposit", { p_id: depositId, p_order: orderId, p_shift: shiftId!, p_amount: amount, p_payment: payment, p_to_owner: toOwner })).error);
       return { ok: true };
     },
   }),
 
-  /** Devuelve todo el adelanto en efectivo, de la caja del turno abierto. Después el pedido se puede descartar. */
+  /** Devuelve todo el adelanto: lo de la caja sale del turno abierto (la base lo exige solo si hay); lo de la dueña, lo devuelve ella. */
   refundOrderDeposit: defineAction({
     accept: "form",
     input: z.object({ refundId: uuid, orderId: uuid }),
     handler: async ({ refundId, orderId }, context) => {
       const sb = db(context);
       const shiftId = await openShiftOf(sb, orderId);
-      check((await sb.rpc("refund_order_deposit", { p_id: refundId, p_order: orderId, p_shift: shiftId })).error);
+      check((await sb.rpc("refund_order_deposit", { p_id: refundId, p_order: orderId, p_shift: shiftId! })).error);
       return { ok: true };
     },
   }),
@@ -76,13 +87,12 @@ export const orders = {
   }),
 };
 
-/** El turno abierto de la sucursal del pedido (hay uno a la vez por sucursal). Sin turno, el mismo error que la base. */
+/** El turno abierto de la sucursal del pedido (hay uno a la vez por sucursal), o null. */
 async function openShiftOf(sb: ReturnType<typeof db>, orderId: string) {
   const { data: order, error } = await sb.from("orders").select("branch_id").eq("id", orderId).maybeSingle();
   check(error);
   if (!order) throw new ActionError({ code: "NOT_FOUND", message: "Ese pedido ya no existe." });
   const { data: open, error: closeError } = await sb.from("shift_closes").select("shift_id").eq("branch_id", order.branch_id).eq("status", "en-curso").maybeSingle();
   check(closeError);
-  if (!open) throw new ActionError({ code: "BAD_REQUEST", message: "El turno no está abierto. Ábrelo en Turnos para recibir el adelanto." });
-  return open.shift_id;
+  return open?.shift_id ?? null;
 }

@@ -302,7 +302,7 @@ export async function lastCount(sb: Supabase, branchId: string) {
 export async function openOrders(sb: Supabase, branchId: string): Promise<Order[]> {
   const { data, error } = await sb
     .from("orders")
-    .select("id, label, items, phone, due_on, delivery, order_deposits(amount)")
+    .select("id, label, items, phone, due_on, delivery, order_deposits(amount, to_owner)")
     .eq("branch_id", branchId)
     .is("sale_id", null)
     .order("created_at");
@@ -315,6 +315,7 @@ export async function openOrders(sb: Supabase, branchId: string): Promise<Order[
     dueOn: o.due_on,
     delivery: o.delivery,
     deposit: cents(o.order_deposits.reduce((s, d) => s + Number(d.amount), 0)),
+    ownerDeposit: cents(o.order_deposits.reduce((s, d) => s + (d.to_owner ? Number(d.amount) : 0), 0)),
   }));
 }
 

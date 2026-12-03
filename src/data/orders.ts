@@ -1,4 +1,4 @@
-// Pedidos pendientes (/app/[negocio]/pedidos): los encargos abiertos de las sucursales, con su adelanto, y lo que la
+// Pedidos pendientes (Pedidos de la sucursal y Ventas): los encargos abiertos, con su adelanto, y lo que la
 // dueña envió y falta recibir. Siempre frescos: no van a la caché (son caja y stock).
 import type { Supabase } from "@/lib/supabase";
 import { cents } from "./cash";

@@ -499,14 +499,14 @@ isOneToOne: false
                   ]
                 },"order_deposits": {
                   Row: {
-                    "amount": number,"branch_id": string,"business_date": string,"id": string,"kind": string,"occurred_at": string,"order_id": string | null,"payment_method": Database["public"]['Enums']["payment_method"],"recorded_by": string | null,"shift_id": string
+                    "amount": number,"branch_id": string,"business_date": string,"id": string,"kind": string,"occurred_at": string,"order_id": string | null,"payment_method": Database["public"]['Enums']["payment_method"],"recorded_by": string | null,"shift_id": string | null,"to_owner": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"branch_id": string,"business_date": string,"id": string,"kind": string,"occurred_at"?: string,"order_id"?: string | null,"payment_method": Database["public"]['Enums']["payment_method"],"recorded_by"?: string | null,"shift_id": string
+                    "amount": number,"branch_id": string,"business_date": string,"id": string,"kind": string,"occurred_at"?: string,"order_id"?: string | null,"payment_method": Database["public"]['Enums']["payment_method"],"recorded_by"?: string | null,"shift_id"?: string | null,"to_owner"?: boolean
                   }
                   Update: {
-                    "amount"?: number,"branch_id"?: string,"business_date"?: string,"id"?: string,"kind"?: string,"occurred_at"?: string,"order_id"?: string | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"recorded_by"?: string | null,"shift_id"?: string
+                    "amount"?: number,"branch_id"?: string,"business_date"?: string,"id"?: string,"kind"?: string,"occurred_at"?: string,"order_id"?: string | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"recorded_by"?: string | null,"shift_id"?: string | null,"to_owner"?: boolean
                   }
                   Relationships: [
                     {
@@ -1360,7 +1360,7 @@ isOneToOne: false
           }
           Functions: {
             "add_order_deposit":
-{ Args: { "p_amount": number,"p_id": string,"p_order": string,"p_payment": Database["public"]['Enums']["payment_method"],"p_shift": string }; Returns: undefined
+{ Args: { "p_amount": number,"p_id": string,"p_order": string,"p_payment": Database["public"]['Enums']["payment_method"],"p_shift": string,"p_to_owner": boolean }; Returns: undefined
                            },
 "affiliate_referrals":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -272,7 +272,8 @@ export interface Deposit {
   orderId: string | null;
   branchId: string;
   date: string;
-  shiftId: string;
+  /** Sin turno: lo recibió (o devolvió) la dueña, fuera de la caja. */
+  shiftId: string | null;
   kind: "adelanto" | "aplicado" | "devuelto";
   amount: number;
   payment: PaymentMethod;
@@ -410,6 +411,8 @@ export interface Order {
   delivery?: string | null;
   /** Adelanto que queda (lo recibido menos lo devuelto): al cobrar, se descuenta de lo que entra a la caja. */
   deposit?: number;
+  /** De ese adelanto, lo que recibió la dueña fuera de la caja. */
+  ownerDeposit?: number;
 }
 
 /** Cobro de un plan (docs/planes-de-suscripcion.md): el monto en Bs queda fijo hasta `expiresAt`. */
