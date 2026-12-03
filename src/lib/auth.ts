@@ -45,6 +45,9 @@ export async function needsSecondFactor(supabase: Supabase) {
 
 export const verifyHref = (next: string) => `/auth/verificar?next=${encodeURIComponent(next)}`;
 
+/** Cookie que deja crear una cuenta que espera confirmar su correo: el enlace del correo pasa por /auth/confirmada. */
+export const CONFIRM_COOKIE = "confirmar-correo";
+
 /** Cookie que deja el link de un afiliado (/r/<código>) hasta que la persona crea su cuenta. */
 export const REFERRAL_COOKIE = "ref";
 

@@ -120,8 +120,8 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
       await supabase.auth.signOut({ scope: "local" });
       return context.redirect("/auth/iniciar-sesion");
     }
-  } else if (pathname.startsWith("/auth/") && pathname !== "/auth/verificar" && pathname !== "/auth/nueva-contrasena" && userId) {
-    // verificar y nueva-contrasena se usan con sesión (la del enlace de recuperar contraseña); las demás no.
+  } else if (pathname.startsWith("/auth/") && pathname !== "/auth/verificar" && pathname !== "/auth/nueva-contrasena" && pathname !== "/auth/confirmada" && userId) {
+    // verificar, nueva-contrasena y confirmada se usan con sesión (la del enlace de recuperar contraseña); las demás no.
     return context.redirect(safeNext(context.url.searchParams.get("next")));
   }
 

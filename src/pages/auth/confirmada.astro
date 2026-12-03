@@ -1,0 +1,30 @@
+---
+import AuthLayout from "../../layouts/AuthLayout.astro";
+
+// Llega aquí quien abre el enlace del correo tras crear su cuenta en este navegador (api/auth/callback).
+if (!Astro.locals.userId) return Astro.redirect("/auth/iniciar-sesion");
+---
+
+<AuthLayout
+  title="Cuenta confirmada"
+  heading="Tu cuenta está lista"
+  description="Confirmaste tu correo. Te llevamos a Caja Simple."
+  pitch="Listo: ya puedes abrir tu caja."
+>
+  <a href="/app" class="btn btn-primary btn-block">Entrar a Caja Simple</a>
+</AuthLayout>
+
+<script>
+  // La pestaña donde se creó la cuenta sigue abierta esperando (src/scripts/auth-form.ts). Si responde, ella entra a
+  // /app y esta se cierra: queda una sola. Esta sí se puede cerrar (la abrió el correo, sin historial atrás); si el
+  // navegador no la deja, o nadie responde, entra a /app aquí.
+  const channel = new BroadcastChannel("caja-confirmar-correo");
+  const alone = setTimeout(() => location.replace("/app"), 1000);
+  channel.onmessage = (event) => {
+    if (event.data !== "voy") return;
+    clearTimeout(alone);
+    window.close();
+    setTimeout(() => location.replace("/app"), 300);
+  };
+  channel.postMessage("confirmada");
+</script>

@@ -96,23 +96,30 @@ if (notice?.getAttribute("role") === "status" && notice.textContent?.trim()) wai
 
 /**
  * Tras crear la cuenta, espera a que la persona confirme su correo: el enlace abre otra pestaña que deja la sesión en
- * las cookies de este navegador. Al verla, esta pestaña se cierra (la persona sigue en la nueva, ya en /app). Si el
- * navegador no la deja cerrarse (solo se cierra una pestaña sin historial atrás), entra sola a /app.
- * Pregunta cada 4 s y apenas se vuelve a ella.
+ * las cookies de este navegador. Esa pestaña (/auth/confirmada) avisa por BroadcastChannel: esta responde, entra a
+ * /app y la otra se cierra (esta no puede: tiene historial atrás). De respaldo, pregunta por la sesión cada 4 s
+ * mientras está a la vista.
  * shortcut: si confirma en otro dispositivo, aquí no hay sesión y no pasa nada (entra con «Iniciar sesión»).
  */
 function waitForConfirmation() {
   let done = false;
+  const enter = () => {
+    done = true;
+    clearInterval(timer);
+    window.location.assign("/app");
+  };
+  const channel = new BroadcastChannel("caja-confirmar-correo");
+  channel.onmessage = (event) => {
+    if (event.data !== "confirmada" || done) return;
+    channel.postMessage("voy");
+    enter();
+  };
   const check = async () => {
     if (done || document.hidden) return;
     try {
       const response = await fetch("/api/auth/session", { headers: { Accept: "application/json" } });
       if (!response.ok || !(await response.json()).signedIn) return;
-      done = true;
-      clearInterval(timer);
-      window.close();
-      // Si sigue abierta, el navegador no la dejó cerrarse.
-      setTimeout(() => window.location.assign("/app"), 300);
+      enter();
     } catch {}
   };
   const timer = setInterval(check, 4000);
