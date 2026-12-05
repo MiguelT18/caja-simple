@@ -141,7 +141,7 @@ export const membership = (locals: Locals, businessSlug: string) => myBusinesses
 
 /** Para /app/cuenta: el perfil, si tiene la verificación en dos pasos activa y si entra con contraseña o solo con Google. */
 export async function accountSettings(locals: Locals) {
-  const [{ data: factors }, { data: user }] = await Promise.all([locals.supabase.auth.mfa.listFactors(), locals.supabase.auth.getUser()]);
+  const [{ data: factors }, { data: hasPassword }] = await Promise.all([locals.supabase.auth.mfa.listFactors(), locals.supabase.rpc("has_password")]);
   // Donde trabaja como empleada: puede cambiar su turno entre los vigentes de su sucursal.
   const jobs = myBusinesses(locals).filter((m) => m.role === "empleado" && m.employee && m.branches[0]);
   const { data: shiftRows } = jobs.length
@@ -156,6 +156,6 @@ export async function accountSettings(locals: Locals) {
       shifts: (shiftRows ?? []).filter((s) => s.branch_id === m.branches[0].id).map(toShift),
     })),
     totpFactorId: factors?.totp[0]?.id,
-    hasPassword: user.user?.identities?.some((i) => i.provider === "email") ?? false,
+    hasPassword: hasPassword ?? false,
   };
 }

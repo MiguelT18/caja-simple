@@ -112,46 +112,59 @@ export function watchLive(o: Options) {
   );
   o.signal.addEventListener("abort", () => clearInterval(poll));
 
-  // Solo el access token: lo da el servidor, que es el único que renueva la sesión.
-  let token: Token | undefined;
-  const getToken = async () => {
-    if (!token || token.expiresAt - Date.now() < 60_000) {
-      const res = await fetch("/api/realtime-token", { headers: { accept: "application/json" } });
-      if (!res.ok) throw new Error(`token ${res.status}`);
-      token = (await res.json()) as Token;
-    }
-    return token;
-  };
-
   setLive(false);
-  const connect = async () => {
-    const first = await getToken();
-    const { RealtimeClient } = await import("@supabase/supabase-js");
-    const client = new RealtimeClient(`${first.url.replace(/^http/, "ws")}/realtime/v1`, {
-      params: { apikey: first.apikey },
-      accessToken: async () => (await getToken()).token,
-    });
-    // Sin esto el canal puede unirse antes de que llegue el token, como anónimo, y la base lo rechaza.
-    await client.setAuth();
-    if (o.signal.aborted) return client.disconnect();
-    o.signal.addEventListener("abort", () => void client.removeAllChannels().then(() => client.disconnect()));
-    const channel = client.channel(o.topic, { config: { private: true } });
-    channel.on("broadcast", { event: "*" }, ({ event, payload }) => {
+  const timeout = setTimeout(() => setLive(false), CONNECT_TIMEOUT);
+  joinPrivate(
+    o.topic,
+    o.signal,
+    (event, payload) => {
       if (o.branch && payload?.branch !== o.branch) return;
       // Un aviso de la bandeja trae su tipo («kind»); uno del negocio, la tabla como evento.
       batch.push({ table: String(payload?.kind ?? event), op: String(payload?.op ?? "insert"), branch: String(payload?.branch ?? "") });
-    });
-    const timeout = setTimeout(() => setLive(false), CONNECT_TIMEOUT);
-    channel.subscribe((state) => {
-      if (state === "SUBSCRIBED") {
+    },
+    (subscribed) => {
+      if (subscribed) {
         clearTimeout(timeout);
         // Lo que pasó mientras no había conexión no llegó como aviso.
         if (!live && Date.now() - updatedAt > WAIT) void refresh();
-        setLive(true);
-      } else {
-        setLive(false);
       }
-    });
-  };
-  connect().catch(() => setLive(false));
+      setLive(subscribed);
+    },
+  ).catch(() => setLive(false));
+}
+
+// Solo el access token: lo da el servidor, que es el único que renueva la sesión. Compartido entre canales.
+let token: Token | undefined;
+async function getToken() {
+  if (!token || token.expiresAt - Date.now() < 60_000) {
+    const res = await fetch("/api/realtime-token", { headers: { accept: "application/json" } });
+    if (!res.ok) throw new Error(`token ${res.status}`);
+    token = (await res.json()) as Token;
+  }
+  return token;
+}
+
+/**
+ * Se une a un canal privado de Realtime Broadcast (la RLS de realtime.messages decide quién escucha) y llama a
+ * `onEvent` con cada aviso. Se cierra con `signal`. También lo usan las ideas con IA (canal «ideas:<uid>»).
+ */
+export async function joinPrivate(
+  topic: string,
+  signal: AbortSignal,
+  onEvent: (event: string, payload: Record<string, unknown> | undefined) => void,
+  onState: (subscribed: boolean) => void = () => {},
+) {
+  const first = await getToken();
+  const { RealtimeClient } = await import("@supabase/supabase-js");
+  const client = new RealtimeClient(`${first.url.replace(/^http/, "ws")}/realtime/v1`, {
+    params: { apikey: first.apikey },
+    accessToken: async () => (await getToken()).token,
+  });
+  // Sin esto el canal puede unirse antes de que llegue el token, como anónimo, y la base lo rechaza.
+  await client.setAuth();
+  if (signal.aborted) return client.disconnect();
+  signal.addEventListener("abort", () => void client.removeAllChannels().then(() => client.disconnect()));
+  const channel = client.channel(topic, { config: { private: true } });
+  channel.on("broadcast", { event: "*" }, ({ event, payload }) => onEvent(event, payload));
+  channel.subscribe((state) => onState(state === "SUBSCRIBED"));
 }

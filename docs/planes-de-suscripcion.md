@@ -106,6 +106,7 @@ La base de datos aplica los límites (migraciones `supabase/migrations/202610310
 | Sucursales por negocio | 1 | 1 | sin tope (cada extra se cobra) | trigger `branches_check_limit` |
 | Historial de ventas, gastos y cierres a la vista | últimos 60 días | completo | completo | RLS (`private.history_start`) |
 | Reportes por día, semana y mes; exportar | no | sí | sí | solo en la app (`planLimits.reports`): RLS ya filtra los datos |
+| Ideas para vender más con IA (Resumen del negocio), 3 por día | no | sí | sí | en la base: `ai_ideas_quota` corta con `private.effective_plan`; la página lo esconde con `planLimits.reports` |
 | Productos en el catálogo | 150 | sin tope | sin tope | trigger `products_check_limit` |
 | Control de stock (cambiarlo, entradas, mermas, ajustes; que las ventas lo descuenten) | no: el que había queda a la vista, congelado | sí | sí | trigger `inventory_freeze_stock`; `take_stock` y `void_sale` no lo tocan en Gratis |
 | Combos nuevos | no (los que había se siguen vendiendo) | sí | sí | trigger `product_components_check` |

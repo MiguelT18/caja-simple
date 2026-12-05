@@ -34,6 +34,7 @@ pnpm db:status       # URL y claves locales: van en .env.development.local (ver 
 pnpm db:reset        # base local desde cero: todas las migraciones + supabase/seed.sql (cuentas *@ejemplo.test, clave ejemplo123)
 pnpm db:types        # tipos desde la base local → src/lib/database.types.ts
 pnpm db:stop
+pnpm fn:ideas        # Edge Function `ideas` en local (el edge runtime está apagado): necesita GROQ_API_KEY en .env.functions.local
 pnpm dlx supabase migration new <nombre>   # migración nueva; se prueba con db:reset, tests y la app en local
 ```
 
@@ -53,6 +54,8 @@ pnpm dlx supabase functions deploy send-push --project-ref <ref>
 pnpm dlx supabase functions deploy send-invite --project-ref <ref>   # correo de invitación a quien no tiene cuenta (mismo secreto)
 pnpm dlx supabase secrets set --project-ref <ref> ANTHROPIC_API_KEY=… META_APP_SECRET=… WA_VERIFY_TOKEN=… WA_GRAPH_VERSION=…
 pnpm dlx supabase functions deploy whatsapp --project-ref <ref>      # webhook del asistente de WhatsApp (docs/modelo-de-datos.md › Asistente de WhatsApp)
+pnpm dlx supabase functions deploy ideas --project-ref <ref>         # ideas para vender más con IA (docs/modelo-de-datos.md › Ideas con IA)
+pnpm dlx supabase secrets set --project-ref <ref> GROQ_API_KEY=…   # clave de Groq (plan gratis) para `ideas`
 ```
 
 La base llama a la función con la URL y el secreto guardados en Vault (`project_url`, `push_webhook_secret`); ver `docs/modelo-de-datos.md` › Tu cuenta.

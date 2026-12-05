@@ -19,6 +19,10 @@ import { boliviaNow } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
 const memberships = myBusinesses(Astro.locals);
+const groups = [
+  { id: "owned", title: "Tus negocios", items: memberships.filter((m) => m.role === "dueño") },
+  { id: "jobs", title: "Donde trabajas", items: memberships.filter((m) => m.role !== "dueño") },
+].filter((g) => g.items.length > 0);
 const logos = await businessImages(
   Astro.locals,
   memberships.map((m) => m.business),
@@ -96,13 +100,13 @@ const monogram = (name: string) =>
     />
   </Modal>
 
-  {memberships.length > 0 && (
-    <section aria-labelledby="businesses-title">
-      <h2 id="businesses-title" class="section-title">
-        Tus negocios
+  {groups.map((g) => (
+    <section class="business-group" aria-labelledby={`businesses-${g.id}`}>
+      <h2 id={`businesses-${g.id}`} class="section-title">
+        {g.title}
       </h2>
       <ul class="media-grid business-grid" role="list">
-        {memberships.map((m) => {
+        {g.items.map((m) => {
           const owner = m.role === "dueño" || !m.branches[0];
           return (
             <li>
@@ -114,12 +118,8 @@ const monogram = (name: string) =>
                 image={logos.get(m.business.id)}
                 subtitle={
                   m.role === "dueño"
-                    ? `Tu negocio · plan ${m.business.plan} · ${plural(m.branches.length, "sucursal", "sucursales")}`
-                    : [
-                        "Trabajas aquí",
-                        m.employee?.jobTitle,
-                        ...m.branches.map((b) => b.name),
-                      ]
+                    ? `Plan ${m.business.plan} · ${plural(m.branches.length, "sucursal", "sucursales")}`
+                    : [m.employee?.jobTitle, ...m.branches.map((b) => b.name)]
                         .filter(Boolean)
                         .join(" · ")
                 }
@@ -139,7 +139,7 @@ const monogram = (name: string) =>
         })}
       </ul>
     </section>
-  )}
+  ))}
 </Layout>
 
 <style>
@@ -150,5 +150,9 @@ const monogram = (name: string) =>
 
   .section-title {
     margin-top: 0;
+  }
+
+  .business-group + .business-group {
+    margin-top: 3rem;
   }
 </style>

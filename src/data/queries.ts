@@ -13,8 +13,8 @@ export { affiliateSummary, commissionsByPeriod, type Commission } from "./affili
 export { branchOvertime, OVERTIME_STATUSES, type Overtime } from "./overtime"; // horas extra de la sucursal
 export { pendingOrders, type PendingOrder } from "./orders"; // pedidos pendientes: encargos y envíos
 export { DIRECTORY_PAGE_SIZE, joinRequests, searchBusinesses, type DirectoryBusiness, type JoinRequest } from "./directory"; // Buscar y pedidos para unirse
-export { businessStats, statsPeriods, statsRange, type BusinessStats } from "./stats"; // estadísticas del Resumen
-export { daysSince, hourSpan, marketingIdeas, peakHour, trend, weekdayName, weekdayRange } from "./insights"; // ideas para vender más
+export { aiIdeas, businessStats, statsPeriods, statsRange, type AiIdea, type BusinessStats } from "./stats"; // estadísticas del Resumen
+export { daysSince, hourSpan, peakHour, trend, weekdayName, weekdayRange } from "./insights";
 export { today } from "@/lib/dates";
 export { expenseCategories, fixedChanges, paidSince, payables, type ExpenseCategory, type FixedChange, type FixedExpense, type OutsidePayment, type Payable } from "./payables"; // gastos fijos y pendientes
 export { businessPromotions, promotionsToday, type Promotion } from "./promotions"; // promociones con descuento

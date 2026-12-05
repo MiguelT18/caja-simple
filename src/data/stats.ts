@@ -15,6 +15,10 @@ export interface BusinessStats {
   /** aId/bId: para armar el combo desde la idea (llegan desde la migración de combos). */
   pairs: { a: string; b: string; aId?: string; bId?: string; times: number }[];
   quiet: { id: string; name: string; stock: number; lastSale: string | null }[];
+  /** Gastos del período por sucursal (sin los anulados). */
+  expenses: { id: string; amount: number; count: number }[];
+  /** Las 5 categorías que más gastan en cada sucursal (id = sucursal). */
+  expenseCategories: { id: string; category: string; amount: number }[];
 }
 
 /** Períodos que se ofrecen según el plan: Gratis ve solo sus días de historial. */
@@ -60,6 +64,8 @@ export function toStats(raw: unknown): BusinessStats {
     weekdays: (r.weekdays ?? []).map((w) => ({ dow: num(w.dow), revenue: num(w.revenue), days: num(w.days) })),
     pairs: (r.pairs ?? []).map((p) => ({ a: String(p.a), b: String(p.b), aId: p.aId ? String(p.aId) : undefined, bId: p.bId ? String(p.bId) : undefined, times: num(p.times) })),
     quiet: (r.quiet ?? []).map((q) => ({ id: String(q.id), name: String(q.name), stock: num(q.stock), lastSale: (q.last_sale as string | null) ?? null })),
+    expenses: (r.expenses ?? []).map((e) => ({ id: String(e.id), amount: num(e.amount), count: num(e.count) })),
+    expenseCategories: (r.expense_categories ?? []).map((e) => ({ id: String(e.id), category: String(e.category), amount: num(e.amount) })),
   };
 }
 
@@ -72,4 +78,45 @@ export async function businessStats(sb: Supabase, businessId: string, range: Ret
   const stats = toStats(now.data);
   const previous = before ? toStats(before.data).branches.reduce((n, b) => n + b.revenue, 0) : null;
   return { stats, previous };
+}
+
+/** Una idea escrita por la IA (la misma forma que guarda supabase/functions/ideas/lib.ts). */
+/** Una idea de la IA, como la guarda la Edge Function `ideas` (supabase/functions/ideas/lib.ts › Idea). */
+export interface AiIdea {
+  title: string;
+  text: string;
+  type: "combo" | "promocion" | "inventario" | "catalogo" | "gastos" | "horario";
+  branchId: string | null;
+  /** Día de la semana, 1 = lunes … 7 = domingo. */
+  day: number | null;
+  productIds: string[];
+  evidence: string[];
+}
+
+/**
+ * Las ideas con IA de hoy (hora de Bolivia) para ese período, las más nuevas, y cuántas generaciones quedan.
+ * Solo para la dueña con plan pago: ai_ideas_quota rechaza a los demás, y entonces no hay ideas ni botón.
+ */
+export async function aiIdeas(sb: Supabase, businessId: string, period: StatsPeriod, day: string) {
+  const [latest, quota] = await Promise.all([
+    sb
+      .from("business_ai_ideas")
+      .select("ideas, steps, created_at")
+      .eq("business_id", businessId)
+      .eq("period", period)
+      .gte("created_at", `${day}T00:00:00-04:00`)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    sb.rpc("ai_ideas_quota", { p_business: businessId }),
+  ]);
+  if (quota.error) return null;
+  fail(latest.error);
+  return {
+    left: quota.data ?? 0,
+    ideas: latest.data ? (latest.data.ideas as unknown as AiIdea[]) : null,
+    /** Lo que consultó la IA, en palabras («Revisó qué se vende cada día»). */
+    steps: latest.data ? (latest.data.steps as unknown as { label: string }[]).map((st) => st.label) : [],
+    createdAt: latest.data?.created_at ?? null,
+  };
 }

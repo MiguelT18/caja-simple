@@ -1,7 +1,7 @@
 {
   "name": "caja-simple",
   "type": "module",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "engines": {
     "node": ">=22.23.4"
   },
@@ -16,6 +16,7 @@
     "db:stop": "pnpm dlx supabase@3.0.0 stop",
     "db:reset": "pnpm dlx supabase@3.0.0 db reset",
     "db:status": "pnpm dlx supabase@3.0.0 status",
+    "fn:ideas": "pnpm dlx supabase@3.0.0 functions serve ideas --env-file .env.functions.local",
     "db:types": "pnpm dlx supabase@3.0.0 gen types typescript --local --schema public > src/lib/database.types.ts"
   },
   "dependencies": {
