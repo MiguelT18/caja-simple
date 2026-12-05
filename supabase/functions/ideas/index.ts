@@ -4,71 +4,20 @@
 // clave de servicio (save_ai_ideas), que vuelve a contar el límite. El modelo no escribe enlaces: ver lib.ts.
 // Es un agente: el modelo pide datos con herramientas (lib.ts › TOOLS, hasta MAX_ROUNDS vueltas) y después escribe
 // las ideas en una llamada aparte con salida estructurada, porque Groq no combina herramientas con json_schema.
-// Modelo: gpt-oss-120b en Groq, con su plan gratis (sin tarjeta; al pasar el límite responde 429, no cobra).
+// Modelos: gpt-oss y Qwen en Groq, con su plan gratis (sin tarjeta; al pasar el límite responde 429, no cobra).
 // shortcut: plan gratis de Groq (límites por organización); al haber ingresos, volver a Claude (Haiku 5.5 u Opus 5.5).
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
+import { Busy, type Completion, groq, type Message } from "../_shared/groq.ts";
 import { checkIdeas, INVESTIGATE, Refs, runTool, SCHEMA, STARTING_TOOLS, type Step, stepLabel, TOOLS, type ToolContext, WRITE } from "./lib.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const GROQ_KEY = Deno.env.get("GROQ_API_KEY")!;
-// Groq mide el límite por modelo: investigar (varias llamadas) y escribir van en modelos distintos para no gastar
-// el mismo cupo. El chico elige herramientas; el grande escribe.
-const TOOLS_MODEL = "openai/gpt-oss-20b";
-const MODEL = "openai/gpt-oss-120b";
+// Groq mide el cupo por modelo: investigar (varias llamadas) empieza por el chico y escribir por el grande, para no
+// gastar el mismo cupo. Si uno se queda sin cupo, sigue el siguiente de la lista (_shared/groq.ts).
+const TOOLS_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"];
+const WRITE_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const MAX_ROUNDS = 3;
-// Plan gratis de Groq: 8.000 tokens por minuto por modelo y organización (cabeceras x-ratelimit-*). Antes de cada
-// llamada, si a ese modelo le quedan menos de NEED tokens, espera a que se renueven (hasta MAX_WAIT_MS).
-// shortcut: un pedido a la vez entra cómodo; varios a la vez se turnan o reciben «La IA está ocupada…». Con un plan
-// pago, sacar la espera.
-const NEED = 4000;
-const MAX_WAIT_MS = 30_000;
-const budgets = new Map<string, { remaining: number; resetAt: number }>();
-const seconds = (v: string | null) => {
-  const m = v?.match(/^(?:(\d+)m)?([\d.]+)s$/);
-  return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : 0;
-};
-
-class Busy extends Error {}
-type Message = Record<string, unknown>;
-interface Completion {
-  model?: string;
-  usage?: { prompt_tokens?: number; completion_tokens?: number };
-  choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments?: string } }[] } }[];
-}
-
-/** Una llamada a Groq. Con 429 espera lo que pide retry-after (hasta 20 s) y reintenta una vez; si no, Busy. */
-async function groq(model: string, body: Record<string, unknown>, retried = false): Promise<Completion> {
-  const budget = budgets.get(model);
-  const wait = budget && budget.remaining < NEED ? budget.resetAt - Date.now() : 0;
-  if (wait > MAX_WAIT_MS) throw new Busy();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { authorization: `Bearer ${GROQ_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, ...body }),
-  });
-  budgets.set(model, {
-    remaining: Number(res.headers.get("x-ratelimit-remaining-tokens") ?? Infinity),
-    resetAt: Date.now() + seconds(res.headers.get("x-ratelimit-reset-tokens")) * 1000,
-  });
-  if (res.status === 429) {
-    const wait = Number(res.headers.get("retry-after") ?? "60");
-    if (retried || !(wait <= 20)) throw new Busy();
-    await new Promise((r) => setTimeout(r, wait * 1000));
-    return groq(model, body, true);
-  }
-  if (!res.ok) {
-    const text = await res.text();
-    // tool_use_failed: el modelo armó mal una llamada a herramienta; otra pasada suele salir bien.
-    if (res.status === 400 && text.includes("tool_use_failed") && !retried) return groq(model, body, true);
-    // json_validate_failed: el modelo gastó los tokens razonando y no escribió el JSON; otra pasada razonando menos.
-    if (res.status === 400 && text.includes("json_validate_failed") && !retried) return groq(model, { ...body, reasoning_effort: "low" }, true);
-    throw new Error(`groq ${res.status}: ${text.slice(0, 300)}`);
-  }
-  return (await res.json()) as Completion;
-}
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -165,7 +114,7 @@ Deno.serve(async (req) => {
       usage.calls++;
     };
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const out = await groq(TOOLS_MODEL, { messages, tools: TOOLS, tool_choice: "auto", temperature: 0.3, reasoning_effort: "low", max_completion_tokens: 600 });
+      const out = await groq(TOOLS_MODELS, { messages, tools: TOOLS, tool_choice: "auto", temperature: 0.3, reasoning_effort: "low", max_completion_tokens: 600 });
       count(out);
       const calls = out.choices?.[0]?.message?.tool_calls ?? [];
       if (!calls.length) break;
@@ -187,7 +136,7 @@ Deno.serve(async (req) => {
     await tell("Escribiendo las ideas");
     // 2. Escribe: lo que encontró va como datos en una conversación nueva (con el historial de llamadas, el modelo
     // intenta seguir consultando y Groq responde 400 «tool_use_failed»).
-    const out = await groq(MODEL, {
+    const out = await groq(WRITE_MODELS, {
       messages: [
         { role: "system", content: WRITE },
         {
@@ -209,7 +158,7 @@ Deno.serve(async (req) => {
       p_business: body.businessId,
       p_period: body.period,
       p_ideas: ideas,
-      p_model: out.model ?? MODEL,
+      p_model: out.model ?? WRITE_MODELS[0],
       p_by: user.user.id,
       p_steps: steps,
     });
