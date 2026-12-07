@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, boliviaNow, inShiftWindow, inRange, lastWeek, openFrom, openUntil, parseRange, periodStart, shiftProgress, toneOf } from "./dates";
+import { addDays, boliviaNow, inShiftWindow, inRange, lastWeek, openFrom, openUntil, parseRange, parseTime, periodStart, shiftProgress, toneOf } from "./dates";
 
 const at = (minutes: number) => ({ date: "2026-11-03", minutes });
 const params = (q: string) => new URLSearchParams(q);
@@ -105,5 +105,22 @@ describe("toneOf", () => {
     expect(["04:59", "05:00", "11:59", "12:00", "18:59", "19:00", "23:30", "00:00"].map(toneOf)).toEqual([
       "night", "morning", "morning", "afternoon", "afternoon", "night", "night", "night",
     ]);
+  });
+});
+
+describe("parseTime", () => {
+  it("entiende las horas como se escriben", () => {
+    expect(parseTime("8")).toBe("08:00");
+    expect(parseTime("830")).toBe("08:30");
+    expect(parseTime("0830")).toBe("08:30");
+    expect(parseTime("8:30")).toBe("08:30");
+    expect(parseTime("8.30")).toBe("08:30");
+    expect(parseTime("8:3")).toBe("08:30");
+    expect(parseTime(" 20h ")).toBe("20:00");
+    expect(parseTime("23:59")).toBe("23:59");
+  });
+
+  it("rechaza lo que no es una hora del día", () => {
+    for (const text of ["", "24", "25:00", "8:60", "abc", "12345"]) expect(parseTime(text)).toBeNull();
   });
 });

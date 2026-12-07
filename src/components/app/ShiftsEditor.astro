@@ -1,6 +1,8 @@
 ---
 import { GripVertical, Plus, Trash } from "@lucide/astro";
 import { toneOf } from "@/lib/dates";
+import SelectMenu from "./SelectMenu.astro";
+import TimeInput from "./TimeInput.astro";
 
 interface ShiftDraft {
   name: string;
@@ -32,13 +34,16 @@ const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
 
   {
     presets.length > 1 && (
-      <div class="field preset">
-        <label class="field-label" for={`${form}-preset`}>Partir de</label>
-        <select class="input" id={`${form}-preset`} data-preset>
-          {presets.map((p, i) => (
-            <option value={i}>{p.label}</option>
-          ))}
-        </select>
+      <div class="preset">
+        <SelectMenu
+          form={form}
+          name="shiftPreset"
+          label="Partir de"
+          value="0"
+          options={presets.map((p, i) => ({ value: String(i), label: p.label }))}
+          keepOrder
+          searchable={presets.length > 8}
+        />
       </div>
     )
   }
@@ -64,11 +69,11 @@ const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
           </div>
           <div class="field">
             <label class="field-label" for={`${form}-shift-${i}-start`}>Empieza<span class="sr-only" data-n> del turno {i + 1}</span></label>
-            <input class="input" id={`${form}-shift-${i}-start`} name="shiftStart" type="time" value={s.start} required />
+            <TimeInput id={`${form}-shift-${i}-start`} name="shiftStart" value={s.start} required />
           </div>
           <div class="field end">
             <label class="field-label" for={`${form}-shift-${i}-end`}>Termina<span class="sr-only" data-n> del turno {i + 1}</span></label>
-            <input class="input" id={`${form}-shift-${i}-end`} name="shiftEnd" type="time" value={s.end} required />
+            <TimeInput id={`${form}-shift-${i}-end`} name="shiftEnd" value={s.end} required />
           </div>
           <p class="overnight" data-overnight hidden={!(s.end < s.start)}>Termina al día siguiente</p>
         </li>
@@ -95,11 +100,11 @@ const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
       </div>
       <div class="field">
         <label class="field-label" for={`${form}-shift-__i__-start`}>Empieza<span class="sr-only" data-n> del turno </span></label>
-        <input class="input" id={`${form}-shift-__i__-start`} name="shiftStart" type="time" required />
+        <TimeInput id={`${form}-shift-__i__-start`} name="shiftStart" required />
       </div>
       <div class="field end">
         <label class="field-label" for={`${form}-shift-__i__-end`}>Termina<span class="sr-only" data-n> del turno </span></label>
-        <input class="input" id={`${form}-shift-__i__-end`} name="shiftEnd" type="time" required />
+        <TimeInput id={`${form}-shift-__i__-end`} name="shiftEnd" required />
       </div>
       <p class="overnight" data-overnight hidden>Termina al día siguiente</p>
     </li>
@@ -400,11 +405,16 @@ const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
       });
 
       // Cambiar el punto de partida reemplaza las filas: si ya se editaron, primero se pregunta.
-      const preset = editor.querySelector<HTMLSelectElement>("[data-preset]");
+      const preset = editor.querySelector<HTMLInputElement>('.preset [name="shiftPreset"]');
       let presetValue = preset?.value;
+      let reverting = false;
       preset?.addEventListener("change", async () => {
+        if (reverting) return;
         if (edited && !(await confirmDialog("Se reemplazan los turnos que editaste.", { title: "¿Cambiar los turnos?", confirmLabel: "Cambiar" }))) {
-          preset.value = presetValue!;
+          // Vuelve a lo de antes sin volver a preguntar (select:set también avisa con change).
+          reverting = true;
+          preset.dispatchEvent(new CustomEvent("select:set", { detail: presetValue, bubbles: true }));
+          reverting = false;
           return;
         }
         presetValue = preset.value;

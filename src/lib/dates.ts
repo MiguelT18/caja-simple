@@ -147,3 +147,17 @@ export function periodStart(date: string, period: Period) {
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay(); // 0 = domingo
   return addDays(date, -((weekday + 6) % 7));
 }
+
+/**
+ * Una hora escrita a mano, como en TimeInput: «8», «830», «8:30», «8.30» o «20h» → «08:00», «08:30»… null si no es
+ * una hora del día (0:00 a 23:59).
+ */
+export function parseTime(text: string): string | null {
+  const t = text.trim().toLowerCase().replace(/\s*h(rs?)?$/, "");
+  const m = /^(\d{1,2})(?:[:.,]?(\d{2}))?$/.exec(t) ?? /^(\d{1,2})[:.,](\d)$/.exec(t);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = m[2] === undefined ? 0 : m[2].length === 1 ? Number(m[2]) * 10 : Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}

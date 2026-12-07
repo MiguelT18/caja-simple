@@ -26,6 +26,13 @@ describe("borradores", () => {
     expect(collect(now, initial)).toEqual({ name: "Leche", "price#1": "7.5", "priceBranch#0": false });
   });
 
+  it("guarda lo elegido en un SelectMenu (su campo oculto), pero no otros ocultos", () => {
+    const menu = (value: string) => field({ name: "category", type: "hidden", value, dataset: { selectValue: "" } });
+    const start = [menu(""), field({ name: "branchId", type: "hidden", value: "b1" })];
+    const now = [menu("Servicios"), field({ name: "branchId", type: "hidden", value: "b2" })];
+    expect(collect(now, snapshotOf(start))).toEqual({ "category#0": "Servicios" });
+  });
+
   it("sin cambios no hay borrador", () => {
     const fields = [field({ id: "a", name: "a", value: "hola" })];
     expect(collect(fields, snapshotOf(fields))).toEqual({});

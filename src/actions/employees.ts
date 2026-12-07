@@ -2,7 +2,23 @@
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { bump, businessVersion, userVersion } from "@/lib/cache";
+import { DEFAULT_JOB, MAX_INVITES, inviteRowsFrom } from "@/lib/invites";
 import { check, db, limit, name, uuid } from "./shared";
+
+/** Avisos sin responder (invitaciones, pedidos): la campana y la Bandeja no los quitan ni los borran. */
+async function pendingIds(sb: ReturnType<typeof db>) {
+  const [invites, joins, reopens, extras, stock, deliveries] = await Promise.all([
+    sb.from("notifications").select("id, employee:employees!inner(status)").eq("kind", "invitation").eq("employee.status", "invitado"),
+    sb.from("notifications").select("id, join:join_requests!inner(status)").eq("join.status", "pendiente"),
+    sb.from("notifications").select("id, reopen:reopen_requests!inner(status)").eq("reopen.status", "pendiente"),
+    sb.from("notifications").select("id, extra:extra_shift_requests!inner(status)").eq("extra.status", "pendiente"),
+    sb.from("notifications").select("id, stock:stock_requests!inner(status)").eq("stock.status", "pendiente"),
+    sb.from("notifications").select("id, delivery:stock_deliveries!inner(status)").eq("delivery.status", "pendiente"),
+  ]);
+  const all = [invites, joins, reopens, extras, stock, deliveries];
+  check(all.find((r) => r.error)?.error ?? null);
+  return all.flatMap((r) => (r.data ?? []).map((n) => n.id));
+}
 
 export const employees = {
   inviteEmployee: defineAction({
@@ -45,6 +61,52 @@ export const employees = {
         .single();
       check(error, "Esa persona ya está en tu equipo.");
       return { ok: true };
+    },
+  }),
+
+  /**
+   * Invitar a varias personas de una vez (Empleados › Invitar): una fila por persona con su puesto, sucursal y turno.
+   * Todo o nada: si alguna ya está en el equipo, no se invita a nadie y el aviso dice quién.
+   */
+  inviteEmployees: defineAction({
+    accept: "form",
+    input: z.object({
+      businessId: uuid,
+      invitePerson: z.array(z.string().max(160)).max(MAX_INVITES, `Invita hasta ${MAX_INVITES} personas por vez.`).default([]),
+      invitePersonId: z.array(z.string()).max(MAX_INVITES).default([]),
+      inviteJob: z.array(z.string()).max(MAX_INVITES).default([]),
+      inviteBranch: z.array(z.string()).max(MAX_INVITES).default([]),
+      inviteShift: z.array(z.string()).max(MAX_INVITES).default([]),
+    }),
+    handler: async ({ businessId, ...form }, context) => {
+      const sb = db(context);
+      const { data: shifts, error: shiftsError } = await sb.from("shifts").select("id, branch_id, branches!inner(business_id)").eq("branches.business_id", businessId);
+      check(shiftsError);
+      const result = inviteRowsFrom(form, (shifts ?? []).map((s) => ({ id: s.id, branchId: s.branch_id })));
+      if ("error" in result) throw new ActionError({ code: "BAD_REQUEST", message: result.error });
+      const { rows } = result;
+      // Invitar a un correo sin cuenta manda un correo: el límite (por persona) evita usar la app para mandar spam.
+      for (const _ of rows) await limit(context, "invite", 10, 60 * 60);
+
+      // Quién ya está (o ya fue invitado): se dice por su nombre antes de insertar, en vez del error genérico de la base.
+      const { data: existing, error: existingError } = await sb.from("employees").select("person_id, email").eq("business_id", businessId);
+      check(existingError);
+      const taken = rows.find((r) => existing?.some((e) => (r.personId ? e.person_id === r.personId : e.email.toLowerCase() === r.email)));
+      if (taken) throw new ActionError({ code: "CONFLICT", message: `${taken.person} ya está en tu equipo o tiene una invitación pendiente. Quítala de la lista.` });
+
+      // La invitación queda pendiente hasta que cada persona la acepte (ver inviteEmployee).
+      const { error } = await sb.from("employees").insert(
+        rows.map((r) => ({
+          business_id: businessId,
+          branch_id: r.branchId,
+          shift_ids: [r.shiftId],
+          ...(r.personId ? { person_id: r.personId, email: "" } : { email: r.email }),
+          job_title: r.jobTitle,
+        })),
+      );
+      check(error, "Alguien de la lista ya está en tu equipo.");
+      const message = rows.length === 1 ? `Invitamos a ${rows[0].person}. Le avisamos para que acepte.` : `Invitamos a ${rows.length} personas. Les avisamos para que acepten.`;
+      return { ok: true, toast: { message, tone: "success" as const } };
     },
   }),
 
@@ -155,51 +217,84 @@ export const employees = {
     },
   }),
 
-  deleteNotification: defineAction({
+  /** Quita un aviso de la campana: queda leído y sigue en la Bandeja (/app/bandeja). */
+  dismissNotification: defineAction({
     accept: "form",
     input: z.object({ id: uuid }),
     handler: async ({ id }, context) => {
-      // RLS («Borrar tus avisos») solo deja borrar los propios.
-      check((await db(context).from("notifications").delete().eq("id", id)).error);
+      const now = new Date().toISOString();
+      // RLS solo deja tocar los propios; la base solo deja cambiar read_at, dismissed_at y starred_at.
+      check((await db(context).from("notifications").update({ read_at: now, dismissed_at: now }).eq("id", id)).error);
       return { ok: true };
     },
   }),
 
+  /** «Limpiar» la campana: quita todo lo que no está pendiente (siguen en la Bandeja, leídos). */
   clearNotifications: defineAction({
     accept: "form",
     handler: async (_input, context) => {
       const sb = db(context);
-      // Las invitaciones sin responder se quedan: borrarlas dejaría a la persona sin forma de aceptar.
-      // Los pedidos para unirse sin responder, también: el aviso es lo que lleva a la dueña a responderlos.
-      const [invites, joins] = await Promise.all([
-        sb.from("notifications").select("id, employee:employees!inner(status)").eq("employee.status", "invitado"),
-        sb.from("notifications").select("id, join:join_requests!inner(status)").eq("join.status", "pendiente"),
-      ]);
-      check(invites.error ?? joins.error);
-      const keep = [...(invites.data ?? []), ...(joins.data ?? [])].map((n) => n.id);
-      let query = sb.from("notifications").delete().not("id", "is", null);
+      const keep = await pendingIds(sb);
+      const now = new Date().toISOString();
+      let query = sb.from("notifications").update({ read_at: now, dismissed_at: now }).is("dismissed_at", null);
       if (keep.length) query = query.not("id", "in", `(${keep.join(",")})`);
       check((await query).error);
       return { ok: true };
     },
   }),
 
-  /** Cambia la sucursal, los turnos (uno o más, de esa sucursal) y el margen para abrirlos de alguien del equipo. */
+  /** Bandeja: volver a marcar como no leídos. Vuelven también a la campana. */
+  markNotificationsUnread: defineAction({
+    accept: "form",
+    input: z.object({ id: z.array(uuid).min(1).max(100) }),
+    handler: async ({ id }, context) => {
+      check((await db(context).from("notifications").update({ read_at: null, dismissed_at: null }).in("id", id)).error);
+      return { ok: true };
+    },
+  }),
+
+  /** Bandeja: destacar o quitar el destacado. Lo destacado no se borra a los 90 días. */
+  starNotifications: defineAction({
+    accept: "form",
+    input: z.object({ id: z.array(uuid).min(1).max(100), starred: z.enum(["true", "false"]).transform((v) => v === "true") }),
+    handler: async ({ id, starred }, context) => {
+      check((await db(context).from("notifications").update({ starred_at: starred ? new Date().toISOString() : null }).in("id", id)).error);
+      return { ok: true };
+    },
+  }),
+
+  /** Bandeja: borrar para siempre. Lo pendiente (invitaciones, pedidos sin responder) no se borra: ahí se responde. */
+  deleteNotifications: defineAction({
+    accept: "form",
+    input: z.object({ id: z.array(uuid).min(1).max(100) }),
+    handler: async ({ id }, context) => {
+      const sb = db(context);
+      const keep = new Set(await pendingIds(sb));
+      const gone = id.filter((x) => !keep.has(x));
+      // RLS («Borrar tus avisos») solo deja borrar los propios.
+      if (gone.length) check((await sb.from("notifications").delete().in("id", gone)).error);
+      return { ok: true, kept: id.length - gone.length };
+    },
+  }),
+
+  /** Cambia el puesto, la sucursal, los turnos (uno o más, de esa sucursal) y el margen para abrirlos de alguien del equipo. */
   reassignEmployee: defineAction({
     accept: "form",
     input: z.object({
       id: uuid,
       branchId: uuid,
       shiftIds: z.array(uuid).min(1, "Elige al menos un turno").max(20),
+      // Vacío vuelve al puesto por defecto, como al invitar.
+      jobTitle: z.string().trim().max(60, "Máximo 60 caracteres").nullish().transform((v) => v || DEFAULT_JOB),
       openEarlyMin: z.coerce.number({ error: "Escribe los minutos" }).int("Escribe minutos enteros").min(0, "Desde 0").max(240, "Hasta 240 minutos"),
       openLateMin: z.coerce.number({ error: "Escribe los minutos" }).int("Escribe minutos enteros").min(0, "Desde 0").max(240, "Hasta 240 minutos"),
     }),
-    handler: async ({ id, branchId, shiftIds, openEarlyMin, openLateMin }, context) => {
+    handler: async ({ id, branchId, shiftIds, jobTitle, openEarlyMin, openLateMin }, context) => {
       const sb = db(context);
       // Invitar a un correo sin cuenta manda un correo: el límite evita usar la app para mandar spam.
       await limit(context, "invite", 10, 60 * 60);
       // La base exige que todos sean de esa sucursal (private.check_employee_shifts).
-      const { error } = await sb.from("employees").update({ branch_id: branchId, shift_ids: shiftIds, open_early_min: openEarlyMin, open_late_min: openLateMin }).eq("id", id).select("id").single();
+      const { error } = await sb.from("employees").update({ branch_id: branchId, shift_ids: shiftIds, job_title: jobTitle, open_early_min: openEarlyMin, open_late_min: openLateMin }).eq("id", id).select("id").single();
       check(error);
       return { ok: true };
     },

@@ -45,6 +45,8 @@
         cursor: pointer;
       }
       button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+      .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+      .secondary { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--muted); }
     </style>
   </head>
   <body>
@@ -54,9 +56,33 @@
         <path d="M8 13h16v11H8zm2-4h12v4H10zm6 8v4" fill="none" stroke-width="2" stroke-linejoin="round" />
       </svg>
       <h1>Sin conexión</h1>
-      <p>Esta página necesita internet. Si ya abriste Vender en este dispositivo, puedes seguir vendiendo ahí: las ventas se envían solas al volver la conexión.</p>
-      <button type="button" onclick="location.reload()">Reintentar</button>
+      <p id="text">Esta página todavía no se abrió en este dispositivo, así que necesita internet. Las páginas que ya abriste y Vender siguen funcionando: las ventas se envían solas al volver la conexión.</p>
+      <div class="actions">
+        <button type="button" onclick="location.reload()">Reintentar</button>
+        <button type="button" class="secondary" id="continue" hidden>Seguir sin conexión</button>
+      </div>
     </main>
-    <script>addEventListener("online", () => location.reload());</script>
+    <script>
+      addEventListener("online", () => location.reload());
+      // Busca una copia guardada por sw.js (caché PAGES): la página de donde venías, si no Vender, si no cualquiera de /app.
+      (async () => {
+        const button = document.getElementById("continue");
+        let keys = [];
+        try {
+          keys = (await (await caches.open("pages-v3")).keys()).map((r) => new URL(r.url)).map((u) => u.pathname + u.search);
+        } catch {}
+        const from = document.referrer && new URL(document.referrer);
+        const target =
+          (from && from.origin === location.origin && keys.find((k) => k === from.pathname + from.search)) ||
+          keys.findLast((k) => k.endsWith("/registrar-venta")) ||
+          keys.at(-1);
+        if (!target) {
+          document.getElementById("text").textContent = "Esta página necesita internet. Abre la app con conexión al menos una vez y después podrás ver sin red lo que ya abriste.";
+          return;
+        }
+        button.hidden = false;
+        button.addEventListener("click", () => location.replace(target));
+      })();
+    </script>
   </body>
 </html>

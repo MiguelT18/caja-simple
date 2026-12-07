@@ -37,8 +37,15 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       <li><strong>Dentro de tu negocio:</strong> quien administra el negocio ve todo lo del negocio; quien trabaja en una sucursal ve lo de su sucursal. Las personas que buscas para invitar ven tu nombre y un correo enmascarado.</li>
       <li>
         <strong>Los servicios que usamos para funcionar:</strong> Supabase (base de datos, cuentas y fotos), Vercel (donde corre la app), Upstash
-        (memoria temporal para que la app vaya rápido) y, si activas el push, el servicio de notificaciones de tu navegador (Google, Apple o
-        Mozilla). Guardan los datos por nosotros y solo para darnos ese servicio.
+        (memoria temporal para que la app vaya rápido), Resend (nos hace llegar los mensajes que mandas desde Ayuda) y, si activas el push, el
+        servicio de notificaciones de tu navegador (Google, Apple o Mozilla). Guardan los datos por nosotros y solo para darnos ese servicio.
+      </li>
+      <li>
+        <strong>Inteligencia artificial, solo si la usas:</strong> cuando pides <em>ideas para vender más</em>, mandamos a Groq las cifras de
+        ventas y gastos del período (totales por día, por hora y por producto, qué se compra junto y qué no se mueve) con los nombres de tu negocio,
+        sus sucursales, productos y promociones, para que el modelo escriba las ideas. No mandamos datos de tu cuenta ni de tu equipo. Si
+        activas el <em>asistente de WhatsApp</em>, los mensajes de tus clientes pasan por WhatsApp (Meta) y, para responderlos, por Groq o
+        Anthropic junto con tu catálogo.
       </li>
       <li><strong>Autoridades:</strong> solo si una ley nos obliga.</li>
     </ul>

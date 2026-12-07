@@ -18,7 +18,7 @@ const staff = team.filter((p) => !p.isOwner).length;
 <Layout title={`Equipo · ${branch.name}`} context={{ membership: ctx.membership, branch, shift: shiftBarData(ctx) }}>
   <PageHeader {...ctx.backdrop}
     title="Equipo"
-    description={`La dueña de ${business.name} y ${plural(staff, "persona trabaja", "personas trabajan")} en ${branch.name}.`}
+    description={`Quien es titular de ${business.name} y ${plural(staff, "persona trabaja", "personas trabajan")} en ${branch.name}.`}
   />
 
   <ul class="card team" role="list">
@@ -34,10 +34,10 @@ const staff = team.filter((p) => !p.isOwner).length;
                 {fullName(p) || "Sin nombre"}
                 {me && <span class="me"> (tú)</span>}
               </span>
-              <span class="role">{p.isOwner ? `Dueña de ${business.name}` : p.jobTitle || "Empleada"}</span>
+              <span class="role">{p.isOwner ? `Titular de ${business.name}` : p.jobTitle || "Integrante"}</span>
             </span>
             <span class="tags">
-              {p.isOwner && <span class="chip chip-info">Dueña</span>}
+              {p.isOwner && <span class="chip chip-info">Titular</span>}
               {mine.map((s) => <ShiftChip shift={s} withTime />)}
             </span>
           </li>

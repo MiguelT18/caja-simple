@@ -33,7 +33,7 @@ Deno.test("mensaje de texto, audio y estados", () => {
   ]);
 });
 
-Deno.test("echo de la dueña desde la app", () => {
+Deno.test("echo del negocio desde la app", () => {
   const events = parseWebhook({
     entry: [{ changes: [{ field: "smb_message_echoes", value: { metadata: meta, message_echoes: [
       { from: "59170000000", to: "59171111111", id: "wamid.9", type: "text", text: { body: "Ya te lo guardo" } },
@@ -54,6 +54,6 @@ Deno.test("historial empieza por el cliente", () => {
     { sender: "dueña", body: "Bs 1" },
   ]), [
     { role: "user", content: "¿Precio del pan?" },
-    { role: "assistant", content: "[Lo escribió la dueña] Bs 1" },
+    { role: "assistant", content: "[Lo escribió el negocio] Bs 1" },
   ]);
 });

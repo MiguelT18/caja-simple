@@ -60,7 +60,7 @@ export type StoredMessage = { sender: "cliente" | "asistente" | "dueña"; body: 
 export function toModelMessages(rows: StoredMessage[]): { role: "user" | "assistant"; content: string }[] {
   const out = rows.map((r) => ({
     role: r.sender === "cliente" ? ("user" as const) : ("assistant" as const),
-    content: r.sender === "dueña" ? `[Lo escribió la dueña] ${r.body}` : r.body,
+    content: r.sender === "dueña" ? `[Lo escribió el negocio] ${r.body}` : r.body,
   }));
   while (out.length && out[0].role !== "user") out.shift();
   return out;

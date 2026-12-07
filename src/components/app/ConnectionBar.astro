@@ -1,0 +1,289 @@
+---
+// Barra de conexión: fija abajo, en todas las páginas de /app. Persiste al navegar (transition:persist en Layout):
+// avisa «Sin conexión» (con la hora de la copia que se ve y las ventas por enviar) y «Estás en línea» al volver.
+// Al volver la red envía las ventas pendientes (src/scripts/sale-sync.ts), esté donde esté la persona.
+import { Wifi, WifiOff } from '@lucide/astro';
+---
+
+<div class="connection-bar" data-connection role="status" aria-live="polite" transition:persist="conexion">
+	<WifiOff class="icon-offline" size={14} stroke-width={1.75} aria-hidden="true" />
+	<Wifi class="icon-online" size={14} stroke-width={1.75} aria-hidden="true" />
+	<span data-connection-text></span>
+	<!-- Los estilos viajan dentro de la barra (persiste al navegar): la copia vieja de una página, sin red, trae su
+	     propio <head> y no puede devolverle un diseño anterior. -->
+	<style is:inline>
+		/* Global: también mueve la barra del turno y los avisos para que no queden debajo. */
+		:root {
+			--connection-h: 1.5rem;
+		}
+
+		.connection-bar {
+			position: fixed;
+			right: 0;
+			bottom: 0;
+			left: 0;
+			z-index: 90;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 0.375rem;
+			min-height: var(--connection-h);
+			padding: 0 1rem env(safe-area-inset-bottom);
+			font-size: 0.75rem;
+			font-weight: 600;
+			line-height: 1;
+			text-align: center;
+			/* Cerrada: abajo, fuera de la pantalla. visibility la saca del lector de pantalla al terminar de bajar. */
+			translate: 0 100%;
+			opacity: 0;
+			visibility: hidden;
+			transition:
+				translate 0.3s ease,
+				opacity 0.3s ease,
+				visibility 0s linear 0.3s,
+				background-color 0.3s ease;
+		}
+
+		/* Abierta: sube desde abajo. Al navegar no se repite: la barra persiste y ya está en su lugar. */
+		.connection-bar[data-open] {
+			translate: 0;
+			opacity: 1;
+			visibility: visible;
+			transition:
+				translate 0.3s ease,
+				opacity 0.3s ease,
+				visibility 0s,
+				background-color 0.3s ease;
+		}
+
+		/* El lugar que deja abajo se abre y se cierra al mismo ritmo, sin saltos. */
+		body.app-surface,
+		.shift-bar {
+			transition:
+				padding-bottom 0.3s ease,
+				bottom 0.3s ease;
+		}
+
+		/* Gris neutro sin red y verde al volver; el texto y el ícono dicen el estado (contraste AA en los dos temas). */
+		.connection-bar[data-state='offline'] {
+			background: var(--color-text-muted);
+			color: var(--color-surface);
+		}
+
+		.connection-bar[data-state='online'] {
+			background: var(--color-income);
+			color: var(--color-surface);
+		}
+
+		.connection-bar[data-state='offline'] .icon-online,
+		.connection-bar[data-state='online'] .icon-offline {
+			display: none;
+		}
+
+		.connection-bar svg {
+			flex: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.connection-bar,
+			.connection-bar[data-open],
+			body.app-surface,
+			.shift-bar {
+				transition: none;
+			}
+		}
+
+		/* Lugar para la barra: el shell de escritorio se achica y, en el celular, suben el contenido y la barra del turno. */
+		html[data-conexion] body.app-surface {
+			padding-bottom: calc(var(--connection-h) + 0.5rem);
+		}
+
+		html[data-conexion] .toast-region {
+			bottom: calc(1rem + var(--connection-h));
+		}
+
+		@media (min-width: 481px) {
+			html[data-conexion] body:has(> .shift-bar) .toast-region {
+				bottom: calc(6rem + var(--connection-h));
+			}
+		}
+
+		@media (max-width: 768px) {
+			html[data-conexion] body.app-surface {
+				padding-bottom: var(--connection-h);
+			}
+
+			html[data-conexion] .shift-bar {
+				bottom: calc(0.5rem + var(--connection-h) + env(safe-area-inset-bottom));
+			}
+		}
+
+		@media (max-width: 480px) {
+			html[data-conexion] .toast-region {
+				bottom: auto;
+			}
+		}
+	</style>
+</div>
+<!-- Va en el HTML, no como módulo: en una página que se abrió entera sin red (Vender, una copia) el script de abajo
+     puede no cargar. Este muestra la barra antes de pintar y, si el de abajo no llegó, vigila la vuelta de la red y
+     recarga la página (ya con red, carga completa). El ClientRouter lo vuelve a correr al navegar: el vigilante es uno. -->
+<script is:inline>
+	(() => {
+		const showOffline = () => {
+			const bar = document.querySelector('[data-connection]');
+			bar.dataset.state = 'offline';
+			bar.querySelector('[data-connection-text]').textContent = 'Sin conexión';
+			bar.dataset.open = '';
+			document.documentElement.dataset.conexion = 'offline';
+		};
+		if (!navigator.onLine) showOffline();
+		if (window.cajaConexion) return;
+		window.cajaConexion = 'html';
+		const probe = () => {
+			if (window.cajaConexion !== 'html') return; // cargó el script de la barra: él se encarga
+			fetch('/favicon.svg', { method: 'HEAD', cache: 'no-store' }).then(
+				(r) => {
+					if (!r.ok) return;
+					sessionStorage.setItem('caja:en-linea', '1');
+					location.reload();
+				},
+				showOffline,
+			);
+		};
+		addEventListener('online', probe);
+		setTimeout(function again() {
+			probe();
+			if (window.cajaConexion === 'html') setTimeout(again, 3000);
+		}, 3000);
+	})();
+</script>
+
+<script>
+	import { toast } from '@/scripts/dialogs';
+	import { refreshRegions } from '@/scripts/refresh';
+	import { queued, QUEUE_EVENT } from '@/scripts/sale-queue';
+	import { OFFLINE_EVENT, syncSales } from '@/scripts/sale-sync';
+
+	(window as Window & { cajaConexion?: string }).cajaConexion = 'modulo'; // el vigilante del HTML se retira
+	const bar = document.querySelector<HTMLElement>('[data-connection]')!;
+	const text = bar.querySelector<HTMLElement>('[data-connection-text]')!;
+	const time = new Intl.DateTimeFormat('es-BO', { hour: '2-digit', minute: '2-digit' });
+	const sales = (n: number) => (n === 1 ? '1 venta' : `${n} ventas`);
+	const pending = () => queued().filter((s) => !s.error).length;
+	const failedMessage = (n: number) => (n === 1 ? '1 venta no se pudo registrar: revísala en Vender.' : `${n} ventas no se pudieron registrar: revísalas en Vender.`);
+
+	let offline = false;
+	let probe: ReturnType<typeof setTimeout> | undefined;
+	let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** Hora en que el servidor armó la página que se ve (Layout: <main data-rendered-at>); sin red puede ser una copia vieja. */
+	function renderedAt() {
+		const at = document.querySelector<HTMLElement>('main[data-rendered-at]')?.dataset.renderedAt;
+		return at ? new Date(at) : null;
+	}
+	const isCopy = () => {
+		const at = renderedAt();
+		return !!at && Date.now() - at.getTime() > 60_000;
+	};
+
+	// El estado va en <html>: deja lugar abajo (estilos de abajo). El ClientRouter cambia sus atributos al navegar.
+	function show(state: 'offline' | 'online', message: string) {
+		clearTimeout(hideTimer);
+		bar.dataset.state = state;
+		text.textContent = message;
+		bar.dataset.open = '';
+		document.documentElement.dataset.conexion = state;
+	}
+	function hide() {
+		delete bar.dataset.open;
+		delete document.documentElement.dataset.conexion;
+	}
+
+	function showOffline() {
+		const at = renderedAt();
+		const parts = ['Sin conexión'];
+		if (at && isCopy()) parts.push(`lo que ves es de las ${time.format(at)}`);
+		const n = pending();
+		if (n) parts.push(`${sales(n)} por enviar`);
+		show('offline', parts.join(' · '));
+	}
+
+	/**
+	 * Prueba la red pidiendo un archivo chico al servidor. navigator.onLine y los eventos online/offline no bastan:
+	 * con un adaptador virtual (WSL, VPN) o un Wi-Fi sin internet siguen diciendo que hay red.
+	 * Cada 10 s con red y cada 3 s sin ella; con la pestaña oculta no prueba (lo hace al volver a ella).
+	 */
+	let checking = false;
+	async function check() {
+		if (checking) return; // una sola prueba a la vez: si no, quedarían dos ciclos de temporizadores
+		checking = true;
+		clearTimeout(probe);
+		if (!document.hidden) {
+			let ok = navigator.onLine;
+			if (ok) ok = await fetch('/favicon.svg', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
+			if (ok) void goOnline();
+			else goOffline();
+		}
+		checking = false;
+		clearTimeout(probe);
+		probe = setTimeout(check, offline ? 3000 : 10_000);
+	}
+
+	function goOffline() {
+		if (!offline) {
+			offline = true;
+			if (!checking) {
+				clearTimeout(probe);
+				probe = setTimeout(check, 3000);
+			}
+		}
+		showOffline();
+	}
+
+	async function goOnline() {
+		if (!offline) return;
+		offline = false;
+		const stale = isCopy();
+		const n = pending();
+		show('online', n ? `Estás en línea · enviando ${sales(n)}…` : 'Estás en línea');
+		if (n) {
+			const { sent, failed } = await syncSales();
+			if (offline) return; // se volvió a cortar mientras enviaba
+			show('online', sent ? `Estás en línea · ${sent === 1 ? 'se envió 1 venta' : `se enviaron ${sent} ventas`}` : 'Estás en línea');
+			if (failed) toast(failedMessage(failed), 'error');
+		}
+		// Lo que se ve era la copia guardada: se actualiza sin mover el foco.
+		if (stale) void refreshRegions(undefined, location.href, { keepFocus: true });
+		hideTimer = setTimeout(hide, 3000);
+	}
+
+	// El evento offline llega al instante cuando el sistema lo sabe; online se confirma con una prueba.
+	window.addEventListener('offline', goOffline);
+	window.addEventListener('online', check);
+	document.addEventListener('visibilitychange', () => !document.hidden && check());
+	(navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener('change', check);
+	window.addEventListener(OFFLINE_EVENT, goOffline);
+	window.addEventListener(QUEUE_EVENT, () => offline && showOffline());
+	// Página nueva: otra hora de copia, y <html> llega sin el atributo.
+	document.addEventListener('astro:page-load', () => {
+		if (offline) showOffline();
+		else if ('open' in bar.dataset) document.documentElement.dataset.conexion = bar.dataset.state;
+	});
+
+	// Se recargó al volver la red (vigilante del HTML): el aviso de que se está en línea aparece igual.
+	if (sessionStorage.getItem('caja:en-linea')) {
+		sessionStorage.removeItem('caja:en-linea');
+		show('online', 'Estás en línea');
+		hideTimer = setTimeout(hide, 3000);
+	}
+	void check();
+	if (navigator.onLine && pending()) {
+		// Quedaron ventas de otra vez (se cerró la app sin red): se envían al abrirla.
+		void syncSales().then(({ sent, failed }) => {
+			if (sent) toast(sent === 1 ? 'Se envió la venta que estaba pendiente.' : `Se enviaron ${sent} ventas que estaban pendientes.`, 'success');
+			if (failed) toast(failedMessage(failed), 'error');
+		});
+	}
+</script>
+

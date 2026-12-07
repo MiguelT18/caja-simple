@@ -7,4 +7,4 @@ version: "0.4.4"
 tipo: mejora
 ---
 
-Al entrar a la app, **Tus negocios** muestra solo los negocios de los que eres dueña. Los negocios donde trabajas salen aparte, en **Donde trabajas**, con tu puesto y tu sucursal.
+Al entrar a la app, **Tus negocios** muestra solo los negocios de los que eres titular. Los negocios donde trabajas salen aparte, en **Donde trabajas**, con tu puesto y tu sucursal.

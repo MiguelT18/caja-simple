@@ -1,0 +1,32 @@
+---
+// Campo de hora de la casa: texto «HH:MM» con una lista cada 15 minutos (scripts/time-field.ts). En lugar del
+// <input type="time"> del navegador. Acepta los atributos de un <input> (id, name, value, required, form…).
+//
+//   <TimeInput id="x-start" name="start" value="08:00" required />
+//
+// FormInput type="time" ya lo usa; con <label> propio, ponlo suelto. Hay versión para React: TimeInput.tsx.
+import type { HTMLAttributes } from "astro/types";
+
+type Props = Omit<HTMLAttributes<"input">, "type">;
+
+const { class: className, ...rest } = Astro.props;
+---
+
+<input
+  class:list={["input", "num", className]}
+  type="text"
+  inputmode="numeric"
+  autocomplete="off"
+  maxlength="5"
+  placeholder="HH:MM"
+  role="combobox"
+  aria-autocomplete="list"
+  aria-haspopup="listbox"
+  aria-expanded="false"
+  data-time-field
+  {...rest}
+/>
+
+<script>
+  import "@/scripts/time-field";
+</script>

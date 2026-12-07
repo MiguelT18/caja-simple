@@ -91,7 +91,7 @@ const rows: ExpenseRow[] = [
       id: w.id,
       date: w.date,
       time: w.time,
-      concept: w.note ? `Retiro: ${w.note}` : "Retiro de la dueña",
+      concept: w.note ? `Retiro: ${w.note}` : "Retiro de titular",
       category: "Retiro",
       shift: { name: shift.name, tone: shift.tone },
       by: fullName(w.recordedBy),
@@ -139,7 +139,7 @@ const rows: ExpenseRow[] = [
       <Modal
         id="withdrawal"
         title="Registrar retiro"
-        description={`Efectivo que se lleva la dueña de la caja del turno ${currentShift!.name.toLowerCase()}. Baja lo esperado en caja, pero no es un gasto.${isOwner ? "" : " La dueña recibe un aviso."}`}
+        description={`Efectivo que se lleva quien es titular de la caja del turno ${currentShift!.name.toLowerCase()}. Baja lo esperado en caja, pero no es un gasto.${isOwner ? "" : " Quien es titular recibe un aviso."}`}
         action="createWithdrawal"
         submitLabel="Guardar retiro"
         hidden={{ withdrawalId, branchId: branch.id, shiftId: currentShift!.id }}
@@ -209,7 +209,7 @@ const rows: ExpenseRow[] = [
         <HandCoins size={18} stroke-width={1.75} aria-hidden="true" />
         <p>
           <strong>Retiros</strong>
-          <span class="muted">No son gastos: es efectivo que se llevó la dueña.</span>
+          <span class="muted">No son gastos: es efectivo que se llevó quien es titular.</span>
         </p>
         <span class="num">{formatBs(withdrawn)}</span>
       </div>

@@ -289,7 +289,7 @@ export function ImportProducts({ businessId, branches }: { businessId: string; b
                   <label className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold sm:min-h-0">
                     <input
                       type="checkbox"
-                      className="size-5 accent-[var(--color-primary)]"
+                      className="size-5"
                       checked={branchIds.length === branches.length}
                       onChange={(e) => setBranchIds(e.target.checked ? branches.map((b) => b.id) : [])}
                     />
@@ -298,7 +298,7 @@ export function ImportProducts({ businessId, branches }: { businessId: string; b
                 )}
                 {branches.map((b) => (
                   <label key={b.id} className="inline-flex min-h-11 items-center gap-2 text-sm sm:min-h-0">
-                    <input type="checkbox" className="size-5 accent-[var(--color-primary)]" checked={branchIds.includes(b.id)} onChange={(e) => toggleBranch(b.id, e.target.checked)} />
+                    <input type="checkbox" className="size-5" checked={branchIds.includes(b.id)} onChange={(e) => toggleBranch(b.id, e.target.checked)} />
                     {b.name}
                   </label>
                 ))}
@@ -318,7 +318,7 @@ export function ImportProducts({ businessId, branches }: { businessId: string; b
                       <input
                         type="radio"
                         name="import-stock-mode"
-                        className="size-5 accent-[var(--color-primary)]"
+                        className="size-5"
                         checked={stockMode === value}
                         onChange={() => setStockMode(value)}
                       />
@@ -333,11 +333,11 @@ export function ImportProducts({ businessId, branches }: { businessId: string; b
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             <span className="font-semibold">Columnas opcionales:</span>
             <label className="inline-flex min-h-11 items-center gap-2 sm:min-h-0">
-              <input type="checkbox" className="size-5 accent-[var(--color-primary)]" checked={withBarcode} onChange={(e) => setWithBarcode(e.target.checked)} />
+              <input type="checkbox" className="size-5" checked={withBarcode} onChange={(e) => setWithBarcode(e.target.checked)} />
               Código de barras
             </label>
             <label className="inline-flex min-h-11 items-center gap-2 sm:min-h-0">
-              <input type="checkbox" className="size-5 accent-[var(--color-primary)]" checked={withCategory} onChange={(e) => setWithCategory(e.target.checked)} />
+              <input type="checkbox" className="size-5" checked={withCategory} onChange={(e) => setWithCategory(e.target.checked)} />
               Categoría
             </label>
           </div>

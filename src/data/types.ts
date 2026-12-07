@@ -304,6 +304,8 @@ export type Notification = {
   id: string;
   createdAt: string;
   read: boolean;
+  /** Destacado en la Bandeja: no se borra a los 90 días. */
+  starred: boolean;
   /** Negocio del aviso, si es uno donde estás (para llevar a él al tocarlo). */
   businessId?: string;
   /** Sucursal del aviso, si la puedes ver (sale de su nombre en `data.branch`). */
@@ -330,6 +332,7 @@ export type Notification = {
       data: { person: string; branch: string; shift: string; start: string; end: string; at: string; reason: string | null };
     }
   | { kind: "extra_shift_answer"; data: { accepted: boolean; person: string; branch: string; shift: string } }
+  | { kind: "shift_closing"; data: { branch: string; shift: string; end: string } }
   | { kind: "shift_overdue"; data: { branch: string; shift: string; end: string; person?: string | null } }
   | { kind: "low_stock"; data: { product: string; branch: string; stock: number; minStock: number } }
   /** Alguien del equipo registró un gasto (concept) o un retiro (concept = la nota, si tiene). */
@@ -380,6 +383,8 @@ export type Notification = {
       kind: "wa_handoff";
       data: { customer: string; reason: string | null };
     }
+  /** Las ideas con IA que pidió quien recibe el aviso ya están listas. */
+  | { kind: "ai_ideas_ready"; data: { business: string; count: number } }
   | { kind: "reopen_answer"; data: { accepted: boolean; person: string; branch: string; shift: string; date: string } }
   | { kind: "ownership"; data: { business: string; person: string } }
   | {

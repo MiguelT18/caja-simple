@@ -11,6 +11,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { confirmDialog, toast } from "@/scripts/dialogs";
 import { refreshRegions } from "@/scripts/refresh";
 import { AppDialog } from "./AppDialog";
+import DatePicker from "./DatePicker";
+import { SelectMenu } from "./SelectMenu";
 import { Field, MoneyInput, safeAction, useActionForm } from "./products/form";
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -219,7 +221,7 @@ export default function PayablesCard({
                         {p.payer === "dueña" && !p.reimbursement && (
                           <span className="chip chip-neutral">
                             <Crown size={12} strokeWidth={1.75} aria-hidden="true" />
-                            Lo paga la dueña
+                            Lo paga quien es titular
                           </span>
                         )}
                       </span>
@@ -388,7 +390,7 @@ export default function PayablesCard({
                                 <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm hover:bg-[var(--color-surface-hover)]">
                                   <input
                                     type="checkbox"
-                                    className="size-5 accent-[var(--color-primary)]"
+                                    className="size-5"
                                     checked={false}
                                     onChange={() => setDialog({ kind: "pay", item: p })}
                                     aria-label={`Marcar como pagado: ${f.concept}, tocaba el ${shortDate(p.owedOn)}, ${formatBs(p.balance)}`}
@@ -472,8 +474,8 @@ function PayDialog({
     ...(outsideAllowed
       ? [
           ownSalary && !isOwner
-            ? { value: "fuera" as const, label: "Me pagó la dueña", hint: "No sale de la caja: no toca ningún turno." }
-            : { value: "fuera" as const, label: "Fuera de la caja", hint: "Plata de la dueña o del banco: no toca ningún turno." },
+            ? { value: "fuera" as const, label: "Me pagaron por fuera", hint: "No sale de la caja: no toca ningún turno." }
+            : { value: "fuera" as const, label: "Fuera de la caja", hint: "Plata de quien es titular o del banco: no toca ningún turno." },
         ]
       : []),
   ];
@@ -501,7 +503,7 @@ function PayDialog({
           <legend className="mb-1 text-sm font-semibold">De dónde sale la plata</legend>
           {sources.map((s) => (
             <label key={s.value} className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm">
-              <input type="radio" name="from" value={s.value} checked={from === s.value} onChange={() => setFrom(s.value)} className="mt-0.5 size-5 shrink-0 accent-[var(--color-primary)]" />
+              <input type="radio" name="from" value={s.value} checked={from === s.value} onChange={() => setFrom(s.value)} className="mt-0.5 size-5 shrink-0" />
               <span className="grid gap-0.5">
                 <span className="font-semibold">{s.label}</span>
                 <span className="text-muted-foreground">{s.hint}</span>
@@ -523,10 +525,17 @@ function PayDialog({
 function PayerField({ id, defaultValue = "sucursal" }: { id: string; defaultValue?: Payer }) {
   return (
     <Field id={id} label="Quién lo paga" hint="«Solo yo»: en la sucursal se ve, pero no lo pueden saldar.">
-      <select id={id} name="payer" className="input" defaultValue={defaultValue}>
-        <option value="sucursal">La sucursal (de la caja)</option>
-        <option value="dueña">Solo yo</option>
-      </select>
+      <SelectMenu
+        id={id}
+        name="payer"
+        defaultValue={defaultValue}
+        keepOrder
+        searchable={false}
+        options={[
+          { value: "sucursal", label: "La sucursal (de la caja)" },
+          { value: "dueña", label: "Solo yo" },
+        ]}
+      />
     </Field>
   );
 }
@@ -542,7 +551,7 @@ function PocketDialog({ item, onClose }: { item: Payable; onClose: () => void })
   return (
     <AppDialog
       title={`Pagaste ${item.concept}`}
-      description="Con tu plata, no de la caja. Queda pagado y aparte, en Por pagar, el reembolso que te debe la dueña."
+      description="Con tu plata, no de la caja. Queda pagado y aparte, en Por pagar, el reembolso que te debe quien es titular."
       onClose={onClose}
     >
       <form className="grid min-w-0 gap-4" onSubmit={save.onSubmit} noValidate>
@@ -579,7 +588,7 @@ function EditDialog({ item, isOwner, payerOnly = false, onClose }: { item: Payab
           <MoneyInput id="edit-pending-amount" name="amount" min="0.01" defaultValue={item.amount} required />
         </Field>
         <Field id="edit-pending-due" label="Vence el (opcional)" error={save.errors.dueOn}>
-          <input id="edit-pending-due" name="dueOn" type="date" className="input" min={item.owedOn} defaultValue={item.dueOn ?? ""} />
+          <DatePicker id="edit-pending-due" name="dueOn" min={item.owedOn} defaultValue={item.dueOn ?? ""} placeholder="Sin vencimiento" clearable />
         </Field>
           </>
         )}
@@ -611,7 +620,7 @@ function NewDialog({ branchId, isOwner, categories, onClose }: { branchId: strin
           </Field>
         </div>
         <Field id="new-pending-due" label="Vence el (opcional)" error={save.errors.dueOn} hint="Déjalo vacío si puede esperar.">
-          <input id="new-pending-due" name="dueOn" type="date" className="input" />
+          <DatePicker id="new-pending-due" name="dueOn" placeholder="Sin vencimiento" clearable />
         </Field>
         {isOwner && <PayerField id="new-pending-payer" />}
         <ErrorNotice message={save.message} />
@@ -670,28 +679,30 @@ function FixedDialog({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="fixed-frequency" label="Cada cuánto" error={save.errors.frequency}>
-            <select id="fixed-frequency" name="frequency" className="input" defaultValue={item?.frequency ?? "mensual"}>
-              {(Object.keys(frequencyLabel) as Frequency[]).map((f) => (
-                <option key={f} value={f}>
-                  {frequencyLabel[f]}
-                </option>
-              ))}
-            </select>
+            <SelectMenu
+              id="fixed-frequency"
+              name="frequency"
+              defaultValue={item?.frequency ?? "mensual"}
+              keepOrder
+              searchable={false}
+              options={(Object.keys(frequencyLabel) as Frequency[]).map((f) => ({ value: f, label: frequencyLabel[f] }))}
+            />
           </Field>
           <Field id="fixed-starts" label="Primer pago" error={save.errors.startsOn} hint="Si ya pasó, se suman los períodos que faltan.">
-            <input id="fixed-starts" name="startsOn" type="date" className="input" defaultValue={item?.startsOn ?? today} required />
+            <DatePicker id="fixed-starts" name="startsOn" defaultValue={item?.startsOn ?? today} />
           </Field>
         </div>
         {staff.length > 0 && (
           <Field id="fixed-employee" label="Sueldo de (opcional)" error={save.errors.employeeId} hint="Esa persona confirma cuando se lo pagaron.">
-            <select id="fixed-employee" name="employeeId" className="input" defaultValue={item?.employeeId ?? ""}>
-              <option value="">Nadie: no es un sueldo</option>
-              {staff.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
+            <SelectMenu
+              id="fixed-employee"
+              name="employeeId"
+              defaultValue={item?.employeeId ?? ""}
+              noun="personas"
+              searchPlaceholder="Buscar persona"
+              searchable={staff.length > 7}
+              options={[{ value: "", label: "Nadie: no es un sueldo" }, ...staff.map((e) => ({ value: e.id, label: e.name }))]}
+            />
           </Field>
         )}
         <Field id="fixed-grace" label="Días para pagar (opcional)" error={save.errors.graceDays} hint="Ej.: 10 si la luz vence 10 días después. Vacío: sin vencimiento.">
@@ -706,18 +717,18 @@ function FixedDialog({
 }
 
 /** Categoría de la lista (las de siempre y las aceptadas del negocio); una vieja que ya no está se conserva. */
-function CategorySelect({ id, categories, defaultValue }: { id: string; categories: string[]; defaultValue?: string }) {
+function CategorySelect({ id, categories, defaultValue, ...aria }: { id: string; categories: string[]; defaultValue?: string; "aria-invalid"?: boolean; "aria-describedby"?: string }) {
   const options = defaultValue && !categories.some((c) => c.toLowerCase() === defaultValue.toLowerCase()) ? [...categories, defaultValue] : categories;
   return (
-    <select id={id} name="category" className="input" defaultValue={defaultValue ?? ""} required>
-      <option value="" disabled>
-        Elige una
-      </option>
-      {options.map((c) => (
-        <option key={c} value={c}>
-          {c}
-        </option>
-      ))}
-    </select>
+    <SelectMenu
+      id={id}
+      name="category"
+      defaultValue={defaultValue ?? ""}
+      placeholder="Elige una"
+      searchPlaceholder="Buscar categoría"
+      noun="categorías"
+      options={options.map((c) => ({ value: c, label: c }))}
+      {...aria}
+    />
   );
 }

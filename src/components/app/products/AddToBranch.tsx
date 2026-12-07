@@ -97,7 +97,7 @@ export function AddToBranch({
           <label className="inline-flex items-center gap-2 text-sm font-semibold">
             <input
               type="checkbox"
-              className="size-5 accent-[var(--color-primary)]"
+              className="size-5"
               checked={allShown}
               disabled={!shown.length}
               onChange={(e) => setDrafts((all) => ({ ...all, ...Object.fromEntries(shown.map((p) => [p.id, { ...(all[p.id] ?? EMPTY), on: e.target.checked }])) }))}
@@ -124,7 +124,7 @@ export function AddToBranch({
                     <input
                       id={`add-${p.id}`}
                       type="checkbox"
-                      className="size-5 accent-[var(--color-primary)]"
+                      className="size-5"
                       checked={d.on}
                       onChange={(e) => edit(p.id, { on: e.target.checked })}
                     />

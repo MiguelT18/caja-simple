@@ -206,9 +206,9 @@ export default function ProductEditor({
 
   function startAnother(name: string) {
     const form = formRef.current!;
-    const category = (form.elements.namedItem("categoryId") as HTMLSelectElement).value;
+    const category = (form.elements.namedItem("categoryId") as HTMLInputElement).value;
     form.reset();
-    (form.elements.namedItem("categoryId") as HTMLSelectElement).value = category;
+    (form.elements.namedItem("categoryId") as HTMLInputElement).value = category;
     if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
     setPreview(undefined);
     setPhotoName("");
@@ -448,7 +448,7 @@ export default function ProductEditor({
                       value={c.id}
                       defaultChecked={product?.extraCategoryIds.includes(c.id)}
                       disabled={c.id === snap.categoryId}
-                      className="size-5 shrink-0 accent-[var(--color-primary)]"
+                      className="size-5 shrink-0"
                     />
                     <span className="size-2.5 shrink-0 rounded-full" style={{ background: colorOf(i) }} aria-hidden="true" />
                     {c.name}
@@ -496,7 +496,7 @@ export default function ProductEditor({
                           value={b.id}
                           checked={on}
                           onChange={(e) => setOff((s) => { const next = new Set(s); e.target.checked ? next.delete(b.id) : next.add(b.id); return next; })}
-                          className="size-5 shrink-0 accent-[var(--color-primary)]"
+                          className="size-5 shrink-0"
                         />
                         Vender en {b.name}
                       </label>

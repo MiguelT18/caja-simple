@@ -4,6 +4,7 @@
 // solo la forma (barra fija abajo, arte cuadrado, botón redondo), nunca sus metáforas de audio.
 // Sin turno abierto, invita a abrir uno. Los datos salen de shiftBarData() (src/data/branch.ts).
 import { Clock, Hourglass, LockOpen, Moon, Plus, RotateCcw, Sun, Sunset, TriangleAlert } from "@lucide/astro";
+import Modal from "@/components/app/Modal.astro";
 import FormInput from "@/components/app/FormInput.astro";
 import type { ShiftBarData } from "@/data/queries";
 import { shiftProgress } from "@/lib/dates";
@@ -182,104 +183,74 @@ const here = Astro.url.pathname.replace(/\/$/, "");
 
 {
   !shift && data.reopen && !data.reopen.pending && (
-    <dialog id="bar-reopen-shift" class="modal" aria-labelledby="bar-reopen-shift-title">
-      <form
-        id="bar-reopen-shift-form"
-        class="modal-form"
-        method="dialog"
-        data-action="requestReopen"
-        data-reload
-        data-success="Listo: le avisamos a quien administra el negocio."
-        novalidate
-      >
-        <header class="modal-head">
-          <h2 id="bar-reopen-shift-title">¿Pedir reabrir el turno {data.reopen.shiftName.toLowerCase()}?</h2>
-          <p>
-            Ya se cerró hoy. Para volver a abrirlo, quien administra el negocio tiene que estar de acuerdo: le llega un
-            aviso y decide. El pedido también queda en tus avisos; si acepta, sigues vendiendo en el mismo turno.
-          </p>
-        </header>
-        <input type="hidden" name="closeId" value={data.reopen.closeId} />
-        <FormInput form="bar-reopen-shift-form" name="reason" label="Motivo (opcional)" hint="Por ejemplo: lo cerré antes de tiempo, faltaba registrar una venta." maxlength={200} />
-        <p class="notice notice-error" role="alert" data-form-notice></p>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
-          <button type="submit" class="btn btn-primary">Confirmar y avisar</button>
-        </div>
-      </form>
-    </dialog>
+    <Modal
+      id="bar-reopen-shift"
+      title={`¿Pedir reabrir el turno ${data.reopen.shiftName.toLowerCase()}?`}
+      description="Ya se cerró hoy. Para volver a abrirlo, quien administra el negocio tiene que estar de acuerdo: le llega un aviso y decide. El pedido también queda en tus avisos; si acepta, sigues vendiendo en el mismo turno."
+      action="requestReopen"
+      reload
+      success="Listo: le avisamos a quien administra el negocio."
+      submitLabel="Confirmar y avisar"
+      hidden={{ closeId: data.reopen.closeId }}
+    >
+      <FormInput form="bar-reopen-shift-form" name="reason" label="Motivo (opcional)" hint="Por ejemplo: lo cerré antes de tiempo, faltaba registrar una venta." maxlength={200} />
+    </Modal>
   )
 }
 
 {
   !shift && data.wait && !data.wait.extraPending && (
-    <dialog id="bar-extra-shift" class="modal" aria-labelledby="bar-extra-shift-title">
-      <form
-        id="bar-extra-shift-form"
-        class="modal-form"
-        method="dialog"
-        data-action="requestExtraShift"
-        data-reload
-        data-success="Listo: le avisamos a quien administra el negocio."
-        novalidate
-      >
-        <header class="modal-head">
-          <h2 id="bar-extra-shift-title">¿Pedir abrir el turno {data.wait.shiftName.toLowerCase()} fuera de horario?</h2>
-          <p>
-            Puedes abrirlo de {data.wait.from} a {data.wait.until}. Fuera de ese horario cuenta como horas extra: a quien
-            administra el negocio le llega un aviso y decide. Si acepta, lo abres con tu conteo de caja.
-          </p>
-        </header>
-        <input type="hidden" name="shiftId" value={data.wait.shiftId} />
-        <FormInput form="bar-extra-shift-form" name="reason" label="Motivo (opcional)" hint="Por ejemplo: cubro a una compañera, hay un pedido grande." maxlength={200} />
-        <p class="notice notice-error" role="alert" data-form-notice></p>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
-          <button type="submit" class="btn btn-primary">Confirmar y avisar</button>
-        </div>
-      </form>
-    </dialog>
+    <Modal
+      id="bar-extra-shift"
+      title={`¿Pedir abrir el turno ${data.wait.shiftName.toLowerCase()} fuera de horario?`}
+      description={`Puedes abrirlo de ${data.wait.from} a ${data.wait.until}. Fuera de ese horario cuenta como horas extra: a quien administra el negocio le llega un aviso y decide. Si acepta, lo abres con tu conteo de caja.`}
+      action="requestExtraShift"
+      reload
+      success="Listo: le avisamos a quien administra el negocio."
+      submitLabel="Confirmar y avisar"
+      hidden={{ shiftId: data.wait.shiftId }}
+    >
+      <FormInput form="bar-extra-shift-form" name="reason" label="Motivo (opcional)" hint="Por ejemplo: cubro a alguien del equipo, hay un pedido grande." maxlength={200} />
+    </Modal>
   )
 }
 
 {
   !shift && data.open && (
-    <dialog id="bar-open-shift" class="modal" aria-labelledby="bar-open-shift-title">
-      <form id="bar-open-shift-form" class="modal-form" method="dialog" data-action="openShift" data-reload data-success="Turno abierto." novalidate>
-        <header class="modal-head">
-          <h2 id="bar-open-shift-title">Abrir turno</h2>
-          <p>En {data.branchName}. Las ventas y los gastos que registres cuentan en este turno.</p>
-        </header>
-        <input type="hidden" name="branchId" value={data.open.branchId} />
-        {data.open.shifts.length === 1 ? (
-          <input type="hidden" name="shiftId" value={data.open.shifts[0].id} />
-        ) : (
-          <FormInput
-            form="bar-open-shift-form"
-            name="shiftId"
-            label="Turno"
-            options={data.open.shifts.map((s) => ({ value: s.id, label: `${s.name} (${s.start}–${s.end})`, selected: s.selected }))}
-            required
-          />
-        )}
+    <Modal
+      id="bar-open-shift"
+      title="Abrir turno"
+      description={`En ${data.branchName}. Las ventas y los gastos que registres cuentan en este turno.`}
+      action="openShift"
+      reload
+      success="Turno abierto."
+      submitLabel="Abrir turno"
+      hidden={{ branchId: data.open.branchId }}
+    >
+      {data.open.shifts.length === 1 ? (
+        <input type="hidden" name="shiftId" value={data.open.shifts[0].id} />
+      ) : (
         <FormInput
           form="bar-open-shift-form"
-          name="opening"
-          type="number"
-          inputmode="decimal"
-          step="0.01"
-          min="0"
-          label={data.open.shifts.length === 1 ? `Dinero en caja al abrir el turno ${data.open.shifts[0].name.toLowerCase()} (Bs)` : "Dinero en caja al abrir (Bs)"}
-          value={data.open.opening === undefined ? undefined : String(data.open.opening)}
-          hint={data.open.opening === undefined ? undefined : "Lo contado al cerrar el último turno. Cámbialo si no es lo que hay."}
+          name="shiftId"
+          label="Turno"
+          options={data.open.shifts.map((s) => ({ value: s.id, label: `${s.name} (${s.start}–${s.end})`, selected: s.selected }))}
           required
         />
-        <div class="modal-actions">
-          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
-          <button type="submit" class="btn btn-primary">Abrir turno</button>
-        </div>
-      </form>
-    </dialog>
+      )}
+      <FormInput
+        form="bar-open-shift-form"
+        name="opening"
+        type="number"
+        inputmode="decimal"
+        step="0.01"
+        min="0"
+        label={data.open.shifts.length === 1 ? `Dinero en caja al abrir el turno ${data.open.shifts[0].name.toLowerCase()} (Bs)` : "Dinero en caja al abrir (Bs)"}
+        value={data.open.opening === undefined ? undefined : String(data.open.opening)}
+        hint={data.open.opening === undefined ? undefined : "Lo contado al cerrar el último turno. Cámbialo si no es lo que hay."}
+        required
+      />
+    </Modal>
   )
 }
 

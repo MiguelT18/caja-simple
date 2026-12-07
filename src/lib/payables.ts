@@ -65,7 +65,7 @@ export function fixedChangeLines(before: FixedValues, after: FixedValues, money:
     frequency: (v) => frequencyLabel[v as Frequency] ?? String(v),
     starts_on: (v) => String(v),
     grace_days: (v) => (v == null ? "sin vencimiento" : `${v} días`),
-    payer: (v) => (v === "dueña" ? "la dueña" : "la sucursal"),
+    payer: (v) => (v === "dueña" ? "quien es titular" : "la sucursal"),
     employee_id: (v) => (v ? (person(String(v)) ?? "una persona del equipo") : "nadie"),
   };
   const label: Record<string, string> = {

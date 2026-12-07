@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { AppDialog } from "../AppDialog";
-import { Field, safeAction, selectClass } from "./form";
+import { SelectMenu } from "../SelectMenu";
+import { Field, safeAction } from "./form";
 import { refreshRegions } from "@/scripts/refresh";
 import { toast } from "@/scripts/dialogs";
 
@@ -102,19 +103,14 @@ export function ProductFormSettings({ businessId, config }: { businessId: string
     >
       <div className="grid min-w-0 gap-6">
         <Field id="settings-mode" label="Tipo por defecto al crear">
-          <select
+          <SelectMenu
             id="settings-mode"
-            className={selectClass}
             value={state.defaultMode}
-            onChange={(e) => setState((s) => ({ ...s, defaultMode: e.target.value as typeof s.defaultMode }))}
-          >
-            <option value="">El de tu rubro</option>
-            {MODES.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}: {m.hint.toLowerCase()}
-              </option>
-            ))}
-          </select>
+            onValueChange={(value) => setState((s) => ({ ...s, defaultMode: value as typeof s.defaultMode }))}
+            keepOrder
+            searchable={false}
+            options={[{ value: "", label: "El de tu rubro" }, ...MODES.map((m) => ({ value: m.value, label: `${m.label}: ${m.hint.toLowerCase()}` }))]}
+          />
         </Field>
 
         <fieldset className="m-0 grid min-w-0 gap-1 border-0 p-0">
@@ -157,18 +153,17 @@ export function ProductFormSettings({ businessId, config }: { businessId: string
                       aria-label={`Nombre del campo ${i + 1}`}
                       onChange={(e) => setField(i, { label: e.target.value })}
                     />
-                    <select
-                      className={`${selectClass} max-sm:col-span-2 max-sm:row-start-2`}
-                      value={f.kind}
-                      aria-label={`Tipo del campo ${f.label || i + 1}`}
-                      onChange={(e) => setField(i, { kind: e.target.value as Draft["kind"] })}
-                    >
-                      {KINDS.map((k) => (
-                        <option key={k.value} value={k.value}>
-                          {k.label}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="min-w-0 max-sm:col-span-2 max-sm:row-start-2">
+                      <SelectMenu
+                        id={`settings-field-${f.id}-kind`}
+                        value={f.kind}
+                        aria-label={`Tipo del campo ${f.label || i + 1}`}
+                        onValueChange={(value) => setField(i, { kind: value as Draft["kind"] })}
+                        keepOrder
+                        searchable={false}
+                        options={KINDS.map((k) => ({ value: k.value, label: k.label }))}
+                      />
+                    </div>
                     <div className="flex items-center">
                       <button type="button" className="icon-btn size-11" aria-label={`Subir ${f.label || "el campo"}`} disabled={i === 0} onClick={() => moveField(i, -1)}>
                         <ArrowUp className="size-4" aria-hidden="true" />

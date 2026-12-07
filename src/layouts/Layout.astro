@@ -9,6 +9,7 @@ import { MENU_HIDDEN_COOKIE, MENU_WIDTH_COOKIE, menuWidth } from '../lib/sidebar
 import PageSkeleton from '../components/app/PageSkeleton.astro';
 import ToastIcons from '../components/app/ToastIcons.astro';
 import ShiftBar from '../components/app/ShiftBar.astro';
+import ConnectionBar from '../components/app/ConnectionBar.astro';
 import type { Branch } from '../data/types';
 import { currentUser, type Membership, type ShiftBarData } from '../data/queries';
 import { brandStyle } from '../data/brand';
@@ -41,12 +42,14 @@ const menuHidden = Astro.cookies.get(MENU_HIDDEN_COOKIE)?.value === '1';
 		<a class="skip-link" href="#main">Saltar al contenido</a>
 		<Sidebar user={currentUser(Astro.locals)} context={context} />
 		<SidebarResizer width={menuW} />
-		<main id="main" tabindex="-1">
+		<!-- data-rendered-at: sin red, la barra de conexión dice de cuándo es la copia que se ve. -->
+		<main id="main" tabindex="-1" data-rendered-at={new Date().toISOString()}>
 			<slot />
 		</main>
 		{context?.shift && <ShiftBar data={context.shift} />}
 		<PageSkeleton />
 		<ToastIcons />
+		<ConnectionBar />
 		<script>
 			import '../scripts/action-forms.ts';
 			import '../scripts/nav-skeleton.ts';
@@ -55,7 +58,7 @@ const menuHidden = Astro.cookies.get(MENU_HIDDEN_COOKIE)?.value === '1';
 				const pos = (url: URL) => url.pathname.endsWith('/registrar-venta');
 				if (pos(e.to) || pos(e.from)) e.preventDefault();
 			});
-			// El service worker da los avisos push, la página sin conexión y Vender sin conexión.
+			// El service worker da los avisos push, la página sin conexión y las copias de lo ya visto (sin red).
 			if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 			// La rueda del mouse sobre un número enfocado lo cambia sin querer (un precio de 7 pasa a 6): se suelta el foco y la página baja.
 			document.addEventListener('wheel', (e) => {

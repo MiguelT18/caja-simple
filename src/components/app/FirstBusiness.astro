@@ -8,6 +8,7 @@ import FormInput from "./FormInput.astro";
 import PhotoField from "./PhotoField.astro";
 import MediaCard from "./MediaCard.astro";
 import PeopleSuggest from "./PeopleSuggest.astro";
+import SelectMenu from "./SelectMenu.astro";
 import ShiftsEditor from "./ShiftsEditor.astro";
 import { businessKinds } from "@/data/kinds";
 import { defaultShifts } from "@/data/queries";
@@ -100,7 +101,7 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
         <div class="step-body team" data-team>
           <p class="team-empty" data-team-empty>
             <UserPlus size={20} stroke-width={1.75} />
-            Si trabajas con alguien, invítalo ahora o después desde Empleados.
+            Si trabajas con más personas, invítalas ahora o después desde Equipo.
           </p>
           <ol class="team-rows" data-team-rows></ol>
           <template data-team-template>
@@ -120,12 +121,10 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
               </div>
               <div class="field">
                 <label class="field-label" for="team-__i__-job">Puesto</label>
-                <input class="input" id="team-__i__-job" name="inviteJob" placeholder="Ej.: Cajera" required maxlength="60" />
+                <input class="input" id="team-__i__-job" name="inviteJob" placeholder="Ej.: Caja" required maxlength="60" />
               </div>
-              <div class="field">
-                <label class="field-label" for="team-__i__-shift">Turno</label>
-                <select class="input" id="team-__i__-shift" name="inviteShift" data-team-shift></select>
-              </div>
+              <!-- Las opciones son los turnos que tiene ahora el editor de turnos (las pone syncShifts). -->
+              <SelectMenu form="team-__i__" name="inviteShift" label="Turno" options={[]} keepOrder searchable={false} />
             </li>
           </template>
           <PeopleSuggest />
@@ -221,10 +220,9 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
 
       const syncShifts = () => {
         const names = shiftNames();
-        for (const select of rows.querySelectorAll<HTMLSelectElement>("[data-team-shift]")) {
-          const current = select.value;
-          select.replaceChildren(...names.map((n) => new Option(n, n)));
-          select.value = names.includes(current) ? current : (names[0] ?? "");
+        const options = names.map((n) => ({ value: n, label: n }));
+        for (const input of rows.querySelectorAll<HTMLInputElement>('[name="inviteShift"]')) {
+          input.dispatchEvent(new CustomEvent("select:options", { detail: options, bubbles: true }));
         }
       };
 
@@ -240,10 +238,11 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
       add.addEventListener("click", () => {
         const fragment = template.content.cloneNode(true) as DocumentFragment;
         const index = String(counter++);
-        for (const el of fragment.querySelectorAll<HTMLElement>("[id], [for]")) {
-          if (el.id) el.id = el.id.replace("__i__", index);
-          const target = el.getAttribute("for");
-          if (target) el.setAttribute("for", target.replace("__i__", index));
+        for (const el of fragment.querySelectorAll<HTMLElement>("*")) {
+          for (const attr of ["id", "for", "aria-controls", "aria-labelledby", "aria-describedby"]) {
+            const value = el.getAttribute(attr);
+            if (value?.includes("__i__")) el.setAttribute(attr, value.replaceAll("__i__", index));
+          }
         }
         const row = fragment.querySelector<HTMLElement>("[data-team-row]")!;
         rows.append(row);
@@ -434,7 +433,6 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
     width: 1.125rem;
     height: 1.125rem;
     margin: 0;
-    accent-color: var(--color-primary);
   }
 
   .kind :global(svg) {

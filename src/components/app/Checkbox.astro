@@ -1,0 +1,33 @@
+---
+// Casilla de la casa con su etiqueta: el <input type="checkbox"> real, dibujado con los tokens (la base de app.css).
+// La etiqueta puede ir a la vista o solo para lectores de pantalla (`hideLabel`).
+//
+//   <Checkbox name="id" value={n.id} label={`Seleccionar: ${title}`} hideLabel form="inbox-bulk" />
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"input">, "type"> {
+  label: string;
+  /** La etiqueta solo para lectores de pantalla (p. ej. en una fila que ya dice qué es). */
+  hideLabel?: boolean;
+}
+
+const { label, hideLabel = false, class: className, ...rest } = Astro.props;
+---
+
+<label class:list={["checkbox", className]}>
+  <input type="checkbox" {...rest} />
+  <span class:list={[{ "sr-only": hideLabel }]}>{label}</span>
+</label>
+
+<style>
+  .checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    justify-content: center;
+    cursor: pointer;
+    font-size: var(--text-sm);
+  }
+</style>

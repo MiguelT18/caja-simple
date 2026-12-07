@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appVersion, readNotes } from "../../scripts/release/notes";
+import { appVersion, readNotes, releaseAnnouncement, type ReleaseNote } from "../../scripts/release/notes";
 import { compareVersions, groupByVersion, notesFor, unseenNotes, type Audience } from "./news";
 
 const note = (id: string, version: string, date: string, para: Audience = "todos") => ({ id, version, date, para });
@@ -62,5 +62,28 @@ describe("versión de la app", () => {
   it("package.json va en la versión de la nota más nueva", () => {
     const newest = real.map((n) => n.version).toSorted(compareVersions).at(-1);
     expect(appVersion()).toBe(newest);
+  });
+});
+
+describe("aviso de una versión", () => {
+  const note = (version: string, id: string, para = "todos"): ReleaseNote => ({ id, version, para, summary: id });
+  const notes = [note("0.4.3", "a"), note("0.4.4", "b"), note("0.4.4", "c", "dueña"), note("0.5.0", "d"), note("0.3.0", "viejo")];
+
+  it("suma las versiones intermedias que nunca se anunciaron, en un solo aviso", () => {
+    expect(releaseAnnouncement(notes, "0.5.0", ["0.4.3"])).toEqual({
+      version: "0.5.0",
+      notes: [{ para: "todos", summary: "d" }, { para: "dueña", summary: "c" }, { para: "todos", summary: "b" }],
+      also: ["0.4.4"],
+    });
+  });
+
+  it("no anuncia versiones viejas que quedaron atrás de la última anunciada", () => {
+    expect(releaseAnnouncement(notes, "0.5.0", ["0.4.4", "0.4.3"]).also).toEqual([]);
+    expect(releaseAnnouncement(notes, "0.5.0", ["0.4.4"]).notes).toEqual([{ para: "todos", summary: "d" }]);
+  });
+
+  it("sin nada anunciado (base nueva), solo la versión actual", () => {
+    expect(releaseAnnouncement(notes, "0.4.4", []).also).toEqual([]);
+    expect(releaseAnnouncement(notes, "0.4.4", []).notes).toEqual([{ para: "dueña", summary: "c" }, { para: "todos", summary: "b" }]);
   });
 });

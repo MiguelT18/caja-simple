@@ -39,7 +39,7 @@ const nameOfEmployee = (employeeId: string) => staff.find((e) => e.id === employ
 ---
 
 <Layout title={`Por pagar · ${branch.name}`} context={{ membership: ctx.membership, branch, shift: shiftBarData(ctx) }}>
-  <PageHeader {...ctx.backdrop} title="Por pagar" live description={isOwner ? `Gastos fijos y pendientes de ${branch.name}. Al pagarlos, quedan con el día que tocaba.` : `Lo que falta pagar en ${branch.name}. Lo que pagues de tu bolsillo queda como reembolso que te paga la dueña.`} />
+  <PageHeader {...ctx.backdrop} title="Por pagar" live description={isOwner ? `Gastos fijos y pendientes de ${branch.name}. Al pagarlos, quedan con el día que tocaba.` : `Lo que falta pagar en ${branch.name}. Lo que pagues de tu bolsillo queda como reembolso que te paga quien es titular.`} />
 
   <section class="kpis" aria-label={`Totales de ${branch.name}`} data-region="payables-totals">
     <div class="kpi">
@@ -84,7 +84,7 @@ const nameOfEmployee = (employeeId: string) => staff.find((e) => e.id === employ
   <section class="card side-card" aria-labelledby="changes-title" data-region="fixed-changes" hidden={changes.length === 0}>
     <h2 id="changes-title" class="card-title">{isOwner ? "Cambios esperando que los acepten" : "Cambios a gastos fijos por aceptar"}</h2>
     <p class="side-hint">
-      {isOwner ? "Se aplican cuando los acepta toda la gente de la sucursal. Si alguien rechaza, se descartan." : "La dueña quiere cambiar un gasto fijo de la sucursal. Se aplica cuando lo acepta todo el equipo."}
+      {isOwner ? "Se aplican cuando los acepta toda la gente de la sucursal. Si alguien rechaza, se descartan." : "Quien es titular quiere cambiar un gasto fijo de la sucursal. Se aplica cuando lo acepta todo el equipo."}
     </p>
     <ul class="side-list" role="list">
       {
@@ -119,7 +119,7 @@ const nameOfEmployee = (employeeId: string) => staff.find((e) => e.id === employ
                         Aceptar
                       </button>
                     </form>
-                    <form data-action="answerFixedChange" data-success="Rechazaste el cambio. Le avisamos a la dueña." data-confirm="El cambio se descarta y el gasto fijo queda como estaba." data-confirm-label="Rechazar" data-danger>
+                    <form data-action="answerFixedChange" data-success="Rechazaste el cambio. Le avisamos a quien es titular." data-confirm="El cambio se descarta y el gasto fijo queda como estaba." data-confirm-label="Rechazar" data-danger>
                       <input type="hidden" name="changeId" value={c.id} />
                       <input type="hidden" name="accept" value="no" />
                       <button type="submit" class="btn btn-secondary">
@@ -152,7 +152,7 @@ const nameOfEmployee = (employeeId: string) => staff.find((e) => e.id === employ
     </h2>
     <p class="side-hint">
       Siempre están {["Alquiler", "Sueldos", "Servicios", "Proveedores", "Reembolsos", "Otros"].join(", ")}.
-      {isOwner ? " Agrega las de tu negocio: valen en todas las sucursales." : " Si falta una, propónla: la dueña la acepta y queda para todos."}
+      {isOwner ? " Agrega las de tu negocio: valen en todas las sucursales." : " Si falta una, propónla: quien es titular la acepta y queda para todo el equipo."}
     </p>
     {
       ownCategories.length > 0 && (
@@ -182,7 +182,7 @@ const nameOfEmployee = (employeeId: string) => staff.find((e) => e.id === employ
               <li class="proposal">
                 <span>
                   <strong>{c.name}</strong>
-                  {isOwner ? <span class="change-meta"> · la propuso {(() => { const e = c.createdById && personName(c.createdById); return e ? fullName(e) : "alguien del equipo"; })()}</span> : <span class="change-meta"> · espera que la acepte la dueña</span>}
+                  {isOwner ? <span class="change-meta"> · la propuso {(() => { const e = c.createdById && personName(c.createdById); return e ? fullName(e) : "alguien del equipo"; })()}</span> : <span class="change-meta"> · espera que la acepte quien es titular</span>}
                 </span>
                 <span class="change-actions">
                   {isOwner && (
@@ -202,7 +202,7 @@ const nameOfEmployee = (employeeId: string) => staff.find((e) => e.id === employ
         </>
       )
     }
-    <form class="category-form" id="category-form" data-action="createExpenseCategory" data-success={isOwner ? "Categoría agregada." : "Propuesta enviada a la dueña."} data-reset>
+    <form class="category-form" id="category-form" data-action="createExpenseCategory" data-success={isOwner ? "Categoría agregada." : "Propuesta enviada a quien es titular."} data-reset>
       <input type="hidden" name="businessId" value={ctx.business.id} />
       <FormInput form="category-form" name="name" label={isOwner ? "Nueva categoría" : "Proponer una categoría"} maxlength="40" placeholder="Ej.: Mantenimiento" required />
       <button type="submit" class="btn btn-secondary">{isOwner ? "Agregar" : "Proponer"}</button>
