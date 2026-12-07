@@ -1,18 +1,18 @@
 // Autocompletado de personas al invitar: sugiere cuentas por nombre o correo (actions.searchPeople) en el popover de
-// PeopleSuggest.astro, que comparten todos los campos de la página. Elegir a alguien encontrado por su nombre guarda su
-// cuenta en `personId` (el correo se ve enmascarado); por correo, el campo queda con el correo y personId vacío.
+// PeopleSuggest.astro, que comparten todos los campos de la página. La lista hace scroll y pide las siguientes 5 al
+// acercarse al final. Elegir a alguien deja su nombre en el campo y su cuenta en `personId`; si no se elige a nadie,
+// lo escrito tiene que ser un correo y se invita por él.
 import { actions } from "astro:actions";
 import { avatarColor } from "@/lib/format";
 
 // byEmail: se encontró por su correo y se ve completo; si no, por su nombre, con el correo enmascarado.
 type Person = { id: string; email: string; byEmail: boolean; name: string; avatarUrl?: string };
-type Result = { people: Person[]; total: number; page: number };
+type Page = { people: Person[]; total: number; page: number };
 
-const PAGE_SIZE = 5;
-// Búsquedas ya hechas (por negocio): volver atrás o cambiar de página no espera a la red.
-const cache = new Map<string, Result>();
-/** El campo que tiene la lista abierta: los botones de página son del popover, no de cada campo. */
-let current: { turn: (step: number) => void } | null = null;
+// Búsquedas ya hechas (por negocio y página): volver a escribir lo mismo no espera a la red.
+const cache = new Map<string, Page>();
+/** El campo que tiene la lista abierta: el scroll de la lista es del popover, no de cada campo. */
+let current: { more: () => void } | null = null;
 
 /**
  * Conecta `input` con las sugerencias. Sin `businessId` (crear el primer negocio) busca sin negocio: la base lo deja
@@ -24,18 +24,12 @@ export function peopleSearch(input: HTMLInputElement, personId: HTMLInputElement
   const list = popover.querySelector<HTMLElement>(".suggest-list")!;
   const skeleton = popover.querySelector<HTMLElement>(".suggest-skeleton")!;
   const empty = popover.querySelector<HTMLElement>(".suggest-empty")!;
-  const pager = popover.querySelector<HTMLElement>(".suggest-pager")!;
-  const pagerInfo = popover.querySelector<HTMLElement>(".pager-info")!;
-  const [prev, next] = popover.querySelectorAll<HTMLButtonElement>(".pager-btn");
   const status = popover.querySelector<HTMLElement>("[data-status]")!;
 
   if (!popover.dataset.ready) {
     popover.dataset.ready = "true";
-    for (const button of [prev, next]) {
-      // mousedown: el foco se queda en el campo.
-      button.addEventListener("mousedown", (e) => e.preventDefault());
-      button.addEventListener("click", () => current?.turn(Number(button.dataset.step)));
-    }
+    // Cerca del final (menos de una fila), pide las siguientes.
+    list.addEventListener("scroll", () => list.scrollTop + list.clientHeight >= list.scrollHeight - 48 && current?.more(), { passive: true });
   }
 
   input.setAttribute("role", "combobox");
@@ -45,14 +39,17 @@ export function peopleSearch(input: HTMLInputElement, personId: HTMLInputElement
   // Las teclas de la lista se anuncian aparte: en pantalla la pista queda corta.
   input.setAttribute("aria-describedby", `${input.getAttribute("aria-describedby") ?? ""} people-keys`.trim());
 
-  let result: Result | null = null;
+  let people: Person[] = [];
+  let total = 0;
+  let page = 0;
+  let loadingMore = false;
   let query = "";
   let active = -1;
   let timer: ReturnType<typeof setTimeout>;
   let request = 0;
 
-  const pages = () => Math.max(1, Math.ceil((result?.total ?? 0) / PAGE_SIZE));
   const mine = () => current === controller;
+  const hasMore = () => people.length < total;
 
   const open = () => {
     current = controller;
@@ -70,6 +67,7 @@ export function peopleSearch(input: HTMLInputElement, personId: HTMLInputElement
   const close = () => {
     clearTimeout(timer);
     request++;
+    loadingMore = false;
     if (mine()) {
       if (popover.matches(":popover-open")) popover.hidePopover();
       current = null;
@@ -83,25 +81,25 @@ export function peopleSearch(input: HTMLInputElement, personId: HTMLInputElement
     const loading = state === "loading";
     popover.setAttribute("aria-busy", String(loading));
     skeleton.hidden = !loading;
-    list.hidden = loading || !result?.people.length;
-    empty.hidden = loading || !!result?.people.length;
-    pager.hidden = loading || pages() < 2;
+    list.hidden = loading || !people.length;
+    empty.hidden = loading || !!people.length;
   };
 
   const highlight = (index: number) => {
     active = index;
     list.querySelectorAll("[role=option]").forEach((el, i) => el.setAttribute("aria-selected", String(i === index)));
-    if (index >= 0) input.setAttribute("aria-activedescendant", `person-${index}`);
-    else input.removeAttribute("aria-activedescendant");
+    if (index >= 0) {
+      input.setAttribute("aria-activedescendant", `person-${index}`);
+      document.getElementById(`person-${index}`)?.scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
   };
 
   const choose = (index: number) => {
-    const person = result?.people[index];
+    const person = people[index];
     if (!person) return;
-    // Por correo, el campo queda con el correo y se invita con él. Por nombre, con el nombre y el correo
-    // enmascarado a la vista, y se invita por la cuenta.
-    input.value = person.byEmail ? person.email : `${person.name || person.email} · ${person.email}`;
-    personId.value = person.byEmail ? "" : person.id;
+    // Solo el nombre a la vista; se invita por la cuenta, sin importar cómo se la encontró.
+    input.value = person.name || person.email;
+    personId.value = person.id;
     input.dispatchEvent(new Event("change", { bubbles: true }));
     close();
   };
@@ -134,56 +132,71 @@ export function peopleSearch(input: HTMLInputElement, personId: HTMLInputElement
     return li;
   };
 
-  const render = () => {
-    if (!result) return;
-    list.replaceChildren(...result.people.map(option));
-    const from = (result.page - 1) * PAGE_SIZE + 1;
-    const to = from + result.people.length - 1;
-    pagerInfo.textContent = `${from}–${to} de ${result.total}`;
-    prev.disabled = result.page <= 1;
-    next.disabled = result.page >= pages();
+  /** Agrega una tanda a la lista; con `reset`, la lista empieza de cero (búsqueda nueva). */
+  const render = (data: Page, reset: boolean) => {
+    if (reset) {
+      people = [];
+      list.replaceChildren();
+      list.scrollTop = 0;
+    }
+    list.querySelector(".suggest-more")?.remove();
+    const from = people.length;
+    people.push(...data.people);
+    total = data.total;
+    page = data.page;
+    list.append(...data.people.map((p, i) => option(p, from + i)));
+    if (hasMore()) list.append(Object.assign(document.createElement("li"), { className: "suggest-more", textContent: "Baja para ver más…", role: "presentation" }));
     empty.textContent = `Ninguna cuenta registrada coincide con «${query}».`;
-    status.textContent = result.total
-      ? `${result.total} ${result.total === 1 ? "cuenta" : "cuentas"}. Página ${result.page} de ${pages()}.`
-      : empty.textContent;
-    highlight(-1);
+    status.textContent = total ? `${total} ${total === 1 ? "cuenta" : "cuentas"}.` : empty.textContent;
+    if (reset) highlight(-1);
     show("results");
     open();
+    // Si la primera tanda no llena la lista, no hay scroll que la dispare: se pide la siguiente ya.
+    if (hasMore() && list.scrollHeight <= list.clientHeight) more();
   };
 
-  const key = (q: string, page: number) => `${businessId ?? ""}|${q.toLowerCase()}|${page}`;
+  const key = (q: string, p: number) => `${businessId ?? ""}|${q.toLowerCase()}|${p}`;
 
-  const load = async (q: string, page: number) => {
+  const fetchPage = async (q: string, p: number): Promise<Page | null> => {
+    const cached = cache.get(key(q, p));
+    if (cached) return cached;
+    const { data, error } = await actions.searchPeople({ businessId, query: q, page: p }).catch(() => ({ data: undefined, error: new Error("offline") }));
+    if (error || !data) return null;
+    cache.set(key(q, p), data);
+    return data;
+  };
+
+  const search = async (q: string) => {
     const ticket = ++request;
-    const cached = cache.get(key(q, page));
-    if (cached) {
-      result = cached;
-      return render();
+    if (!cache.has(key(q, 1))) {
+      show("loading");
+      status.textContent = "Buscando cuentas…";
+      open();
     }
-    show("loading");
-    status.textContent = "Buscando cuentas…";
-    open();
-    const { data, error } = await actions.searchPeople({ businessId, query: q, page }).catch(() => ({ data: undefined, error: new Error("offline") }));
+    const data = await fetchPage(q, 1);
     // Solo cuenta la última búsqueda: las respuestas pueden llegar desordenadas.
     if (ticket !== request || !mine()) return;
-    if (error || !data) {
-      result = { people: [], total: 0, page };
+    if (!data) {
+      people = [];
+      total = 0;
       empty.textContent = "No se pudo buscar. Escribe su correo completo.";
       status.textContent = empty.textContent;
-      return show("results");
+      show("results");
+      return open();
     }
-    cache.set(key(q, page), data);
-    result = data;
-    render();
+    render(data, true);
   };
 
-  const turn = (step: number) => {
-    if (!result) return;
-    const page = result.page + step;
-    if (page < 1 || page > pages()) return;
-    load(query, page);
+  const more = async () => {
+    if (loadingMore || !hasMore()) return;
+    loadingMore = true;
+    const ticket = request;
+    const data = await fetchPage(query, page + 1);
+    loadingMore = false;
+    if (ticket !== request || !mine() || !data) return;
+    render(data, false);
   };
-  const controller = { turn };
+  const controller = { more };
 
   input.addEventListener("input", () => {
     // Lo escrito ya no es la persona elegida.
@@ -192,22 +205,22 @@ export function peopleSearch(input: HTMLInputElement, personId: HTMLInputElement
     query = input.value.trim();
     if (!query) return close();
     // El esqueleto aparece al instante; la consulta espera a que se deje de teclear un momento.
+    current = controller;
     if (!cache.has(key(query, 1))) {
       show("loading");
       open();
     }
-    timer = setTimeout(() => load(query, 1), 200);
+    timer = setTimeout(() => search(query), 200);
   });
 
   input.addEventListener("keydown", (e) => {
     if (!mine() || !popover.matches(":popover-open")) return;
-    const count = result?.people.length ?? 0;
+    const count = people.length;
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && count) {
       e.preventDefault();
-      highlight((active + (e.key === "ArrowDown" ? 1 : -1) + count) % count);
-    } else if (e.key === "PageDown" || e.key === "PageUp") {
-      e.preventDefault();
-      turn(e.key === "PageDown" ? 1 : -1);
+      const next = (active + (e.key === "ArrowDown" ? 1 : -1) + count) % count;
+      highlight(next);
+      if (next >= count - 2) more();
     } else if (e.key === "Enter" && active >= 0) {
       e.preventDefault();
       choose(active);
@@ -225,6 +238,8 @@ export function peopleSearch(input: HTMLInputElement, personId: HTMLInputElement
     personId.value = "";
   });
   window.addEventListener("resize", close);
-  // Al desplazar, la lista (fija) se separaría del campo.
+  // Al desplazar la página (o el diálogo), la lista (fija) se separaría del campo.
   document.querySelector("main")?.addEventListener("scroll", () => mine() && close(), { passive: true });
+  // En captura: el scroll no burbujea. El de la propia lista no cuenta.
+  input.closest("dialog")?.addEventListener("scroll", (e) => mine() && !popover.contains(e.target as Node) && close(), { passive: true, capture: true });
 }

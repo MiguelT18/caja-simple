@@ -1,4 +1,4 @@
-import { CalendarCheck, ClipboardList, Megaphone, MessageCircle, BadgePercent, Gem, CalendarClock, HandCoins, BriefcaseBusiness, Search, ChartColumn, ChartLine, Clock, LayoutDashboard, Package, Receipt, ShoppingCart, Users, Wallet, Boxes, Settings, UserRound, LifeBuoy } from "@lucide/astro";
+import { CalendarCheck, ClipboardList, Megaphone, MessageCircle, BadgePercent, Gem, CalendarClock, HandCoins, BriefcaseBusiness, Search, ChartColumn, ChartLine, Clock, LayoutDashboard, Package, Receipt, ShoppingCart, Users, Wallet, Boxes, Settings, UserRound, LifeBuoy, Inbox } from "@lucide/astro";
 import { catalogLabel } from "./kinds";
 import { planLimits } from "./plans";
 import type { Branch } from "./types";
@@ -14,6 +14,7 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
         items: [
           { id: "negocios", label: "Tus negocios", href: "/app", icon: BriefcaseBusiness },
           { id: "buscar", label: "Buscar", href: "/app/buscar", icon: Search },
+          { id: "bandeja", label: "Bandeja", href: "/app/bandeja", icon: Inbox },
           { id: "cuenta", label: "Tu cuenta", href: "/app/cuenta", icon: UserRound },
           ...(affiliate ? [{ id: "afiliado", label: "Afiliados", href: "/app/cuenta/afiliado", icon: HandCoins }] : []),
           { id: "novedades", label: "Novedades", href: "/app/novedades", icon: Megaphone },
@@ -62,7 +63,7 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
         { id: "catalogo", label: catalogLabel(m.business.kind), href: `${base}/catalogo`, icon: Package },
         // Las promociones son de los planes pagos: en Gratis (o con el plan vencido) no aparecen.
         ...(planLimits[m.business.plan].promotions ? [{ id: "promociones", label: "Promociones", href: `${base}/promociones`, icon: BadgePercent }] : []),
-        { id: "empleados", label: "Empleados", href: `${base}/empleados`, icon: Users },
+        { id: "empleados", label: "Equipo", href: `${base}/empleados`, icon: Users },
         { id: "whatsapp", label: "WhatsApp", href: `${base}/whatsapp`, icon: MessageCircle },
         { id: "configuracion", label: "Configuración", href: `${base}/configuracion`, icon: Settings },
         { id: "planes", label: "Planes", href: `${base}/plan`, icon: Gem },

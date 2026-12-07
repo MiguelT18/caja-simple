@@ -17,7 +17,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { Pager, usePage } from "./Pager";
 import { ShiftBadge } from "./ShiftBadge";
 import { Avatar } from "./Avatar";
-import { Field, safeAction, selectClass, useActionForm } from "./products/form";
+import { Field, safeAction, useActionForm } from "./products/form";
 import { refreshRegions } from "@/scripts/refresh";
 import { confirmDialog, flashToast, toast } from "@/scripts/dialogs";
 
@@ -89,7 +89,7 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
 
   async function transfer(e: EmployeeRow) {
     const ok = await confirmDialog(
-      `${e.name} será la dueña de ${business}: administrará sucursales, equipo, catálogo y el plan. Tú quedas en el equipo, en su sucursal y turno, y ya no podrás administrar el negocio. Solo ${e.name} podrá devolverte la propiedad.`,
+      `${e.name} será titular de ${business}: administrará sucursales, equipo, catálogo y el plan. Tú quedas en el equipo, en su sucursal y turno, y ya no podrás administrar el negocio. Solo ${e.name} podrá devolverte la propiedad.`,
       { title: `¿Pasar ${business} a ${e.name}?`, confirmLabel: "Sí, pasar la propiedad", danger: true },
     );
     if (!ok) return;
@@ -98,14 +98,14 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
     const { error } = await safeAction(() => actions.transferOwnership(form));
     if (error) return toast(error.message, "error");
     // Ya no es dueña: las páginas del negocio dejan de estar a su alcance. Vuelve a «Tus negocios».
-    flashToast(`${e.name} ahora es la dueña de ${business}.`);
+    flashToast(`${e.name} ahora es titular de ${business}.`);
     location.assign("/app");
   }
 
   return (
     <div>
       <div className="table-wrap">
-        <Table label="Empleados">
+        <Table label="Equipo">
           <TableCaption className="sr-only">Tu equipo</TableCaption>
           <TableHeader>
             <TableRow>
@@ -158,7 +158,7 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
                     <DropdownMenuContent align="end" className="w-56">
                       <DropdownMenuItem onSelect={() => setMoving({ employee: e, branch: { id: e.branchId, name: e.branch } })}>
                         <Clock />
-                        Cambiar turnos
+                        Cambiar puesto y turnos
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuLabel>Asignar a sucursal</DropdownMenuLabel>
@@ -182,7 +182,7 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
                       {e.active && (
                         <DropdownMenuItem onSelect={() => transfer(e)}>
                           <Crown />
-                          Pasarle la propiedad del negocio
+                          Pasarle el negocio
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuItem variant="destructive" onSelect={() => remove(e)}>
@@ -197,7 +197,7 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
           </TableBody>
         </Table>
       </div>
-      <Pager {...pager} onPage={pager.setPage} noun="empleados" />
+      <Pager {...pager} onPage={pager.setPage} noun="personas" />
       {moving && (
         <AssignDialog
           key={`${moving.employee.id}-${moving.branch.id}`}
@@ -223,7 +223,7 @@ function AssignDialog({ employee, branch, shifts, onClose }: { employee: Employe
   const checked = new Set((suggested.length ? suggested : shifts.slice(0, 1)).map((s) => s.id));
   return (
     <AppDialog
-      title={same ? `Turnos de ${employee.name}` : `Asignar a ${employee.name} a ${branch.name}`}
+      title={same ? `Puesto y turnos de ${employee.name}` : `Asignar a ${employee.name} a ${branch.name}`}
       description={`${same ? `Sigue en ${branch.name}.` : `Deja ${employee.branch} y pasa a trabajar en ${branch.name}.`} Marca uno o más turnos: abre y cierra la caja en cualquiera de ellos, dentro de su margen. Si abre antes o tarde, te avisamos.`}
       onClose={onClose}
     >
@@ -233,11 +233,14 @@ function AssignDialog({ employee, branch, shifts, onClose }: { employee: Employe
           <form className="grid min-w-0 gap-4" onSubmit={save.onSubmit} noValidate>
             <input type="hidden" name="id" value={employee.id} />
             <input type="hidden" name="branchId" value={branch.id} />
+            <Field id="assign-job" label="Puesto" error={save.errors.jobTitle}>
+              <input id="assign-job" name="jobTitle" className="input" defaultValue={employee.role} placeholder="Integrante" maxLength={60} />
+            </Field>
             <fieldset className="grid gap-1" aria-describedby={save.errors.shiftIds ? "assign-shifts-error" : undefined}>
               <legend className="mb-1 text-sm font-semibold">Turnos</legend>
               {shifts.map((s) => (
                 <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                  <input type="checkbox" name="shiftIds" value={s.id} defaultChecked={checked.has(s.id)} className="size-5 shrink-0 accent-[var(--color-primary)]" />
+                  <input type="checkbox" name="shiftIds" value={s.id} defaultChecked={checked.has(s.id)} className="size-5 shrink-0" />
                   {s.name} <span className="text-muted-foreground num">· {s.start}–{s.end}</span>
                 </label>
               ))}
@@ -262,7 +265,7 @@ function AssignDialog({ employee, branch, shifts, onClose }: { employee: Employe
                 Cancelar
               </Button>
               <Button type="submit" {...save.submitProps}>
-                {save.busy ? "Guardando…" : same ? "Guardar turnos" : "Asignar"}
+                {save.busy ? "Guardando…" : same ? "Guardar" : "Asignar"}
               </Button>
             </DialogFooter>
           </form>

@@ -165,7 +165,7 @@ export function ComboFields({
                       value={b.id}
                       checked={on}
                       onChange={(e) => setOff((s) => { const next = new Set(s); e.target.checked ? next.delete(b.id) : next.add(b.id); return next; })}
-                      className="size-5 shrink-0 accent-[var(--color-primary)]"
+                      className="size-5 shrink-0"
                     />
                     Vender en {b.name}
                   </label>

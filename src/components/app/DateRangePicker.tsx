@@ -3,11 +3,11 @@ import { ArrowRight, CalendarDays } from "lucide-react";
 import { es } from "react-day-picker/locale";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { TimeInput } from "./TimeInput";
 
 // Los días viajan como AAAA-MM-DD (igual que la URL y la base); el calendario trabaja con Date a medianoche local.
 const toDate = (day: string) => {
@@ -115,12 +115,13 @@ export default function DateRangePicker({
           {show(day)}
         </button>
         {timeOn && (
-          <Input
-            type="time"
+          <TimeInput
             aria-label={which === "from" ? "Hora de inicio" : "Hora de fin"}
             value={which === "from" ? fromTime : toTime}
-            onChange={(e) => (which === "from" ? setFromTime : setToTime)(e.target.value || (which === "from" ? "00:00" : "23:59"))}
-            className="h-9 w-28 tabular-nums"
+            onChange={(e) => (which === "from" ? setFromTime : setToTime)(e.target.value)}
+            // Vacío al salir: vuelve al borde del día.
+            onBlur={(e) => !e.target.value.trim() && (which === "from" ? setFromTime("00:00") : setToTime("23:59"))}
+            className="h-9 w-24"
           />
         )}
       </div>

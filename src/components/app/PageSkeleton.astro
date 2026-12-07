@@ -23,6 +23,50 @@ const rows = Array.from({ length: 8 });
   </div>
 </template>
 
+<!-- Resumen del negocio (/app/[negocio]): su encabezado, las cifras del día, las sucursales y las últimas ventas.
+     Al entrar desde una tarjeta de «Tus negocios», nav-skeleton.ts pone el nombre y el color del negocio en el encabezado. -->
+<template data-skeleton="business">
+  <div aria-hidden="true">
+    <div class="sk-head sk-tinted" data-sk-head>
+      <div class="sk-backdrop" data-sk-backdrop hidden></div>
+      <div class="sk-head-text">
+        <span class="skeleton skeleton-text" style="--w: 11rem"></span>
+        <p class="sk-name" data-sk-title hidden></p>
+        <span class="skeleton skeleton-text sk-title" data-sk-title-bar></span>
+        <span class="skeleton skeleton-text sk-lead" style="--w: min(20rem, 80%)"></span>
+      </div>
+    </div>
+    <div class="kpis">
+      {["Ventas", "Gastos", "Saldo del día"].map((label) => (
+        <div class="kpi">
+          <p class="kpi-label">{label}</p>
+          <span class="skeleton sk-kpi-value"></span>
+          <span class="skeleton skeleton-text" style="--w: 6.5rem"></span>
+        </div>
+      ))}
+    </div>
+    <div class="shelf-head"><span class="skeleton skeleton-text sk-shelf"></span></div>
+    <div class="sk-branches">
+      {[1, 2, 3].map((n, i) => (
+        <div class="sk-branch" style={`--branch: var(--color-branch-${n}); --delay: ${i * 120}ms`}>
+          <span class="sk-branch-art"></span>
+          <span class="skeleton skeleton-text" style={`--w: ${[8, 6, 7][i]}rem`}></span>
+          <span class="skeleton skeleton-text sk-amount"></span>
+          <span class="skeleton skeleton-text sk-amount"></span>
+          <span class="skeleton sk-chip"></span>
+        </div>
+      ))}
+    </div>
+    <div class="shelf-head"><span class="skeleton skeleton-text sk-shelf"></span></div>
+    {[0, 1, 2, 3].map((i) => (
+      <div class="sk-row sk-recent">
+        <span class="skeleton skeleton-text" style={`--w: ${[7, 5.5, 6.5, 5][i]}rem`}></span>
+        <span class="skeleton skeleton-text sk-amount"></span>
+      </div>
+    ))}
+  </div>
+</template>
+
 <template data-skeleton="table">
   <div class="sk-head"><span class="skeleton skeleton-text sk-title"></span><span class="skeleton skeleton-text" style="--w: 16rem"></span></div>
   <div class="card sk-table">
@@ -83,6 +127,127 @@ const rows = Array.from({ length: 8 });
   .sk-title {
     --w: min(22rem, 70%);
     height: 3rem;
+  }
+
+  /* Con el degradado del color del negocio, como PageHeader (--tint lo pone nav-skeleton.ts; si no, el de la app). */
+  .sk-tinted {
+    --tint: var(--color-primary);
+    gap: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--tint) 30%, var(--color-surface)) 0%,
+      color-mix(in oklab, var(--tint) 10%, var(--color-surface)) 65%,
+      var(--color-surface) 100%
+    );
+  }
+
+  /* Con la foto del negocio, como .page-head.has-backdrop de PageHeader: la foto al fondo y el degradado encima. */
+  .sk-tinted:has(.sk-backdrop:not([hidden])) {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: none;
+  }
+
+  .sk-tinted:has(.sk-backdrop:not([hidden]))::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--tint) 35%, transparent) 0%,
+      color-mix(in oklab, color-mix(in oklab, var(--tint) 6%, var(--color-surface)) 92%, transparent) 55%,
+      var(--color-surface) 100%
+    );
+  }
+
+  .sk-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+  }
+
+  .sk-backdrop :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .sk-head-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  /* El nombre ya se conoce: va con la misma letra que el h1 de PageHeader. */
+  .sk-name {
+    margin: 0;
+    font-size: var(--text-display);
+    line-height: var(--text-display-lh);
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .sk-lead {
+    margin-top: 0.25rem;
+  }
+
+  .sk-kpi-value {
+    width: min(10rem, 80%);
+    height: 2.5rem;
+    margin: 0.5rem 0 0.625rem;
+  }
+
+  .sk-shelf {
+    --w: 10rem;
+    height: 1.25rem;
+  }
+
+  /* Como .branch-row del resumen: arte del color de la sucursal, nombre, ventas, gastos y estado. */
+  .sk-branches {
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  .sk-branch {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) repeat(2, 6rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 1rem 0.5rem 0.5rem;
+  }
+
+  .sk-branch > .skeleton {
+    animation-delay: var(--delay);
+  }
+
+  .sk-branch-art {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.25rem;
+    background: color-mix(in srgb, var(--branch) 22%, var(--color-surface));
+  }
+
+  .sk-amount {
+    --w: 5.5rem;
+    justify-self: end;
+  }
+
+  .sk-chip {
+    width: 8rem;
+    height: 1.75rem;
+    border-radius: 999px;
+  }
+
+  .sk-recent {
+    padding-inline: 0.5rem;
+  }
+
+  .sk-recent:last-child {
+    border-bottom: 1px solid var(--color-border);
   }
 
   .sk-card {
@@ -216,6 +381,19 @@ const rows = Array.from({ length: 8 });
     .sk-kpis,
     .sk-pair {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* En el teléfono la fila se parte: nombre y cifras arriba, el estado debajo. */
+    .sk-branch {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .sk-branch > :nth-child(4) {
+      display: none;
+    }
+
+    .sk-chip {
+      grid-column: 2 / -1;
     }
   }
 </style>

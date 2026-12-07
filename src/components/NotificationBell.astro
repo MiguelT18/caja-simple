@@ -1,10 +1,11 @@
 ---
-import { AlarmClock, ArrowLeftRight, Bell, BellOff, CalendarClock, CheckCheck, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, Clock, Crown, HandCoins, Hourglass, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, Repeat, RotateCcw, Sparkles, Tags, Trash2, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet, X } from "@lucide/astro";
+import { Bell, BellOff, CheckCheck, Inbox, ListX, X } from "@lucide/astro";
 import type { HTMLAttributes } from "astro/types";
 import { branchColor, branchImages, inbox, myBusinesses, notificationHref } from "@/data/queries";
 import type { Notification } from "@/data/types";
-import { shortDate, stamp as when, today } from "@/lib/dates";
-import { formatBs } from "@/lib/format";
+import { stamp as when } from "@/lib/dates";
+import { describe } from "@/components/notifications/describe";
+import NoticeActions from "@/components/notifications/NoticeActions.astro";
 
 type Props = HTMLAttributes<"div">;
 
@@ -12,8 +13,6 @@ const { class: className, ...rest } = Astro.props;
 const { notifications, unread } = inbox(Astro.locals);
 // Una invitación o un pedido sin responder no se borra: es donde se acepta o se rechaza.
 const removable = (n: Notification) => !((n.kind === "invitation" || n.kind === "reopen_request" || n.kind === "extra_shift_request" || n.kind === "join_request" || n.kind === "stock_request" || n.kind === "stock_delivery") && n.pending);
-// «de hoy», «de ayer» o la fecha del turno.
-const dayOf = (date: string) => (date === today() ? "de hoy" : `del ${shortDate(date)}`);
 const canClear = notifications.some(removable);
 
 // Cada aviso lleva a lo que trata (src/data/routes.ts) y, si es de una sucursal, muestra su foto o su color.
@@ -26,188 +25,6 @@ const branchesOf = (n: Notification) => {
 const shown = memberships.flatMap((m) => m.branches).filter((b) => notifications.some((n) => n.branchId === b.id));
 const photos = await branchImages(Astro.locals, { branches: shown });
 
-function describe(n: Notification) {
-  switch (n.kind) {
-    case "invitation": {
-      const { owner, business, jobTitle, branch, shift } = n.data;
-      return {
-        icon: UserPlus,
-        title: `${owner} te invitó a ${business}`,
-        detail: [jobTitle, branch, shift && `turno ${shift}`].filter(Boolean).join(" · "),
-      };
-    }
-    case "invitation_answer":
-      return n.data.accepted
-        ? { icon: UserCheck, title: `${n.data.person} aceptó tu invitación`, detail: `Ya está en ${n.data.business}` }
-        : { icon: UserX, title: `${n.data.person} rechazó tu invitación`, detail: n.data.business };
-    case "cash_mismatch":
-      return {
-        icon: TriangleAlert,
-        title: `Caja descuadrada en ${n.data.branch}`,
-        detail: `Turno ${n.data.shift}: ${formatBs(n.data.difference)} de diferencia`,
-        tone: "warning",
-      };
-    case "shift_closed": {
-      const { branch, shift, person, difference } = n.data;
-      const who = person ? `${person} lo cerró` : "Se cerró";
-      return Number(difference) === 0
-        ? { icon: CircleCheck, title: `Turno ${shift.toLowerCase()} cerrado en ${branch}`, detail: `${who}: la caja cuadró` }
-        : { icon: TriangleAlert, title: `Turno ${shift.toLowerCase()} cerrado en ${branch}`, detail: `${who}: ${Number(difference) > 0 ? "sobran" : "faltan"} ${formatBs(Math.abs(Number(difference)))}`, tone: "warning" };
-    }
-    case "shift_reminder":
-      return { icon: AlarmClock, title: `Turno ${n.data.shift.toLowerCase()} en ${n.data.branch}: abre en ${n.data.minutes === 60 ? "1 hora" : `${n.data.minutes} minutos`}`, detail: `Hora de abrir: ${n.data.start}` };
-    case "shift_late":
-      return { icon: TriangleAlert, title: `Turno ${n.data.shift.toLowerCase()} sin abrir en ${n.data.branch}`, detail: `Debía abrir a las ${n.data.start}`, tone: "warning" };
-    case "shift_opened_late":
-      return { icon: TriangleAlert, title: `Turno ${n.data.shift.toLowerCase()} abierto tarde en ${n.data.branch}`, detail: `${n.data.person ?? "Alguien"} lo abrió a las ${n.data.opened}, ${n.data.minutes} min después de las ${n.data.start}`, tone: "warning" };
-    case "shift_opened_early":
-      return { icon: Clock, title: `Turno ${n.data.shift.toLowerCase()} abierto antes en ${n.data.branch}`, detail: `${n.data.person ?? "Alguien"} lo abrió a las ${n.data.opened}, ${n.data.minutes} min antes de las ${n.data.start}` };
-    case "extra_shift_request":
-      return {
-        icon: Clock,
-        title: `${n.data.person} pide abrir el turno ${n.data.shift.toLowerCase()} fuera de horario`,
-        detail: [`${n.data.branch} · a las ${n.data.at} (horario ${n.data.start} a ${n.data.end})`, n.data.reason && `«${n.data.reason}»`].filter(Boolean).join(" · "),
-        tone: n.pending ? "warning" : undefined,
-      };
-    case "extra_shift_answer":
-      return n.data.accepted
-        ? { icon: CircleCheck, title: `${n.data.person} aceptó tus horas extra`, detail: `Ya puedes abrir el turno ${n.data.shift.toLowerCase()} en ${n.data.branch}` }
-        : { icon: CircleX, title: `${n.data.person} rechazó tus horas extra`, detail: `Turno ${n.data.shift.toLowerCase()} en ${n.data.branch}` };
-    case "shift_overdue":
-      return { icon: TriangleAlert, title: `Turno ${n.data.shift.toLowerCase()} sin cerrar en ${n.data.branch}`, detail: `Debía cerrar a las ${n.data.end}${n.data.person ? ` · lo abrió ${n.data.person}` : ""}`, tone: "warning" };
-    case "sale_voided":
-      return { icon: CircleX, title: `${n.data.person} anuló tu venta de ${formatBs(Number(n.data.total))}`, detail: `${n.data.branch} · Ya no suma en la caja del turno`, tone: "warning" };
-    case "category_request":
-      return { icon: Tags, title: `${n.data.person} propone la categoría «${n.data.category}»`, detail: "Acéptala o recházala en Por pagar" };
-    case "category_answer":
-      return n.data.approved
-        ? { icon: CircleCheck, title: `La dueña aceptó la categoría «${n.data.category}»`, detail: "Ya la puedes usar en Por pagar", tone: "success" }
-        : { icon: CircleX, title: `La dueña no aceptó la categoría «${n.data.category}»`, detail: "Elige otra de la lista" };
-    case "fixed_change_request":
-      return { icon: Repeat, title: n.data.archived ? `La dueña quiere quitar el gasto fijo «${n.data.concept}»` : `La dueña quiere cambiar el gasto fijo «${n.data.concept}»`, detail: `${n.data.branch} · Acéptalo o recházalo en Por pagar` };
-    case "fixed_change_answer":
-      return n.data.approved
-        ? { icon: CircleCheck, title: `Se aplicó el cambio a «${n.data.concept}»`, detail: `Lo aceptó todo el equipo de ${n.data.branch}`, tone: "success" }
-        : { icon: CircleX, title: `${n.data.person} rechazó el cambio a «${n.data.concept}»`, detail: `${n.data.branch} · El gasto fijo quedó como estaba` };
-    case "expense_added":
-      return { icon: Wallet, title: `${n.data.person ?? "Alguien"} registró un gasto en ${n.data.branch}`, detail: `${n.data.concept ?? "Gasto"} · ${formatBs(Number(n.data.amount))}` };
-    case "cash_withdrawal":
-      return { icon: HandCoins, title: `${n.data.person ?? "Alguien"} registró un retiro en ${n.data.branch}`, detail: `${formatBs(Number(n.data.amount))}${n.data.concept ? ` · ${n.data.concept}` : ""}` };
-    case "low_stock":
-      return {
-        icon: PackageMinus,
-        title: `Stock bajo: ${n.data.product}`,
-        detail: `Quedan ${n.data.stock} en ${n.data.branch} (mínimo ${n.data.minStock})`,
-        tone: "warning",
-      };
-    case "shift_change":
-      return {
-        icon: ArrowLeftRight,
-        title: `${n.data.person} cambió su turno`,
-        detail: `${n.data.from ? `De ${n.data.from} a ${n.data.to}` : `Ahora en ${n.data.to}`} · ${n.data.branch}`,
-      };
-    case "plan_expiring":
-      return {
-        icon: CalendarClock,
-        title: n.data.trial
-          ? `Tu prueba del plan ${n.data.plan} en ${n.data.business} termina ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`
-          : `Tu plan ${n.data.plan} de ${n.data.business} vence ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`,
-        detail: n.data.trial ? "Paga el plan para seguir con stock, combos e historial completo" : "Renuévalo para no volver al plan Gratis",
-        tone: "warning",
-      };
-    case "plan_expired":
-      return {
-        icon: CalendarClock,
-        title: `${n.data.business} volvió al plan Gratis`,
-        detail: n.data.trial ? `Terminó tu prueba del plan ${n.data.plan}. Tus datos siguen guardados` : `Venció el plan ${n.data.plan}. Tus datos siguen guardados`,
-        tone: "warning",
-      };
-    case "reopen_request":
-      return {
-        icon: RotateCcw,
-        title: `${n.data.person} pide reabrir el turno ${n.data.shift.toLowerCase()} ${dayOf(n.data.date)}`,
-        detail: [n.data.branch, n.data.reason && `«${n.data.reason}»`].filter(Boolean).join(" · "),
-        tone: n.pending ? "warning" : undefined,
-      };
-    case "app_release":
-      return {
-        icon: Sparkles,
-        title: `Salió la versión ${n.data.version} de Caja Simple`,
-        detail: n.data.count > 1 ? `${n.data.summary} Y ${n.data.count - 1} ${n.data.count === 2 ? "novedad más" : "novedades más"}` : n.data.summary,
-      };
-    case "ownership":
-      return { icon: Crown, title: `Ahora eres la dueña de ${n.data.business}`, detail: `${n.data.person} te pasó la propiedad del negocio` };
-    case "reopen_sent":
-      return {
-        icon: n.pending ? Hourglass : RotateCcw,
-        title: `Pediste reabrir el turno ${n.data.shift.toLowerCase()} ${dayOf(n.data.date)}`,
-        detail: `${n.data.branch} · ${n.pending ? `Esperando respuesta de ${n.data.owner}` : "Ya respondieron tu pedido"}`,
-      };
-    case "join_request":
-      return {
-        icon: UserPlus,
-        title: `${n.data.person} pide unirse a ${n.data.business}`,
-        detail: [n.data.branch, n.data.message && `«${n.data.message}»`].filter(Boolean).join(" · "),
-        tone: n.pending ? "warning" : undefined,
-      };
-    case "join_answer":
-      return n.data.accepted
-        ? { icon: UserCheck, title: `Ya eres parte de ${n.data.business}`, detail: `${n.data.person} aceptó tu pedido para unirte` }
-        : { icon: UserX, title: `${n.data.business} no aceptó tu pedido`, detail: `${n.data.person} rechazó tu pedido para unirte` };
-    case "stock_request":
-      return {
-        icon: PackagePlus,
-        title: `${n.data.person} pide sumar ${n.data.qty} de ${n.data.product}`,
-        detail: [n.data.branch, n.data.reason && `«${n.data.reason}»`].filter(Boolean).join(" · "),
-        tone: n.pending ? "warning" : undefined,
-      };
-    case "stock_delivery":
-      return {
-        icon: Truck,
-        title: `${n.data.person} te envió ${n.data.qty} de ${n.data.product}`,
-        detail: [n.data.branch, n.data.reason && `«${n.data.reason}»`, n.pending && "Confirma cuánto llegó"].filter(Boolean).join(" · "),
-        tone: n.pending ? "warning" : undefined,
-      };
-    case "stock_received": {
-      const note = n.data.note ? ` · «${n.data.note}»` : "";
-      return n.data.received === n.data.qty
-        ? { icon: PackageCheck, title: `${n.data.person} recibió ${n.data.qty} de ${n.data.product}`, detail: `${n.data.branch}: el stock ya subió${note}` }
-        : {
-            icon: PackageX,
-            title: n.data.received === 0 ? `A ${n.data.branch} no le llegó ${n.data.product}` : `${n.data.person} recibió ${n.data.received} de ${n.data.qty} ${n.data.product}`,
-            detail: (n.data.received === 0 ? `${n.data.person} avisó que no llegó nada: el stock no cambió` : `${n.data.branch}: faltaron ${n.data.qty - n.data.received}; el stock subió ${n.data.received}`) + note,
-            tone: "warning",
-          };
-    }
-    case "wa_handoff":
-      return { icon: MessageCircle, title: `${n.data.customer} quiere hablar contigo por WhatsApp`, detail: n.data.reason ? `«${n.data.reason}» · El asistente dejó de responderle` : "El asistente dejó de responderle" };
-    case "stock_move": {
-      const d = n.data;
-      const n2 = Math.abs(d.qty);
-      // «Sumaste 5 de Leche» / «Ana restó 3 de Leche (merma)» / «Ana ajustó Leche: −2».
-      const [verb, icon] =
-        d.kind === "entrada"
-          ? [d.pending ? (d.self ? "Enviaste" : "envió") : d.self ? "Sumaste" : "sumó", PackagePlus]
-          : d.kind === "merma"
-            ? [d.self ? "Restaste" : "restó", PackageMinus]
-            : [d.self ? "Ajustaste" : "ajustó", ClipboardCheck];
-      const what = d.kind === "ajuste" ? `${d.product}: ${d.qty > 0 ? "+" : "−"}${n2}` : `${n2} de ${d.product}${d.kind === "merma" ? ` (${d.loss ?? "merma"})` : ""}`;
-      return {
-        icon,
-        title: d.self ? `${verb} ${what}` : `${d.person} ${verb} ${what}`,
-        detail: [d.branch, d.reason && `«${d.reason}»`, d.pending && "La sucursal confirma cuánto llegó"].filter(Boolean).join(" · "),
-      };
-    }
-    case "stock_answer":
-      return n.data.accepted
-        ? { icon: PackagePlus, title: `${n.data.person} aceptó tu entrada de ${n.data.qty} ${n.data.product}`, detail: `${n.data.branch}: el stock ya subió` }
-        : { icon: CircleX, title: `${n.data.person} rechazó tu entrada de ${n.data.qty} ${n.data.product}`, detail: `${n.data.branch}: el stock no cambió` };
-    case "reopen_answer":
-      return n.data.accepted
-        ? { icon: RotateCcw, title: `${n.data.person} reabrió tu turno ${n.data.shift.toLowerCase()}`, detail: `${n.data.branch}: ya puedes seguir vendiendo y ciérralo de nuevo al terminar` }
-        : { icon: CircleX, title: `${n.data.person} no reabrió tu turno ${n.data.shift.toLowerCase()}`, detail: `${n.data.branch}: el turno ${dayOf(n.data.date)} sigue cerrado` };
-  }
-}
 
 const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin leer`;
 ---
@@ -234,9 +51,9 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
         }
         {
           canClear && (
-            <form data-bell-clear data-confirm="Se borran todos tus avisos. Las invitaciones y los pedidos sin responder se quedan." data-confirm-title="¿Borrar todos los avisos?" data-confirm-label="Borrar todos" data-danger>
-              <button type="submit" class="icon-btn" aria-label="Borrar todos los avisos" title="Borrar todos los avisos">
-                <Trash2 size={18} stroke-width={1.75} />
+            <form data-bell-clear>
+              <button type="submit" class="icon-btn" aria-label="Quitar todos los avisos (siguen en tu Bandeja)" title="Quitar todos (siguen en tu Bandeja)">
+                <ListX size={18} stroke-width={1.75} />
               </button>
             </form>
           )
@@ -292,171 +109,12 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
                   </p>
                   {detail && <p class="bell-detail">{detail}</p>}
                   <p class="bell-time">{when(n.createdAt)}</p>
-                  {n.kind === "invitation" &&
-                    (n.pending ? (
-                      <div class="bell-actions">
-                        <form data-accept-invitation data-business={n.data.business}>
-                          <input type="hidden" name="employeeId" value={n.employeeId} />
-                          <input type="hidden" name="accept" value="true" />
-                          <button type="submit" class="btn btn-primary">
-                            Aceptar
-                          </button>
-                        </form>
-                        <form data-reject-invitation data-confirm={`¿Rechazar la invitación a ${n.data.business}?`} data-confirm-label="Rechazar" data-danger>
-                          <input type="hidden" name="employeeId" value={n.employeeId} />
-                          <input type="hidden" name="accept" value="false" />
-                          <button type="submit" class="btn btn-secondary">
-                            Rechazar
-                          </button>
-                        </form>
-                      </div>
-                    ) : (
-                      <p class="bell-detail">Aceptaste esta invitación.</p>
-                    ))}
-                  {n.kind === "reopen_request" &&
-                    (n.pending ? (
-                      // Con data-reload: el turno reabierto cambia la barra y la página de Turnos.
-                      <div class="bell-actions">
-                        <form data-action="answerReopen" data-reload data-success={`Turno ${n.data.shift.toLowerCase()} reabierto.`}>
-                          <input type="hidden" name="requestId" value={n.requestId} />
-                          <input type="hidden" name="accept" value="true" />
-                          <button type="submit" class="btn btn-primary" aria-label={`Aceptar: reabrir el turno ${n.data.shift.toLowerCase()} de ${n.data.person}`}>
-                            Aceptar
-                          </button>
-                        </form>
-                        <form
-                          data-action="answerReopen"
-                          data-reload
-                          data-success="Pedido rechazado."
-                          data-confirm={`¿Rechazar el pedido de ${n.data.person}? El turno ${n.data.shift.toLowerCase()} sigue cerrado.`}
-                          data-confirm-label="Rechazar"
-                          data-danger
-                        >
-                          <input type="hidden" name="requestId" value={n.requestId} />
-                          <input type="hidden" name="accept" value="false" />
-                          <button type="submit" class="btn btn-secondary" aria-label={`Rechazar el pedido de ${n.data.person}`}>
-                            Rechazar
-                          </button>
-                        </form>
-                      </div>
-                    ) : (
-                      <p class="bell-detail">Ya respondiste este pedido.</p>
-                    ))}
-                  {n.kind === "extra_shift_request" &&
-                    (n.pending ? (
-                      <div class="bell-actions">
-                        <form data-action="answerExtraShift" data-reload data-success={`Listo: ${n.data.person} ya puede abrir el turno.`}>
-                          <input type="hidden" name="requestId" value={n.requestId} />
-                          <input type="hidden" name="accept" value="true" />
-                          <button type="submit" class="btn btn-primary" aria-label={`Aceptar: ${n.data.person} abre el turno ${n.data.shift.toLowerCase()} fuera de horario`}>
-                            Aceptar
-                          </button>
-                        </form>
-                        <form
-                          data-action="answerExtraShift"
-                          data-reload
-                          data-success="Pedido rechazado."
-                          data-confirm={`¿Rechazar el pedido de ${n.data.person}? No podrá abrir el turno ${n.data.shift.toLowerCase()} fuera de horario.`}
-                          data-confirm-label="Rechazar"
-                          data-danger
-                        >
-                          <input type="hidden" name="requestId" value={n.requestId} />
-                          <input type="hidden" name="accept" value="false" />
-                          <button type="submit" class="btn btn-secondary" aria-label={`Rechazar el pedido de ${n.data.person}`}>
-                            Rechazar
-                          </button>
-                        </form>
-                      </div>
-                    ) : (
-                      <p class="bell-detail">Ya respondiste este pedido.</p>
-                    ))}
-                  {n.kind === "stock_delivery" &&
-                    (n.pending ? (
-                      <div class="bell-actions">
-                        <form id={`bell-receive-${n.id}`} class="bell-receive" data-action="receiveStock" data-reload data-success={`Listo: el stock de ${n.data.product} subió lo que llegó.`} novalidate>
-                          <input type="hidden" name="deliveryId" value={n.requestId} />
-                          <label>
-                            <span>Llegaron</span>
-                            <input class="input num" name="qty" type="number" inputmode="numeric" min="0" max={n.data.qty} step="1" value={n.data.qty} required aria-describedby={`bell-receive-${n.id}-qty-error`} />
-                          </label>
-                          <button type="submit" class="btn btn-primary" aria-label={`Confirmar lo que llegó de ${n.data.product}`}>
-                            Confirmar
-                          </button>
-                          <p class="field-error" id={`bell-receive-${n.id}-qty-error`} aria-live="polite"></p>
-                          <label class="bell-note">
-                            <span>Nota</span>
-                            <input class="input" name="note" type="text" maxlength="200" placeholder="Opcional: qué faltó o llegó dañado" aria-describedby={`bell-receive-${n.id}-note-error`} />
-                          </label>
-                          <p class="field-error" id={`bell-receive-${n.id}-note-error`} aria-live="polite"></p>
-                        </form>
-                        <form
-                          data-action="receiveStock"
-                          data-reload
-                          data-success="Avisamos que no llegó."
-                          data-confirm={`¿No llegó nada de ${n.data.product}? El stock no cambia y ${n.data.person} recibe el aviso.`}
-                          data-confirm-label="No llegó"
-                          data-danger
-                        >
-                          <input type="hidden" name="deliveryId" value={n.requestId} />
-                          <input type="hidden" name="qty" value="0" />
-                          <button type="submit" class="btn btn-secondary" aria-label={`No llegó ${n.data.product}`}>
-                            No llegó
-                          </button>
-                        </form>
-                      </div>
-                    ) : (
-                      <p class="bell-detail">Ya se confirmó este envío.</p>
-                    ))}
-                  {n.kind === "stock_request" &&
-                    (n.pending ? (
-                      <div class="bell-actions">
-                        <form data-action="answerStockRequest" data-reload data-success={`Entrada aceptada: el stock de ${n.data.product} subió ${n.data.qty}.`}>
-                          <input type="hidden" name="requestId" value={n.requestId} />
-                          <input type="hidden" name="accept" value="true" />
-                          <button type="submit" class="btn btn-primary" aria-label={`Aceptar: sumar ${n.data.qty} de ${n.data.product}, pedido por ${n.data.person}`}>
-                            Aceptar
-                          </button>
-                        </form>
-                        <form
-                          data-action="answerStockRequest"
-                          data-reload
-                          data-success="Pedido rechazado."
-                          data-confirm={`¿Rechazar el pedido de ${n.data.person}? El stock de ${n.data.product} no cambia.`}
-                          data-confirm-label="Rechazar"
-                          data-danger
-                        >
-                          <input type="hidden" name="requestId" value={n.requestId} />
-                          <input type="hidden" name="accept" value="false" />
-                          <button type="submit" class="btn btn-secondary" aria-label={`Rechazar el pedido de ${n.data.person}: ${n.data.qty} de ${n.data.product}`}>
-                            Rechazar
-                          </button>
-                        </form>
-                      </div>
-                    ) : (
-                      <p class="bell-detail">Ya respondiste este pedido.</p>
-                    ))}
-                  {n.kind === "join_request" &&
-                    (n.pending ? (
-                      <div class="bell-actions">
-                        <a class="btn btn-primary" href={`/app/${n.data.slug}/empleados#pedidos`}>
-                          Revisar pedido
-                        </a>
-                      </div>
-                    ) : (
-                      <p class="bell-detail">Ya respondiste este pedido.</p>
-                    ))}
-                  {n.kind === "join_answer" && n.data.accepted && (
-                    <div class="bell-actions">
-                      <a class="btn btn-secondary" href="/app">
-                        Ir a tus negocios
-                      </a>
-                    </div>
-                  )}
+                  <NoticeActions notice={n} bell />
                 </div>
                 {removable(n) && (
-                  <form class="bell-delete" data-delete-notification data-confirm={`Se borra «${title}» de tus avisos.`} data-confirm-title="¿Borrar el aviso?" data-confirm-label="Borrar" data-danger>
+                  <form class="bell-delete" data-dismiss-notification>
                     <input type="hidden" name="id" value={n.id} />
-                    <button type="submit" class="icon-btn" aria-label={`Borrar aviso: ${title}`} title="Borrar aviso">
+                    <button type="submit" class="icon-btn" aria-label={`Quitar aviso: ${title}`} title="Quitar (sigue en tu Bandeja)">
                       <X size={16} stroke-width={1.75} />
                     </button>
                   </form>
@@ -467,20 +125,10 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
         </ul>
       )
     }
-    {
-      notifications.length > 0 && (
-        // Paginación en el cliente sobre los avisos cargados (src/data/session.ts); la arma el script.
-        <nav class="bell-pager" aria-label="Páginas de avisos" data-bell-pager hidden>
-          <button type="button" class="icon-btn" data-page-step="-1" aria-label="Avisos más nuevos">
-            <ChevronLeft size={18} stroke-width={1.75} />
-          </button>
-          <span class="bell-page num" data-page-status />
-          <button type="button" class="icon-btn" data-page-step="1" aria-label="Avisos anteriores">
-            <ChevronRight size={18} stroke-width={1.75} />
-          </button>
-        </nav>
-      )
-    }
+    <a class="bell-inbox" href="/app/bandeja">
+      <Inbox size={16} stroke-width={1.75} aria-hidden="true" />
+      Ver toda tu Bandeja
+    </a>
   </div>
 </div>
 
@@ -519,7 +167,8 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
       // Vive toda la sesión: el menú lateral (y la campana) se conservan al navegar.
       signal: new AbortController().signal,
       topic: `persona:${user}`,
-      regions: ["bell"],
+      // La Bandeja (/app/bandeja), si es la página abierta, también recibe lo nuevo.
+      regions: ["bell", "inbox", "inbox-counts"],
       regionsFor: (events) => events.flatMap((e) => REGIONS_BY_KIND.find(([kind]) => kind.test(e.table))?.[1] ?? []),
       whileHidden: true,
       names: {},
@@ -568,35 +217,6 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
     bound.add(root);
     const trigger = root.querySelector<HTMLButtonElement>(".bell-trigger")!;
     const panel = root.querySelector<HTMLElement>(".bell-panel")!;
-
-    // Páginas de PAGE_SIZE avisos. Los de otras páginas quedan ocultos: no cuentan como vistos (IntersectionObserver).
-    const PAGE_SIZE = 6;
-    const pager = root.querySelector<HTMLElement>("[data-bell-pager]");
-    let page = 0;
-    function paginate() {
-      if (!pager) return;
-      const items = [...root.querySelectorAll<HTMLElement>(".bell-list > .bell-item")];
-      const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-      page = Math.min(page, pages - 1);
-      items.forEach((item, i) => (item.hidden = Math.floor(i / PAGE_SIZE) !== page));
-      pager.hidden = pages <= 1;
-      pager.querySelector("[data-page-status]")!.textContent = `${page + 1} de ${pages}`;
-      pager.querySelectorAll<HTMLButtonElement>("[data-page-step]").forEach((b) => {
-        const to = page + Number(b.dataset.pageStep);
-        b.disabled = to < 0 || to >= pages;
-      });
-    }
-    pager?.addEventListener("click", (event) => {
-      const button = (event.target as Element).closest<HTMLButtonElement>("[data-page-step]");
-      if (!button || button.disabled) return;
-      page += Number(button.dataset.pageStep);
-      paginate();
-      panel.scrollTop = 0;
-      announce(`Página ${pager.querySelector("[data-page-status]")!.textContent}.`);
-      // En la primera o la última página, el botón tocado se desactiva: el foco pasa al otro.
-      if (button.disabled) pager.querySelector<HTMLButtonElement>("[data-page-step]:not(:disabled)")?.focus();
-    });
-    paginate();
 
     // Abre bajo la campana sin salirse de la pantalla; en móvil ocupa el ancho con 16px de margen.
     function position() {
@@ -691,7 +311,7 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
       done.textContent = "Aceptaste esta invitación.";
       const item = form.closest<HTMLElement>(".bell-item")!;
       markSeen(item);
-      form.closest(".bell-actions")!.replaceWith(done);
+      form.closest(".notice-actions")!.replaceWith(done);
       panel.focus();
       toast(`Ya trabajas en ${form.dataset.business}.`, "success");
       await refreshBusinesses();
@@ -712,12 +332,12 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
       }
     }
 
-    // Borrar un aviso, rechazar una invitación, «Limpiar» y «Marcar como leído»: cambian al instante y se guardan detrás,
+    // Quitar un aviso (sigue en la Bandeja), rechazar una invitación, «Limpiar» y «Marcar como leído»: cambian al instante y se guardan detrás,
     // sin recargar; si falla, todo vuelve a como estaba.
     root.addEventListener("submit", async (event) => {
       const form = event.target;
       if (!(form instanceof HTMLFormElement)) return;
-      const kind = (["deleteNotification", "rejectInvitation", "bellClear", "bellRead"] as const).find((k) => k in form.dataset);
+      const kind = (["dismissNotification", "rejectInvitation", "bellClear", "bellRead"] as const).find((k) => k in form.dataset);
       if (!kind) return;
       event.preventDefault();
       const confirmText = form.dataset.confirm;
@@ -755,7 +375,7 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
         return toast("No se pudieron marcar como leídos. Revisa tu conexión e intenta de nuevo.", "error");
       }
 
-      // Lo que se quita: un aviso, o con «Limpiar» todos los que se pueden borrar (las invitaciones pendientes se quedan).
+      // Lo que se quita: un aviso, o con «Limpiar» todos los que se pueden quitar (los pendientes se quedan).
       const removed = kind === "bellClear" ? items.filter((item) => item.querySelector(".bell-delete")) : [form.closest<HTMLElement>(".bell-item")!];
       const next = removed.length === 1 ? (removed[0].nextElementSibling ?? removed[0].previousElementSibling) : null;
       const unreadDelta = removed.filter((item) => item.classList.contains("unread")).length;
@@ -767,11 +387,11 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
       refresh(-unreadDelta);
       // El foco sigue en la lista: la X del aviso vecino o, si no queda ninguno, el panel.
       (next?.querySelector<HTMLElement>(".bell-delete button") ?? panel).focus();
-      announce(kind === "bellClear" ? "Avisos borrados." : kind === "rejectInvitation" ? "Invitación rechazada." : "Aviso borrado.");
+      announce(kind === "bellClear" ? "Avisos quitados. Siguen en tu Bandeja." : kind === "rejectInvitation" ? "Invitación rechazada." : "Aviso quitado. Sigue en tu Bandeja.");
 
       const call =
-        kind === "deleteNotification"
-          ? actions.deleteNotification(new FormData(form))
+        kind === "dismissNotification"
+          ? actions.dismissNotification(new FormData(form))
           : kind === "rejectInvitation"
             ? actions.respondInvitation(new FormData(form))
             : actions.clearNotifications(new FormData());
@@ -789,7 +409,6 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
         const clear = root.querySelector<HTMLElement>("form[data-bell-clear]");
         if (clear) clear.hidden = !list?.querySelector(".bell-delete");
         syncUnread(unreadChange);
-        paginate();
       }
     });
 
@@ -918,6 +537,29 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
     height: 2.5rem;
   }
 
+  /* Pie: todo el historial (lo quitado de aquí sigue ahí). */
+  /* Al pie del panel, siempre a la vista mientras se hace scroll por los avisos. */
+  .bell-inbox {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--color-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    text-decoration: none;
+  }
+
+  .bell-inbox:hover {
+    background: var(--color-surface-muted);
+  }
+
   .bell-empty {
     display: grid;
     justify-items: center;
@@ -963,30 +605,6 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
   }
 
   /* Abajo y fijo como el encabezado: cambiar de página no obliga a bajar hasta el final. */
-  .bell-pager {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    padding: 0.375rem 1rem;
-    border-top: 1px solid var(--color-border);
-    background: var(--color-surface);
-  }
-
-  .bell-pager[hidden] {
-    display: none;
-  }
-
-  .bell-page {
-    min-width: 4.5rem;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    text-align: center;
-  }
-
   .bell-item {
     position: relative;
     display: flex;
@@ -1080,14 +698,10 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
     background: var(--color-surface-muted);
   }
 
-  .bell-actions,
   .bell-delete {
     z-index: 1;
   }
 
-  .bell-actions {
-    position: relative;
-  }
 
   .bell-body {
     display: grid;
@@ -1118,58 +732,6 @@ const label = unread === 0 ? "Notificaciones" : `Notificaciones, ${unread} sin l
 
   .bell-time {
     font-size: var(--text-xs);
-  }
-
-  .bell-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
-  }
-
-  /* Confirmar un envío: cuánto llegó, en la misma fila que los botones. */
-  .bell-receive {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .bell-receive label {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    font-size: var(--text-sm);
-  }
-
-  .bell-receive .input {
-    width: 5rem;
-    min-height: 2.25rem;
-  }
-
-  .bell-receive .bell-note {
-    flex-basis: 100%;
-  }
-
-  .bell-receive .bell-note .input {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-  }
-
-  .bell-receive .field-error {
-    flex-basis: 100%;
-    margin: 0;
-  }
-
-  .bell-receive .field-error:empty {
-    display: none;
-  }
-
-  .bell-actions .btn {
-    min-height: 2.25rem;
-    padding-inline: 0.875rem;
-    font-size: var(--text-sm);
   }
 
   /* Sin leer: el punto en la esquina del ícono acompaña al fondo y al «Sin leer» para lectores de pantalla. */

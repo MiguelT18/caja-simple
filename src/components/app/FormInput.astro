@@ -1,5 +1,7 @@
 ---
 import type { HTMLAttributes } from "astro/types";
+import SelectMenu from "./SelectMenu.astro";
+import TimeInput from "./TimeInput.astro";
 
 interface Props extends Omit<HTMLAttributes<"input">, "form"> {
   /** id del formulario: los ids del campo y su error se derivan de él (ver scripts/action-forms.ts). */
@@ -7,7 +9,7 @@ interface Props extends Omit<HTMLAttributes<"input">, "form"> {
   name: string;
   label: string;
   hint?: string;
-  /** Si se pasa, el campo es un <select>. */
+  /** Si se pasa, el campo es un SelectMenu (sin `selected`, queda la primera, como hacía el <select>). */
   options?: { value: string; label: string; selected?: boolean }[];
   /** Si se pasa, el campo es un <textarea> con esas filas. */
   rows?: number;
@@ -18,23 +20,31 @@ const id = `${form}-${name}`;
 const describedBy = [hint && `${id}-hint`, `${id}-error`].filter(Boolean).join(" ");
 ---
 
-<div class="field">
-  <label class="field-label" for={id}>{label}</label>
-  {
-    options ? (
-      <select class="input" id={id} name={name} aria-describedby={describedBy} required={rest.required} disabled={rest.disabled} autocomplete={rest.autocomplete}>
-        {options.map((o) => (
-          <option value={o.value} selected={o.selected}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    ) : rows ? (
-      <textarea class="input" id={id} name={name} rows={rows} aria-describedby={describedBy} {...(rest as HTMLAttributes<"textarea">)}>{rest.value}</textarea>
-    ) : (
-      <input class="input" id={id} name={name} type={type} aria-describedby={describedBy} {...rest} />
-    )
-  }
-  {hint && <p class="field-hint" id={`${id}-hint`}>{hint}</p>}
-  <p class="field-error" id={`${id}-error`}></p>
-</div>
+{
+  options ? (
+    <SelectMenu
+      form={form}
+      name={name}
+      label={label}
+      hint={hint}
+      options={options}
+      value={(options.find((o) => o.selected) ?? options[0])?.value}
+      required={Boolean(rest.required)}
+      keepOrder
+      searchable={options.length > 8}
+    />
+  ) : (
+    <div class="field">
+      <label class="field-label" for={id}>{label}</label>
+      {type === "time" ? (
+        <TimeInput id={id} name={name} aria-describedby={describedBy} {...rest} />
+      ) : rows ? (
+        <textarea class="input" id={id} name={name} rows={rows} aria-describedby={describedBy} {...(rest as HTMLAttributes<"textarea">)}>{rest.value}</textarea>
+      ) : (
+        <input class="input" id={id} name={name} type={type} aria-describedby={describedBy} {...rest} />
+      )}
+      {hint && <p class="field-hint" id={`${id}-hint`}>{hint}</p>}
+      <p class="field-error" id={`${id}-error`}></p>
+    </div>
+  )
+}

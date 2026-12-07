@@ -43,6 +43,8 @@ function describe({ kind, data }: Notice) {
       return data.accepted
         ? { title: `${data.person} aceptó tus horas extra`, body: `Ya puedes abrir el turno ${String(data.shift).toLowerCase()} en ${data.branch}` }
         : { title: `${data.person} rechazó tus horas extra`, body: `Turno ${String(data.shift).toLowerCase()} en ${data.branch}` };
+    case "shift_closing":
+      return { title: `Turno ${String(data.shift).toLowerCase()} en ${data.branch}: cierra en 5 minutos`, body: `Hora de cerrar: ${data.end}. Cuenta la caja y ciérralo.` };
     case "shift_overdue":
       return { title: `Turno ${String(data.shift).toLowerCase()} sin cerrar en ${data.branch}`, body: `Debía cerrar a las ${data.end}${data.person ? ` · lo abrió ${data.person}` : ""}` };
     case "stock_request":
@@ -77,9 +79,9 @@ function describe({ kind, data }: Notice) {
     case "category_request":
       return { title: `${data.person} propone la categoría «${data.category}»`, body: "Acéptala o recházala en Por pagar" };
     case "category_answer":
-      return { title: data.approved ? `La dueña aceptó la categoría «${data.category}»` : `La dueña no aceptó la categoría «${data.category}»`, body: data.approved ? "Ya la puedes usar en Por pagar" : "Elige otra de la lista" };
+      return { title: data.approved ? `Quien es titular aceptó la categoría «${data.category}»` : `Quien es titular no aceptó la categoría «${data.category}»`, body: data.approved ? "Ya la puedes usar en Por pagar" : "Elige otra de la lista" };
     case "fixed_change_request":
-      return { title: data.archived ? `La dueña quiere quitar el gasto fijo «${data.concept}»` : `La dueña quiere cambiar el gasto fijo «${data.concept}»`, body: `${data.branch} · Acéptalo o recházalo en Por pagar` };
+      return { title: data.archived ? `Quien es titular quiere quitar el gasto fijo «${data.concept}»` : `Quien es titular quiere cambiar el gasto fijo «${data.concept}»`, body: `${data.branch} · Acéptalo o recházalo en Por pagar` };
     case "fixed_change_answer":
       return { title: data.approved ? `Se aplicó el cambio a «${data.concept}»` : `${data.person} rechazó el cambio a «${data.concept}»`, body: data.approved ? `Lo aceptó todo el equipo de ${data.branch}` : `${data.branch} · El gasto fijo quedó como estaba` };
     case "expense_added":

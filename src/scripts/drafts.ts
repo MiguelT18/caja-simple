@@ -1,7 +1,8 @@
 // Borradores de los formularios de alta en localStorage: lo escrito vuelve al reabrir o recargar y se borra al guardar.
 //   const stop = keepDraft(form, draftKey("product", businessId)) → restaura y guarda en cada cambio
 //   clearDraft(key) al guardar con éxito · hasDraft(key) antes de descartar · confirmDiscard() pide confirmación
-// Nunca se guardan archivos, contraseñas ni campos ocultos.
+// Nunca se guardan archivos, contraseñas ni campos ocultos, salvo el valor de un SelectMenu (`data-select-value`) o
+// de un DatePicker (`data-draft-value`).
 import { confirmDialog } from "./dialogs";
 
 const PREFIX = "draft:";
@@ -14,18 +15,21 @@ export interface DraftField {
   type: string;
   value: string;
   checked?: boolean;
+  dataset?: { selectValue?: string; draftValue?: string };
 }
 
 type Saved = Record<string, string | boolean>;
 
 const SKIP = new Set(["file", "password", "hidden", "submit", "button", "reset", "image"]);
 const isCheck = (f: DraftField) => f.type === "checkbox" || f.type === "radio";
+/** El campo oculto de un SelectMenu o un DatePicker: lo elegido sí es parte del borrador. */
+const isMenu = (f: DraftField) => f.type === "hidden" && (f.dataset?.selectValue !== undefined || f.dataset?.draftValue !== undefined);
 
 /** Clave de cada campo: su id o, sin id, el nombre y su posición entre los del mismo nombre. */
 function keyed<F extends DraftField>(fields: F[]) {
   const seen = new Map<string, number>();
   return fields
-    .filter((f) => f.name && !SKIP.has(f.type))
+    .filter((f) => f.name && (!SKIP.has(f.type) || isMenu(f)))
     .map((f) => {
       const i = seen.get(f.name) ?? 0;
       seen.set(f.name, i + 1);
@@ -87,7 +91,7 @@ const fieldsOf = (form: HTMLFormElement) =>
 /** Restaura el borrador de `key` en el formulario y lo va guardando en cada cambio. Devuelve cómo dejar de guardarlo. */
 export function keepDraft(form: HTMLFormElement, key: string) {
   // Los valores de fábrica (defaultValue), no los de ahora: un form.reset() vuelve a ellos.
-  const initial = snapshotOf(fieldsOf(form).map((f) => ({ id: f.id, name: f.name, type: f.type, value: f.defaultValue ?? "", checked: f.defaultChecked })));
+  const initial = snapshotOf(fieldsOf(form).map((f) => ({ id: f.id, name: f.name, type: f.type, value: f.defaultValue ?? "", checked: f.defaultChecked, dataset: f.dataset })));
   const saved = read(key);
   let restoring = Boolean(saved);
   const save = () => !restoring && write(key, collect(fieldsOf(form), initial));
@@ -102,6 +106,8 @@ export function keepDraft(form: HTMLFormElement, key: string) {
         f.value = String(saved[k]);
         f.dispatchEvent(new Event("input", { bubbles: true }));
         f.dispatchEvent(new Event("change", { bubbles: true }));
+        // SelectMenu.astro muestra lo elegido con select:set; el de React lo toma del change.
+        if (isMenu(f)) f.dispatchEvent(new CustomEvent("select:set", { detail: f.value, bubbles: true }));
       }
       restoring = false;
     });

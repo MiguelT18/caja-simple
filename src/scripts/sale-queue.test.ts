@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { enqueue, flush, queued, type QueuedSale } from "./sale-queue";
+import { enqueue, flush, queued, sendQueued, type QueuedSale } from "./sale-queue";
 
 const store = new Map<string, string>();
 globalThis.localStorage = {
@@ -31,5 +31,15 @@ describe("cola de ventas", () => {
     const tried: string[] = [];
     await flush(async (s) => (tried.push(s.saleId), "ok"));
     expect(tried).toEqual(["c"]);
+  });
+
+  it("dos envíos a la vez mandan cada venta una sola vez y cuentan las rechazadas", async () => {
+    ["a", "b"].forEach((id) => enqueue(sale(id)));
+    const tried: string[] = [];
+    const send = async (s: QueuedSale) => (tried.push(s.saleId), s.saleId === "b" ? { error: "Turno cerrado" } : ("ok" as const));
+    const [first, second] = await Promise.all([sendQueued(send), sendQueued(send)]);
+    expect(tried).toEqual(["a", "b"]);
+    expect(first).toEqual({ sent: 1, failed: 1 });
+    expect(second).toBe(first);
   });
 });

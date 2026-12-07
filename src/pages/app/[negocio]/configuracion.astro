@@ -51,7 +51,7 @@ const logo = (await businessImages(Astro.locals, [business])).get(business.id);
 const kindIcons = { tienda: Store, ropa: Shirt, restaurante: UtensilsCrossed };
 const kindChoices = businessKinds.map((k) => ({ ...k, keywords: k.hint }));
 const catalogLabels = JSON.stringify(Object.fromEntries(businessKinds.map((k) => [k.value, catalogLabel(k.value)])));
-const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y empleados asignados";
+const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equipo";
 ---
 
 <Layout title={`Configuración · ${business.name}`} context={{ membership: ctx.membership }}>
@@ -187,7 +187,7 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y empleado
                       </span>
                       <span class="fact">
                         <Users size={14} stroke-width={1.75} />
-                        {plural(employees, "empleado", "empleados")}
+                        {plural(employees, "persona", "personas")}
                       </span>
                     </span>
                   </span>
@@ -318,7 +318,7 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y empleado
               <div class="row-text">
                 <p class="row-title">{business.name}</p>
                 <p class="row-meta">
-                  Negocio · se borran sus {plural(branchSummary.length, "sucursal", "sucursales")}, el catálogo y todo su historial. Tus empleados pierden el acceso.
+                  Negocio · se borran sus {plural(branchSummary.length, "sucursal", "sucursales")}, el catálogo y todo su historial. Tu equipo pierde el acceso.
                 </p>
               </div>
               <button type="button" class="btn btn-secondary danger-btn" data-open-dialog="delete-business">
@@ -357,7 +357,7 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y empleado
   <Modal
     id="delete-business"
     title={`Eliminar ${business.name}`}
-    description="Se borran todas sus sucursales, el catálogo, las ventas, los gastos y los cierres de caja. Tus empleados pierden el acceso. No se puede deshacer."
+    description="Se borran todas sus sucursales, el catálogo, las ventas, los gastos y los cierres de caja. Tu equipo pierde el acceso. No se puede deshacer."
     action="deleteBusiness"
     submitLabel="Eliminar negocio"
     redirect="/app"

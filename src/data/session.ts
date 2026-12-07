@@ -2,6 +2,7 @@
 // La carga el middleware una vez por petición (locals.session); las páginas la leen con estas funciones.
 import { businessVersion, cached, userVersion } from "@/lib/cache";
 import { today } from "@/lib/dates";
+import type { Tables } from "@/lib/database.types";
 import type { Supabase } from "@/lib/supabase";
 import { EMPLOYEE_COLUMNS, fail, toBranch, toBusiness, toEmployee, toPerson, toShift } from "./mappers";
 import type { Branch, Business, Employee, Notification, Person, Shift } from "./types";
@@ -66,8 +67,9 @@ export async function loadSession(sb: Supabase, userId: string): Promise<Session
     });
   const [{ profile, businesses, employments, affiliate }, inbox, unread] = await Promise.all([
     cached(`s:${userId}`, 600, rows, (r) => [userVersion(userId), ...r.businesses.map((b) => businessVersion(b.id))]),
-    sb.from("notifications").select("*, employee:employees(status), reopen:reopen_requests(status), join:join_requests(status), stock:stock_requests(status), extra:extra_shift_requests(status), delivery:stock_deliveries(status)").order("created_at", { ascending: false }).limit(60),
-    sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+    // La campana: lo que no se quitó. Lo quitado sigue en la Bandeja (src/data/inbox.ts).
+    sb.from("notifications").select(NOTIFICATION_SELECT).is("dismissed_at", null).order("created_at", { ascending: false }).limit(60),
+    sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null).is("dismissed_at", null),
   ]);
   fail(inbox.error);
   fail(unread.error);
@@ -94,11 +96,31 @@ export async function loadSession(sb: Supabase, userId: string): Promise<Session
   });
   // Primero los negocios propios, después donde trabaja.
   memberships.sort((a, b) => (a.role === b.role ? 0 : a.role === "dueño" ? -1 : 1));
+  const notifications = toNotifications(inbox.data ?? [], memberships);
+  // Una sesión cacheada de antes de los afiliados no trae el campo.
+  return { user: toPerson(profile), memberships, notifications, unread: unread.count ?? 0, affiliate: affiliate ?? null };
+}
+
+/** Columnas de un aviso y el estado de lo que responde (para saber si sigue pendiente). La usan la campana y la Bandeja. */
+export const NOTIFICATION_SELECT =
+  "*, employee:employees(status), reopen:reopen_requests(status), join:join_requests(status), stock:stock_requests(status), extra:extra_shift_requests(status), delivery:stock_deliveries(status)";
+
+type NotificationRow = Tables<"notifications"> & {
+  employee: { status: string } | null;
+  reopen: { status: string } | null;
+  join: { status: string } | null;
+  stock: { status: string } | null;
+  extra: { status: string } | null;
+  delivery: { status: string } | null;
+};
+
+/** Filas de `notifications` (con NOTIFICATION_SELECT) → avisos, con su sucursal si la ves. */
+export function toNotifications(rows: NotificationRow[], memberships: Membership[]): Notification[] {
   // Los avisos guardan el nombre de la sucursal, no su id: se busca entre las que ves en ese negocio.
   // shortcut: si la sucursal cambió de nombre después del aviso, ese aviso lleva al negocio; guardar branch_id en notifications si molesta.
   const branchOf = (businessId: string | null, name: unknown) =>
     typeof name === "string" ? memberships.find((m) => m.business.id === businessId)?.branches.find((b) => b.name === name)?.id : undefined;
-  const notifications = (inbox.data ?? []).map(
+  return rows.map(
     (n) =>
       ({
         id: n.id,
@@ -107,6 +129,7 @@ export async function loadSession(sb: Supabase, userId: string): Promise<Session
         branchId: branchOf(n.business_id, (n.data as { branch?: unknown } | null)?.branch),
         createdAt: n.created_at,
         read: n.read_at !== null,
+        starred: n.starred_at !== null,
         data: n.data,
         employeeId: n.employee_id ?? undefined,
         requestId: n.reopen_request_id ?? n.extra_request_id ?? n.join_request_id ?? n.stock_request_id ?? n.stock_delivery_id ?? undefined,
@@ -115,17 +138,15 @@ export async function loadSession(sb: Supabase, userId: string): Promise<Session
             ? n.reopen?.status === "pendiente"
             : n.kind === "extra_shift_request"
               ? n.extra?.status === "pendiente"
-            : n.kind === "join_request"
-              ? n.join?.status === "pendiente"
-              : n.kind === "stock_request"
-                ? n.stock?.status === "pendiente"
-                : n.kind === "stock_delivery"
-                  ? n.delivery?.status === "pendiente"
-              : n.employee?.status === "invitado",
+              : n.kind === "join_request"
+                ? n.join?.status === "pendiente"
+                : n.kind === "stock_request"
+                  ? n.stock?.status === "pendiente"
+                  : n.kind === "stock_delivery"
+                    ? n.delivery?.status === "pendiente"
+                    : n.employee?.status === "invitado",
       }) as unknown as Notification,
   );
-  // Una sesión cacheada de antes de los afiliados no trae el campo.
-  return { user: toPerson(profile), memberships, notifications, unread: unread.count ?? 0, affiliate: affiliate ?? null };
 }
 
 const session = (locals: Locals) => {
@@ -141,7 +162,7 @@ export const membership = (locals: Locals, businessSlug: string) => myBusinesses
 
 /** Para /app/cuenta: el perfil, si tiene la verificación en dos pasos activa y si entra con contraseña o solo con Google. */
 export async function accountSettings(locals: Locals) {
-  const [{ data: factors }, { data: user }] = await Promise.all([locals.supabase.auth.mfa.listFactors(), locals.supabase.auth.getUser()]);
+  const [{ data: factors }, { data: hasPassword }] = await Promise.all([locals.supabase.auth.mfa.listFactors(), locals.supabase.rpc("has_password")]);
   // Donde trabaja como empleada: puede cambiar su turno entre los vigentes de su sucursal.
   const jobs = myBusinesses(locals).filter((m) => m.role === "empleado" && m.employee && m.branches[0]);
   const { data: shiftRows } = jobs.length
@@ -156,6 +177,6 @@ export async function accountSettings(locals: Locals) {
       shifts: (shiftRows ?? []).filter((s) => s.branch_id === m.branches[0].id).map(toShift),
     })),
     totpFactorId: factors?.totp[0]?.id,
-    hasPassword: user.user?.identities?.some((i) => i.provider === "email") ?? false,
+    hasPassword: hasPassword ?? false,
   };
 }

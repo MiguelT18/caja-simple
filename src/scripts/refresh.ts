@@ -4,6 +4,7 @@
 // Los scripts que se atan a elementos al cargar escuchan «regions:swapped» para volver a atarse a las regiones nuevas.
 // La app navega con el ClientRouter de Astro (Layout.astro): onPage() y onRegions() corren en cada página, no solo en la primera.
 import { navigate } from "astro:transitions/client";
+import { reportOffline } from "./sale-sync";
 
 // Mientras se navega a otra página, actualizar esta no tiene sentido: <main> ya puede ser el esqueleto y, sin regiones,
 // el respaldo de recargar devolvía a la página que se estaba dejando.
@@ -33,7 +34,8 @@ export async function refreshRegions(names?: string[], url = location.href, { ke
     const response = await fetch(url, { headers: { accept: "text/html" } });
     if (!response.ok) throw new Error(String(response.status));
     fresh = new DOMParser().parseFromString(await response.text(), "text/html");
-  } catch {
+  } catch (e) {
+    if (e instanceof TypeError) reportOffline(); // fetch sin red (un 500 llega como Error con el estado)
     return fallback();
   }
   // Se navegó a otra página mientras llegaba esta: lo que trajo ya no corresponde.

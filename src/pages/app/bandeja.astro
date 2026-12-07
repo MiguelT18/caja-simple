@@ -1,0 +1,843 @@
+---
+// Bandeja: todos los avisos de la persona de los últimos 90 días (los destacados y los pendientes, siempre), también
+// los que quitó de la campana. Categorías, buscar, no leídos, destacados, por negocio y acciones sobre varios a la vez.
+// Los filtros van en la URL y cambian solo la lista y los contadores (refreshRegions); «Cargar más» (y el scroll)
+// trae los siguientes 50. Ver src/data/inbox.ts.
+import { Bot, Check, Clock, Inbox, Package, Search, Sparkles, Star, Users } from "@lucide/astro";
+import PageHeader from "@/components/PageHeader.astro";
+import Checkbox from "@/components/app/Checkbox.astro";
+import FormInput from "@/components/app/FormInput.astro";
+import SelectMenu from "@/components/app/SelectMenu.astro";
+import { describe } from "@/components/notifications/describe";
+import NoticeActions from "@/components/notifications/NoticeActions.astro";
+import NoticeArt from "@/components/notifications/NoticeArt.astro";
+import Layout from "@/layouts/Layout.astro";
+import { brandColor } from "@/data/brand";
+import { branchColor, branchImages, businessImages, inboxCounts, inboxPage, myBusinesses, notificationHref } from "@/data/queries";
+import { addDays, clock, dayOf, longDate, today } from "@/lib/dates";
+import { CATEGORIES, isCategory, type CategoryId } from "@/lib/notifications";
+
+const params = Astro.url.searchParams;
+const category = isCategory(params.get("c")) ? (params.get("c") as CategoryId) : undefined;
+const query = (params.get("q") ?? "").slice(0, 80);
+const unread = params.has("no-leidos");
+const starred = params.has("destacados");
+const memberships = myBusinesses(Astro.locals);
+const businessId = memberships.some((m) => m.business.id === params.get("negocio")) ? params.get("negocio")! : undefined;
+
+const [{ notifications, next }, counts] = await Promise.all([
+  inboxPage(Astro.locals, { category, query, unread, starred, businessId, after: params.get("desde") ?? undefined }),
+  inboxCounts(Astro.locals),
+]);
+
+// Fotos solo de los negocios y las sucursales que aparecen en esta página de avisos.
+const shownBusinesses = memberships.filter((m) => notifications.some((n) => n.businessId === m.business.id));
+const shownBranches = shownBusinesses.flatMap((m) => m.branches).filter((b) => notifications.some((n) => n.branchId === b.id));
+const [businessPhotos, branchPhotos] = await Promise.all([
+  businessImages(Astro.locals, shownBusinesses.map((m) => m.business)),
+  branchImages(Astro.locals, { branches: shownBranches }),
+]);
+
+/** El negocio y la sucursal de un aviso, con su foto o su color. */
+const ownerOf = (n: (typeof notifications)[number]) => {
+  const m = memberships.find((x) => x.business.id === n.businessId);
+  if (!m) return {};
+  const b = m.branches.find((x) => x.id === n.branchId);
+  return {
+    business: { name: m.business.name, color: brandColor(m.business.color), photo: businessPhotos.get(m.business.id) },
+    branch: b && { name: b.name, color: branchColor(m, b.id), photo: branchPhotos.get(b.id) },
+  };
+};
+
+/** La URL de la Bandeja con estos filtros cambiados (los demás se conservan). */
+const withParams = (changes: Record<string, string | undefined>) => {
+  const url = new URL(Astro.url);
+  url.searchParams.delete("desde");
+  for (const [key, value] of Object.entries(changes)) value === undefined ? url.searchParams.delete(key) : url.searchParams.set(key, value);
+  return `${url.pathname}${url.search}`;
+};
+const filtered = Boolean(query || unread || starred || businessId);
+const businessOptions = [{ value: "", label: "Todos tus negocios" }, ...memberships.map((m) => ({ value: m.business.id, label: m.business.name }))];
+const ICONS: Record<CategoryId | "todo", typeof Inbox> = { todo: Inbox, turnos: Clock, inventario: Package, equipo: Users, plan: Sparkles, asistente: Bot };
+const cats = [{ id: undefined, label: "Todo", count: counts.all }, ...CATEGORIES.map((c) => ({ id: c.id, label: c.label, count: counts[c.id] }))];
+const EmptyIcon = ICONS[category ?? "todo"];
+
+// Agrupados por día: «Hoy», «Ayer» o la fecha. Con «Cargar más», el script no repite el día que ya está.
+const now = today();
+const dayLabel = (day: string) => (day === now ? "Hoy" : day === addDays(now, -1) ? "Ayer" : longDate(day));
+const days = notifications.reduce<{ day: string; items: typeof notifications }[]>((acc, n) => {
+  const day = dayOf(n.createdAt);
+  if (acc.at(-1)?.day === day) acc.at(-1)!.items.push(n);
+  else acc.push({ day, items: [n] });
+  return acc;
+}, []);
+---
+
+<Layout title="Bandeja">
+  <PageHeader title="Bandeja" compact description="Tus avisos de los últimos 90 días. Lo que quitas de la campana sigue aquí; lo destacado se guarda siempre." />
+
+  <div class="inbox">
+    <nav class="inbox-cats" aria-label="Categorías de avisos" data-region="inbox-counts">
+      {
+        cats.map((c) => {
+          const Icon = ICONS[c.id ?? "todo"];
+          return (
+            <a class="cat" href={withParams({ c: c.id })} aria-current={c.id === category ? "page" : undefined} data-cat={c.id ?? ""}>
+              <Icon size={18} stroke-width={1.75} aria-hidden="true" />
+              <span class="cat-label">{c.label}</span>
+              {c.count > 0 && (
+                <span class="cat-count num">
+                  {c.count}
+                  <span class="sr-only"> sin leer</span>
+                </span>
+              )}
+            </a>
+          );
+        })
+      }
+    </nav>
+
+    <div class="inbox-main">
+      <form class="inbox-filters" method="get" action="/app/bandeja" role="search" aria-label="Filtrar avisos" data-inbox-filters>
+        <div class="search">
+          <FormInput form="inbox" name="q" type="search" label="Buscar" value={query} placeholder="Sucursal, persona o producto" maxlength={80} autocomplete="off" />
+          <Search class="search-icon" size={18} stroke-width={1.75} aria-hidden="true" />
+        </div>
+        {
+          memberships.length > 1 && (
+            <SelectMenu form="inbox" name="negocio" label="Negocio" options={businessOptions} value={businessId ?? ""} keepOrder searchable={false} noun="negocios" />
+          )
+        }
+        <div class="chips" role="group" aria-label="Mostrar solo">
+          <button type="button" class="chip" aria-pressed={unread ? "true" : "false"} data-toggle="no-leidos">
+            <Check class="chip-check" size={16} stroke-width={2} aria-hidden="true" />
+            No leídos
+          </button>
+          <button type="button" class="chip" aria-pressed={starred ? "true" : "false"} data-toggle="destacados">
+            <Check class="chip-check" size={16} stroke-width={2} aria-hidden="true" />
+            Destacados
+          </button>
+        </div>
+      </form>
+
+      <div class="inbox-results" data-region="inbox">
+        {
+          notifications.length === 0 ? (
+            <div class="card inbox-empty">
+              <EmptyIcon size={24} stroke-width={1.75} aria-hidden="true" />
+              <p>{query ? `Nada coincide con «${query}».` : filtered || category ? "No hay avisos con estos filtros." : "No tienes avisos todavía. Aquí quedan todos los que te lleguen."}</p>
+              {(filtered || category) && (
+                <a class="btn btn-secondary" href="/app/bandeja" data-cat="">
+                  Ver todos
+                </a>
+              )}
+            </div>
+          ) : (
+            <>
+              <div class="inbox-bar" data-inbox-bar>
+                <Checkbox id="inbox-all" label="Seleccionar todos:" hideLabel data-select-all />
+                {/* El texto de la barra también es etiqueta de la casilla: tocarlo marca o desmarca todos. */}
+                <label class="bar-status" for="inbox-all" aria-live="polite" data-bar-status data-label={CATEGORIES.find((c) => c.id === category)?.label ?? "Todos tus avisos"}>
+                  {CATEGORIES.find((c) => c.id === category)?.label ?? "Todos tus avisos"}
+                </label>
+                <div class="bar-actions" data-bar-actions hidden>
+                  <button type="button" class="btn btn-secondary btn-sm" data-bulk="read">Marcar leídos</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-bulk="unread">Marcar no leídos</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-bulk="star">Destacar</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-bulk="unstar">Quitar destacado</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-bulk="delete">Borrar</button>
+                </div>
+              </div>
+              <ul class="inbox-list" role="list" data-inbox-list>
+                {days.map(({ day, items }) => (
+                  <>
+                    <li class="day" data-day={day}>
+                      <h2>{dayLabel(day)}</h2>
+                    </li>
+                    {items.map((n) => {
+                      const { icon, title, detail, tone } = describe(n);
+                      const href = notificationHref(n, memberships);
+                      const { business, branch } = ownerOf(n);
+                      return (
+                        <li class:list={["row", { unread: !n.read }]} data-id={n.id} data-pending={"pending" in n && n.pending ? "" : undefined}>
+                          <Checkbox name="id" value={n.id} label={`Seleccionar: ${title}`} hideLabel data-row-check />
+                          <button type="button" class="icon-btn star" aria-pressed={n.starred ? "true" : "false"} aria-label={`Destacar: ${title}`} title={n.starred ? "Quitar destacado" : "Destacar"} data-star>
+                            <Star size={18} stroke-width={1.75} />
+                          </button>
+                          <NoticeArt business={business} branch={branch} icon={icon} tone={tone} />
+                          <div class="row-body">
+                            <p class="row-line">
+                              <span class="row-title">
+                                {!n.read && <span class="row-dot" aria-hidden="true" />}
+                                {!n.read && <span class="sr-only">Sin leer: </span>}
+                                {href ? (
+                                  <a class="row-go" href={href}>
+                                    {title}
+                                  </a>
+                                ) : (
+                                  title
+                                )}
+                              </span>
+                              {detail && <span class="row-detail">{detail}</span>}
+                            </p>
+                            {business && (
+                              <p class="row-meta">
+                                {business.name}
+                                {branch && ` · ${branch.name}`}
+                              </p>
+                            )}
+                            <NoticeActions notice={n} />
+                          </div>
+                          <time class="row-time num" datetime={n.createdAt}>
+                            {clock(n.createdAt)}
+                          </time>
+                        </li>
+                      );
+                    })}
+                  </>
+                ))}
+              </ul>
+            </>
+          )
+        }
+        {
+          next && (
+            <a class="btn btn-secondary inbox-more" href={withParams({ desde: next })} data-inbox-more>
+              Cargar más
+            </a>
+          )
+        }
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import { actions } from "astro:actions";
+  import { confirmDialog, toast } from "@/scripts/dialogs";
+  import { onPage, onRegions, refreshRegions } from "@/scripts/refresh";
+
+  type Bulk = "read" | "unread" | "star" | "unstar" | "delete";
+  const DONE: Record<Bulk, (n: number) => string> = {
+    read: (n) => (n === 1 ? "Aviso marcado como leído." : `${n} avisos marcados como leídos.`),
+    unread: (n) => (n === 1 ? "Aviso marcado como no leído." : `${n} avisos marcados como no leídos.`),
+    star: (n) => (n === 1 ? "Aviso destacado." : `${n} avisos destacados.`),
+    unstar: (n) => (n === 1 ? "Ya no está destacado." : `${n} avisos sin destacar.`),
+    delete: (n) => (n === 1 ? "Aviso borrado." : `${n} avisos borrados.`),
+  };
+
+  const call = (kind: Bulk, ids: string[]) => {
+    const form = new FormData();
+    ids.forEach((id) => form.append("id", id));
+    if (kind === "star" || kind === "unstar") form.set("starred", String(kind === "star"));
+    const run =
+      kind === "read"
+        ? actions.markNotificationsRead(form)
+        : kind === "unread"
+          ? actions.markNotificationsUnread(form)
+          : kind === "delete"
+            ? actions.deleteNotifications(form)
+            : actions.starNotifications(form);
+    return run.catch(() => ({ data: undefined, error: new Error("offline") }));
+  };
+
+  // «Cargar más» se carga solo al llegar al final (el botón queda para teclado). Se vuelve a mirar con cada región nueva.
+  let moreObserver: IntersectionObserver | undefined;
+  onRegions(() => {
+    moreObserver?.disconnect();
+    const more = document.querySelector<HTMLAnchorElement>(".inbox [data-inbox-more]");
+    if (!more) return;
+    moreObserver = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && more.click()));
+    moreObserver.observe(more);
+  });
+
+  onPage((signal) => {
+    const root = document.querySelector<HTMLElement>(".inbox");
+    if (!root) return;
+    signal.addEventListener("abort", () => moreObserver?.disconnect());
+    const filters = root.querySelector<HTMLFormElement>("[data-inbox-filters]")!;
+    const search = filters.querySelector<HTMLInputElement>("input[name=q]")!;
+    const checks = () => [...root.querySelectorAll<HTMLInputElement>("[data-row-check]")];
+    const chosen = () => checks().filter((c) => c.checked);
+
+    /** La barra: «3 seleccionados» y sus acciones, o el nombre de la categoría. Se busca cada vez: la región cambia. */
+    const sync = () => {
+      const all = root.querySelector<HTMLInputElement>("[data-select-all]");
+      const status = root.querySelector<HTMLElement>("[data-bar-status]");
+      const bar = root.querySelector<HTMLElement>("[data-bar-actions]");
+      if (!all || !status || !bar) return;
+      const picked = chosen().length;
+      const total = checks().length;
+      all.checked = picked > 0 && picked === total;
+      all.indeterminate = picked > 0 && picked < total;
+      bar.hidden = picked === 0;
+      status.textContent = picked ? `${picked} ${picked === 1 ? "seleccionado" : "seleccionados"}` : status.dataset.label!;
+    };
+    document.addEventListener("regions:swapped", sync, { signal });
+
+    // Filtrar sin recargar: la URL cambia primero (sin sumar al historial) y solo se piden la lista y los contadores.
+    // Si llega tarde la respuesta de un filtro anterior, refreshRegions la descarta (la URL ya no es la misma).
+    async function applyFilters(changes: Record<string, string | undefined>) {
+      const url = new URL(location.href);
+      url.searchParams.delete("desde");
+      for (const [key, value] of Object.entries(changes)) value ? url.searchParams.set(key, value) : url.searchParams.delete(key);
+      if (url.href === location.href) return;
+      history.replaceState(history.state, "", url);
+      const results = root!.querySelector<HTMLElement>("[data-region=inbox]");
+      results?.setAttribute("aria-busy", "true");
+      await refreshRegions(["inbox", "inbox-counts"], url.href);
+      root!.querySelector("[data-region=inbox]")?.removeAttribute("aria-busy");
+    }
+
+    let typing: ReturnType<typeof setTimeout> | undefined;
+    search.addEventListener(
+      "input",
+      () => {
+        clearTimeout(typing);
+        typing = setTimeout(() => applyFilters({ q: search.value.trim() }), 350);
+      },
+      { signal },
+    );
+    filters.addEventListener(
+      "submit",
+      (event) => {
+        event.preventDefault();
+        clearTimeout(typing);
+        applyFilters({ q: search.value.trim() });
+      },
+      { signal },
+    );
+    // El negocio (SelectMenu escribe en su input oculto y avisa con «change»).
+    filters.addEventListener(
+      "change",
+      (event) => {
+        const target = event.target as HTMLInputElement;
+        if (target.name === "negocio") applyFilters({ negocio: target.value });
+      },
+      { signal },
+    );
+
+    root.addEventListener(
+      "change",
+      (event) => {
+        const target = event.target as HTMLInputElement;
+        if (target.matches("[data-select-all]")) checks().forEach((c) => (c.checked = target.checked));
+        if (target.matches("[data-select-all], [data-row-check]")) sync();
+      },
+      { signal },
+    );
+
+    root.addEventListener(
+      "click",
+      async (event) => {
+        const target = event.target as Element;
+
+        // Los chips «No leídos» y «Destacados»: cambian al instante y filtran.
+        const chip = target.closest<HTMLButtonElement>("[data-toggle]");
+        if (chip) {
+          const on = chip.getAttribute("aria-pressed") !== "true";
+          chip.setAttribute("aria-pressed", String(on));
+          return applyFilters({ [chip.dataset.toggle!]: on ? "1" : undefined });
+        }
+
+        // Las categorías (y «Ver todos»): enlaces de verdad; con JS, solo cambia la lista.
+        const cat = target.closest<HTMLAnchorElement>("a[data-cat]");
+        if (cat && !(event as MouseEvent).metaKey && !(event as MouseEvent).ctrlKey) {
+          event.preventDefault();
+          if (cat.closest(".inbox-empty")) {
+            search.value = "";
+            root!.querySelectorAll("[data-toggle]").forEach((c) => c.setAttribute("aria-pressed", "false"));
+            return applyFilters({ c: undefined, q: undefined, "no-leidos": undefined, destacados: undefined, negocio: undefined });
+          }
+          return applyFilters({ c: cat.dataset.cat || undefined });
+        }
+
+        // Abrir un aviso lo marca como leído (sin esperar: la navegación sigue).
+        const go = target.closest<HTMLAnchorElement>(".row-go");
+        if (go) {
+          const row = go.closest<HTMLElement>(".row")!;
+          if (row.classList.contains("unread")) call("read", [row.dataset.id!]);
+          return;
+        }
+
+        // La estrella: cambia al instante y se guarda detrás.
+        const star = target.closest<HTMLButtonElement>("[data-star]");
+        if (star) {
+          const on = star.getAttribute("aria-pressed") !== "true";
+          star.setAttribute("aria-pressed", String(on));
+          star.title = on ? "Quitar destacado" : "Destacar";
+          const { error } = await call(on ? "star" : "unstar", [star.closest<HTMLElement>(".row")!.dataset.id!]);
+          if (error) {
+            star.setAttribute("aria-pressed", String(!on));
+            toast("No se pudo guardar. Revisa tu conexión e intenta de nuevo.", "error");
+          }
+          return;
+        }
+
+        const button = target.closest<HTMLButtonElement>("[data-bulk]");
+        if (button) {
+          const kind = button.dataset.bulk as Bulk;
+          const ids = chosen().map((c) => c.value);
+          if (!ids.length) return;
+          if (kind === "delete") {
+            const pending = chosen().filter((c) => c.closest<HTMLElement>(".row")!.hasAttribute("data-pending")).length;
+            const ok = await confirmDialog(
+              `Se borran para siempre de tu Bandeja.${pending ? " Los que esperan tu respuesta (invitaciones, pedidos) se quedan." : ""}`,
+              { title: ids.length === 1 ? "¿Borrar el aviso?" : `¿Borrar ${ids.length} avisos?`, confirmLabel: "Borrar", danger: true },
+            );
+            if (!ok) return;
+          }
+          button.disabled = true;
+          const { data, error } = await call(kind, ids);
+          button.disabled = false;
+          if (error) return toast("No se pudo guardar el cambio. Revisa tu conexión e intenta de nuevo.", "error");
+          const kept = kind === "delete" ? Number((data as { kept?: number } | undefined)?.kept ?? 0) : 0;
+          toast(DONE[kind](ids.length - kept) + (kept ? ` ${kept} quedaron porque esperan tu respuesta.` : ""), "success");
+          // La campana también cambia (no leídos, quitados que vuelven).
+          await refreshRegions(["inbox", "inbox-counts", "bell"]);
+          return;
+        }
+
+        // «Cargar más»: trae la página siguiente y la suma a la lista, sin salir de aquí.
+        const more = target.closest<HTMLAnchorElement>("[data-inbox-more]");
+        if (more) {
+          event.preventDefault();
+          await loadMore(more);
+        }
+      },
+      { signal },
+    );
+
+    async function loadMore(more: HTMLAnchorElement) {
+      if (more.dataset.loading) return;
+      more.dataset.loading = "true";
+      more.textContent = "Cargando…";
+      try {
+        const html = await fetch(more.href, { headers: { accept: "text/html" }, signal }).then((r) => r.text());
+        const fresh = new DOMParser().parseFromString(html, "text/html");
+        const list = root!.querySelector("[data-inbox-list]");
+        const items = [...fresh.querySelectorAll<HTMLElement>("[data-inbox-list] > li")];
+        // El primer día de la página nueva puede ser el último que ya se ve: no se repite su título.
+        const lastDay = [...(list?.querySelectorAll<HTMLElement>("li.day") ?? [])].at(-1)?.dataset.day;
+        if (items[0]?.dataset.day && items[0].dataset.day === lastDay) items.shift();
+        list?.append(...items);
+        const nextMore = fresh.querySelector<HTMLAnchorElement>("[data-inbox-more]");
+        if (nextMore) {
+          more.href = nextMore.href;
+          more.textContent = "Cargar más";
+          delete more.dataset.loading;
+        } else more.remove();
+        sync();
+      } catch {
+        delete more.dataset.loading;
+        more.textContent = "Cargar más";
+        if (!signal.aborted) toast("No se pudieron cargar más avisos. Revisa tu conexión.", "error");
+      }
+    }
+
+    sync();
+  });
+</script>
+
+<style>
+  .inbox {
+    display: grid;
+    gap: 1rem;
+  }
+
+  @media (min-width: 64rem) {
+    .inbox {
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      align-items: start;
+      gap: 1.5rem;
+    }
+  }
+
+  /* Categorías: riel fijo en escritorio; fila de chips con scroll en el celular. */
+  .inbox-cats {
+    display: flex;
+    gap: 0.375rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin-inline: -0.25rem;
+    padding: 0 0.25rem 0.25rem;
+  }
+
+  @media (min-width: 64rem) {
+    .inbox-cats {
+      position: sticky;
+      top: 1rem;
+      flex-direction: column;
+      gap: 0.125rem;
+      overflow: visible;
+    }
+  }
+
+  /* position: el «sin leer» oculto (sr-only, absoluto) queda dentro del carrusel; si no, estira la página a lo ancho. */
+  .cat {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    border-radius: 999px;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .cat-label {
+    flex: 1;
+    color: var(--color-text);
+  }
+
+  .cat:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .cat[aria-current="page"] {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+
+  .cat[aria-current="page"] .cat-label {
+    color: var(--color-primary);
+  }
+
+  .cat-count {
+    min-width: 1.5rem;
+    padding: 0.0625rem 0.4375rem;
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+
+  .inbox-main {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .inbox-filters {
+    display: grid;
+    gap: 0.5rem 0.75rem;
+    align-items: end;
+  }
+
+  @media (min-width: 40rem) {
+    .inbox-filters {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .inbox-filters:has(.select-menu) {
+      grid-template-columns: minmax(0, 1fr) minmax(11rem, 15rem) auto;
+    }
+  }
+
+  /* La lupa dentro del campo, a la izquierda (el campo mide 2.75rem: centrada en él). */
+  .search {
+    position: relative;
+  }
+
+  .search :global(.input) {
+    padding-left: 2.5rem;
+  }
+
+  .search :global(.search-icon) {
+    position: absolute;
+    bottom: calc(1.375rem - 9px);
+    left: 0.875rem;
+    color: var(--color-text-muted);
+    pointer-events: none;
+  }
+
+  .search:has(.field-error:not(:empty)) :global(.search-icon) {
+    display: none;
+  }
+
+  .chips {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--color-input-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .chip:hover {
+    background: var(--color-surface-hover);
+  }
+
+  /* Activo: relleno y con la marca (no solo el color). */
+  .chip :global(.chip-check) {
+    display: none;
+  }
+
+  .chip[aria-pressed="true"] {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+
+  .chip[aria-pressed="true"] :global(.chip-check) {
+    display: block;
+  }
+
+  .inbox-results {
+    display: grid;
+    min-width: 0;
+    transition: opacity 150ms;
+  }
+
+  .inbox-results[aria-busy="true"] {
+    opacity: 0.55;
+  }
+
+  /* La barra de selección queda a la vista al bajar por la lista. */
+  .inbox-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 0.25rem 0.25rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .bar-status {
+    flex: 1;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    cursor: pointer;
+    user-select: none;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .bar-actions[hidden] {
+    display: none;
+  }
+
+  .btn-sm {
+    min-height: 2.25rem;
+    padding-inline: 0.75rem;
+    font-size: var(--text-sm);
+  }
+
+  .inbox-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .day h2 {
+    margin: 0;
+    padding: 1rem 0.5rem 0.375rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--font-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0 0.25rem;
+    padding: 0.375rem 0.5rem 0.375rem 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .row:hover {
+    background: var(--color-surface-muted);
+  }
+
+  .row.unread {
+    background: color-mix(in oklab, var(--color-primary-soft) 45%, transparent);
+  }
+
+  .row:has(:checked) {
+    background: var(--color-primary-soft);
+  }
+
+  .star {
+    color: var(--color-text-muted);
+  }
+
+  .star[aria-pressed="true"] {
+    color: var(--color-warning);
+  }
+
+  .star[aria-pressed="true"] :global(svg) {
+    fill: currentColor;
+  }
+
+  .row > :global(.art) {
+    margin: 0.125rem 0.5rem 0 0.125rem;
+  }
+
+  /* minmax(0, 1fr): la columna no crece con el texto de una línea (si no, la fila se desborda y tapa la hora). */
+  .row-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+    min-width: 0;
+    padding-top: 0.25rem;
+  }
+
+  .row-body p {
+    margin: 0;
+  }
+
+  /* En el celular, título y detalle en líneas separadas y completos. */
+  .row-line {
+    display: grid;
+    gap: 0.0625rem;
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  /* En escritorio, una sola línea como en un correo: el título y, en gris, el detalle recortado. */
+  @media (min-width: 48rem) {
+    .row-line {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      overflow-wrap: normal;
+    }
+
+    /* min-width: 0 en los dos: sin eso, un texto largo no se recorta y empuja la fila (y se monta sobre la hora). */
+    .row-title {
+      flex-shrink: 0;
+      min-width: 0;
+      max-width: 70%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .row-detail {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .row-title {
+    color: var(--color-text);
+  }
+
+  /* Sin leer: en negrita y con el punto (no solo el fondo). */
+  .unread .row-title {
+    font-weight: var(--font-bold);
+  }
+
+  .row-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.375rem;
+    border-radius: 999px;
+    background: var(--color-primary);
+    vertical-align: 0.0625rem;
+  }
+
+  .row-go {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* El enlace cubre la fila; la casilla, la estrella y los botones del aviso quedan encima. */
+  .row-go::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .row-go:hover {
+    text-decoration: underline;
+  }
+
+  .row :global(.checkbox),
+  .star {
+    position: relative;
+    z-index: 1;
+  }
+
+  .row-detail,
+  .row-meta,
+  .row-time {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .row-meta {
+    font-size: var(--text-xs);
+  }
+
+  .row-time {
+    padding-top: 0.25rem;
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
+  .unread .row-time {
+    color: var(--color-text);
+    font-weight: var(--font-semibold);
+  }
+
+  .inbox-empty {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 2rem 1rem;
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .inbox-empty p {
+    margin: 0;
+  }
+
+  .inbox-more {
+    justify-self: center;
+    margin-top: 0.75rem;
+  }
+</style>

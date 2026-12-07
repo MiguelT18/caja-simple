@@ -12,6 +12,12 @@
 // empieza con lo escrito. Mismo patrón de lista que PeopleSuggest: popover fijo, debajo del campo o arriba si no cabe.
 // Con `group` en las opciones, la lista va por grupos con su título (p. ej. los turnos de cada sucursal) y conserva su
 // orden al filtrar. Desde código: `input[name].dispatchEvent(new CustomEvent("select:set", { detail: valor, bubbles: true }))`.
+// Con `scope` en las opciones, el código acota la lista: `menu.dataset.scope = "x"` deja solo las de scope "x" (p. ej.
+// los turnos de la sucursal elegida en otro campo) y `menu.dataset.scopeEmpty` es el aviso si no queda ninguna.
+// Con pocas opciones, `searchable={false}` quita el buscador: el foco va a la lista y se elige con las flechas.
+// Con `allowCustom`, lo escrito en el buscador también se puede usar tal cual («Usar "…"»), como una categoría nueva.
+// Opciones que cambian en el navegador (lista sin grupos): `input[name].dispatchEvent(new CustomEvent("select:options",
+// { detail: [{ value, label }], bubbles: true }))` rehace la lista y conserva lo elegido si sigue (si no, la primera).
 import { ChevronDown, Search } from "@lucide/astro";
 
 export interface SelectMenuOption {
@@ -21,6 +27,8 @@ export interface SelectMenuOption {
   keywords?: string;
   /** Título del grupo al que pertenece (las opciones de un grupo van juntas). */
   group?: string;
+  /** A qué pertenece (p. ej. la sucursal de un turno): con `data-scope` en el menú, solo se ven las de ese valor. */
+  scope?: string;
   [key: string]: unknown;
 }
 
@@ -39,6 +47,14 @@ interface Props {
   requiredMessage?: string;
   /** Respeta el orden dado (día, semana, mes) en vez del alfabético. */
   keepOrder?: boolean;
+  /** Buscador arriba de la lista (por defecto). Sin él, para listas cortas como sucursales o turnos. */
+  searchable?: boolean;
+  /** Ayuda debajo del campo, como en FormInput. */
+  hint?: string;
+  /** Además de elegir, se puede usar lo escrito (siempre con buscador). */
+  allowCustom?: boolean;
+  /** Largo máximo de lo escrito con `allowCustom`. */
+  maxLength?: number;
 }
 
 const {
@@ -53,7 +69,12 @@ const {
   required = false,
   requiredMessage = "Elige una opción.",
   keepOrder = false,
+  searchable: wantsSearch = true,
+  hint,
+  allowCustom = false,
+  maxLength,
 } = Astro.props;
+const searchable = wantsSearch || allowCustom;
 
 const id = `${form}-${name}`;
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -66,14 +87,17 @@ const rows = await Promise.all(
   })),
 );
 const chosen = rows.find((o) => o.value === value);
+// Un valor escrito antes (con allowCustom) que no está entre las opciones se muestra tal cual.
+const typedValue = !chosen && allowCustom && value ? value : null;
+const current = chosen?.value ?? typedValue ?? "";
 // Grupos en el orden en que aparecen; sin `group`, uno solo sin título.
 const groups = [...new Set(rows.map((o) => o.group ?? ""))].map((title, i) => ({ title, id: `${id}-group-${i}`, rows: rows.filter((o) => (o.group ?? "") === title) }));
 const grouped = groups.some((g) => g.title);
 ---
 
-<div class="field select-menu" data-select-menu data-required-message={required ? requiredMessage : undefined} data-noun={noun}>
+<div class="field select-menu" data-select-menu data-initial={current} data-allow-custom={allowCustom ? "" : undefined} data-required-message={required ? requiredMessage : undefined} data-noun={noun}>
   <span class="field-label" id={`${id}-label`}>{label}</span>
-  <input type="hidden" name={name} value={chosen?.value ?? ""} data-select-value />
+  <input type="hidden" name={name} value={current} data-select-value />
   <button
     type="button"
     class="input select-trigger"
@@ -82,37 +106,41 @@ const grouped = groups.some((g) => g.title);
     aria-expanded="false"
     aria-controls={`${id}-panel`}
     aria-labelledby={`${id}-label ${id}`}
-    aria-describedby={`${id}-error`}
+    aria-describedby={[hint && `${id}-hint`, `${id}-error`].filter(Boolean).join(" ")}
     data-select-trigger
   >
     <span class="select-value" data-select-shown>
-      {chosen ? chosen.html ? <Fragment set:html={chosen.html} /> : chosen.label : <span class="select-placeholder">{placeholder}</span>}
+      {chosen ? chosen.html ? <Fragment set:html={chosen.html} /> : chosen.label : typedValue ?? <span class="select-placeholder">{placeholder}</span>}
     </span>
+    <template data-select-option><li class="select-option" role="option" aria-selected="false"><span class="select-option-body"></span></li></template>
     <template data-select-placeholder><span class="select-placeholder">{placeholder}</span></template>
     <ChevronDown size={18} stroke-width={1.75} aria-hidden="true" />
   </button>
   <div class="select-panel" id={`${id}-panel`} popover="manual" data-select-panel>
+    {searchable && (
     <div class="select-search">
-      <Search size={16} stroke-width={1.75} aria-hidden="true" />
-      <input
-        type="search"
-        class="input"
-        placeholder={searchPlaceholder}
-        aria-label={`Buscar ${noun}`}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded="true"
-        aria-controls={`${id}-list`}
-        aria-describedby={`${id}-keys`}
-        autocomplete="off"
-        data-select-search
-      />
-    </div>
-    <ul class="select-list" id={`${id}-list`} role="listbox" aria-label={label} data-grouped={grouped ? "" : undefined} data-keep-order={keepOrder ? "" : undefined}>
+        <Search size={16} stroke-width={1.75} aria-hidden="true" />
+        <input
+          type="search"
+          class="input"
+          placeholder={searchPlaceholder}
+          aria-label={`Buscar ${noun}`}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          aria-controls={`${id}-list`}
+          aria-describedby={`${id}-keys`}
+          autocomplete="off"
+          maxlength={maxLength}
+          data-select-search
+        />
+      </div>
+    )}
+    <ul class="select-list" id={`${id}-list`} role="listbox" aria-label={label} tabindex={searchable ? undefined : -1} aria-describedby={searchable ? undefined : `${id}-keys`} data-grouped={grouped ? "" : undefined} data-keep-order={keepOrder ? "" : undefined}>
       {
         groups.map((g) => {
           const items = g.rows.map((o) => (
-            <li class="select-option" role="option" id={o.optionId} aria-selected="false" data-value={o.value} data-name={fold(o.label)} data-search={fold([o.label, o.keywords, o.group].filter(Boolean).join(" "))}>
+            <li class="select-option" role="option" id={o.optionId} aria-selected="false" data-value={o.value} data-scope={o.scope} data-name={fold(o.label)} data-search={fold([o.label, o.keywords, o.group].filter(Boolean).join(" "))}>
               <span class="select-option-body">{o.html ? <Fragment set:html={o.html} /> : o.label}</span>
             </li>
           ));
@@ -126,11 +154,17 @@ const grouped = groups.some((g) => g.title);
           );
         })
       }
+      {allowCustom && (
+        <li class="select-option" role="option" id={`${id}-option-custom`} aria-selected="false" hidden data-custom>
+          <span class="select-option-body"></span>
+        </li>
+      )}
     </ul>
     <p class="select-empty" hidden data-select-empty></p>
     <p class="sr-only" aria-live="polite" data-select-status></p>
     <p class="sr-only" id={`${id}-keys`}>Con las flechas arriba y abajo eliges y con Enter confirmas.</p>
   </div>
+  {hint && <p class="field-hint" id={`${id}-hint`}>{hint}</p>}
   <p class="field-error" id={`${id}-error`}></p>
 </div>
 
@@ -146,7 +180,7 @@ const grouped = groups.some((g) => g.title);
       trigger: menu.querySelector<HTMLButtonElement>("[data-select-trigger]")!,
       shown: menu.querySelector<HTMLElement>("[data-select-shown]")!,
       panel: menu.querySelector<HTMLElement>("[data-select-panel]")!,
-      search: menu.querySelector<HTMLInputElement>("[data-select-search]")!,
+      search: menu.querySelector<HTMLInputElement>("[data-select-search]"),
       list: menu.querySelector<HTMLElement>('[role="listbox"]')!,
       empty: menu.querySelector<HTMLElement>("[data-select-empty]")!,
       status: menu.querySelector<HTMLElement>("[data-select-status]")!,
@@ -154,38 +188,53 @@ const grouped = groups.some((g) => g.title);
     };
   };
   type Parts = ReturnType<typeof parts>;
+  // Lo que tiene el foco con la lista abierta: el buscador o, sin él, la lista misma.
+  const focused = (p: Parts) => p.search ?? p.list;
+  const KEYS = '[data-select-search], [data-select-menu] [role="listbox"]';
   const isOpen = (p: Parts) => p.panel.matches(":popover-open");
   const visible = (p: Parts) => [...p.list.querySelectorAll<HTMLElement>('[role="option"]:not([hidden])')];
   let opened: Parts | null = null;
 
   function highlight(p: Parts, option: HTMLElement | undefined) {
     p.list.querySelectorAll('[aria-selected="true"]').forEach((el) => el.setAttribute("aria-selected", "false"));
-    if (!option) return p.search.removeAttribute("aria-activedescendant");
+    if (!option) return focused(p).removeAttribute("aria-activedescendant");
     option.setAttribute("aria-selected", "true");
-    p.search.setAttribute("aria-activedescendant", option.id);
+    focused(p).setAttribute("aria-activedescendant", option.id);
     option.scrollIntoView({ block: "nearest" });
   }
 
   function filter(p: Parts) {
-    const typed = p.search.value.trim();
+    const typed = p.search?.value.trim() ?? "";
     const q = fold(typed);
     const words = q.split(/\s+/).filter(Boolean);
-    const options = [...p.list.querySelectorAll<HTMLElement>('[role="option"]')];
+    const all = [...p.list.querySelectorAll<HTMLElement>('[role="option"]:not([data-custom])')];
+    // Acotado por el código (data-scope en el menú): lo de otro alcance no se ve ni se busca.
+    const scope = p.menu.dataset.scope;
+    const options = scope === undefined ? all : all.filter((o) => o.dataset.scope === scope);
     const by = (test: (hay: string, w: string) => boolean) => options.filter((o) => words.every((w) => test(" " + o.dataset.search!, w)));
     let matches = by((hay, w) => hay.includes(" " + w));
     if (!matches.length) matches = by((hay, w) => hay.includes(w));
     const rank = (o: HTMLElement) => (o.dataset.name!.startsWith(q) ? 0 : (" " + o.dataset.name).includes(" " + words[0]) ? 1 : 2);
     const byName = (a: HTMLElement, b: HTMLElement) => a.dataset.name!.localeCompare(b.dataset.name!);
-    options.forEach((o) => (o.hidden = !matches.includes(o)));
+    all.forEach((o) => (o.hidden = !matches.includes(o)));
     if (p.list.hasAttribute("data-grouped") || p.list.hasAttribute("data-keep-order")) {
       // Por grupos o con keepOrder: el orden es el de la página; un grupo sin coincidencias se oculta con su título.
       p.list.querySelectorAll<HTMLElement>("[data-select-group]").forEach((g) => (g.hidden = !g.querySelector('[role="option"]:not([hidden])')));
     } else p.list.append(...(words.length ? matches.sort((a, b) => rank(a) - rank(b) || byName(a, b)) : options.sort(byName)));
-    p.empty.hidden = matches.length > 0;
-    p.empty.textContent = `Nada coincide con «${typed}».`;
+    // «Usar "…"»: lo escrito, si no es exactamente una de las opciones. Va al final.
+    const custom = p.list.querySelector<HTMLElement>("[data-custom]");
+    if (custom) {
+      custom.hidden = !typed || options.some((o) => o.dataset.name === q);
+      custom.dataset.value = typed;
+      custom.querySelector(".select-option-body")!.textContent = `Usar «${typed}»`;
+      p.list.append(custom);
+    }
+    const offered = custom && !custom.hidden ? custom : undefined;
+    p.empty.hidden = matches.length > 0 || Boolean(offered);
+    p.empty.textContent = words.length ? `Nada coincide con «${typed}».` : (p.menu.dataset.scopeEmpty ?? "No hay opciones.");
     p.status.textContent = words.length ? `${matches.length} ${matches.length === 1 ? "resultado" : "resultados"}` : "";
     const current = p.list.querySelector<HTMLElement>(`[role="option"][data-value="${CSS.escape(p.value.value)}"]`);
-    highlight(p, words.length ? matches[0] : (current ?? matches[0]));
+    highlight(p, words.length ? (matches[0] ?? offered) : (current ?? matches[0]));
   }
 
   // Debajo del campo; si no cabe, arriba. Se vuelve a calcular al desplazar: la lista es fija y el campo se mueve.
@@ -194,8 +243,10 @@ const grouped = groups.some((g) => g.title);
     // Si el campo salió de la vista (desplazado fuera del diálogo o de la página), la lista se cierra.
     const box = (p.trigger.closest("dialog") ?? document.documentElement).getBoundingClientRect();
     if (rect.bottom < Math.max(box.top, 0) || rect.top > Math.min(box.bottom, innerHeight)) return close(p);
-    p.panel.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - rect.width - 8))}px`;
-    p.panel.style.width = `${Math.min(rect.width, innerWidth - 16)}px`;
+    // Al menos 11rem: un campo angosto (p. ej. «Agrupar» en Reportes) no aprieta sus opciones en dos líneas.
+    const width = Math.min(Math.max(rect.width, 176), innerWidth - 16);
+    p.panel.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - width - 8))}px`;
+    p.panel.style.width = `${width}px`;
     const height = p.panel.offsetHeight;
     const below = rect.bottom + 4 + height <= innerHeight || rect.top - 4 - height < 0;
     p.panel.style.top = `${below ? rect.bottom + 4 : rect.top - 4 - height}px`;
@@ -204,30 +255,41 @@ const grouped = groups.some((g) => g.title);
   function open(p: Parts) {
     if (isOpen(p)) return;
     if (opened && opened.menu !== p.menu) close(opened);
-    p.search.value = "";
+    if (p.search) p.search.value = "";
     p.panel.showPopover();
     filter(p);
     place(p);
     p.trigger.setAttribute("aria-expanded", "true");
-    p.search.focus();
+    focused(p).focus();
     opened = p;
   }
 
   function close(p: Parts, focusTrigger = false) {
     if (isOpen(p)) p.panel.hidePopover();
     p.trigger.setAttribute("aria-expanded", "false");
-    p.search.removeAttribute("aria-activedescendant");
+    focused(p).removeAttribute("aria-activedescendant");
     if (focusTrigger) p.trigger.focus();
     if (opened?.menu === p.menu) opened = null;
   }
 
-  function choose(p: Parts, option: HTMLElement, focus = true) {
+  function choose(p: Parts, option: HTMLElement, focus = true, notify = true) {
     p.value.value = option.dataset.value!;
-    p.shown.replaceChildren(option.querySelector(".select-option-body")!.cloneNode(true));
+    // Lo escrito (allowCustom) se muestra tal cual, sin el «Usar».
+    p.shown.replaceChildren("custom" in option.dataset ? document.createTextNode(option.dataset.value!) : option.querySelector(".select-option-body")!.cloneNode(true));
     p.trigger.removeAttribute("aria-invalid");
     p.error.textContent = "";
-    p.value.dispatchEvent(new Event("change", { bubbles: true }));
+    if (notify) p.value.dispatchEvent(new Event("change", { bubbles: true }));
     close(p, focus);
+  }
+
+  /** Con allowCustom: un valor que no está entre las opciones. */
+  function setTyped(p: Parts, text: string, notify: boolean) {
+    p.value.value = text;
+    p.shown.replaceChildren(document.createTextNode(text));
+    p.trigger.removeAttribute("aria-invalid");
+    p.error.textContent = "";
+    if (notify) p.value.dispatchEvent(new Event("change", { bubbles: true }));
+    close(p);
   }
 
   function clear(p: Parts) {
@@ -244,10 +306,34 @@ const grouped = groups.some((g) => g.title);
     const value = (event as CustomEvent<string>).detail;
     const option = value ? p.list.querySelector<HTMLElement>(`[role="option"][data-value="${CSS.escape(value)}"]`) : null;
     if (option) choose(p, option, false);
-    else if (p.value.value) {
+    else if (value && "allowCustom" in p.menu.dataset) {
+      if (value !== p.value.value) setTyped(p, value, true);
+    } else if (p.value.value) {
       clear(p);
       p.value.dispatchEvent(new Event("change", { bubbles: true }));
     }
+  });
+
+  document.addEventListener("select:options", (event) => {
+    const target = event.target as Element;
+    if (!target.matches?.("[data-select-value]")) return;
+    const p = parts(target);
+    const proto = p.menu.querySelector<HTMLTemplateElement>("[data-select-option]")!.content.firstElementChild!;
+    const items = (event as CustomEvent<{ value: string; label: string }[]>).detail;
+    p.list.replaceChildren(
+      ...items.map((o, i) => {
+        const li = proto.cloneNode(true) as HTMLElement;
+        li.id = `${p.trigger.id}-option-${i}`;
+        li.dataset.value = o.value;
+        li.dataset.name = li.dataset.search = fold(o.label);
+        li.querySelector(".select-option-body")!.textContent = o.label;
+        return li;
+      }),
+    );
+    const keep = items.find((o) => o.value === p.value.value) ?? items[0];
+    const option = keep && p.list.querySelector<HTMLElement>(`[role="option"][data-value="${CSS.escape(keep.value)}"]`);
+    if (option) choose(p, option, false, keep.value !== p.value.value);
+    else clear(p);
   });
 
   document.addEventListener("click", (event) => {
@@ -271,7 +357,7 @@ const grouped = groups.some((g) => g.title);
       event.preventDefault();
       return open(parts(target));
     }
-    if (!target.matches("[data-select-search]")) return;
+    if (!target.matches(KEYS)) return;
     const p = parts(target);
     const list = visible(p);
     const at = list.findIndex((o) => o.getAttribute("aria-selected") === "true");
@@ -298,7 +384,7 @@ const grouped = groups.some((g) => g.title);
 
   document.addEventListener("focusout", (event) => {
     const target = event.target as Element;
-    if (!target.matches("[data-select-search]")) return;
+    if (!target.matches(KEYS)) return;
     const p = parts(target);
     setTimeout(() => !p.panel.contains(document.activeElement) && close(p));
   });
@@ -328,18 +414,29 @@ const grouped = groups.some((g) => g.title);
     },
     true,
   );
-  // reset no toca los campos ocultos: lo elegido se borra a mano. Al cerrar el diálogo, la lista también se cierra.
-  document.addEventListener("reset", (event) => (event.target as Element).querySelectorAll?.("[data-select-menu]").forEach((el) => clear(parts(el))));
+  // reset no toca los campos ocultos: vuelve a mano a lo elegido al cargar (como un <select>), o queda vacío.
+  // Al cerrar el diálogo, la lista también se cierra.
+  document.addEventListener("reset", (event) =>
+    (event.target as Element).querySelectorAll?.("[data-select-menu]").forEach((el) => {
+      const p = parts(el);
+      const initial = p.menu.dataset.initial;
+      const option = initial ? p.list.querySelector<HTMLElement>(`[role="option"][data-value="${CSS.escape(initial)}"]`) : null;
+      if (option) choose(p, option, false, false);
+      else if (initial && "allowCustom" in p.menu.dataset) setTyped(p, initial, false);
+      else clear(p);
+    }),
+  );
   document.addEventListener("close", (event) => (event.target as Element).querySelectorAll?.("[data-select-menu]").forEach((el) => close(parts(el))), true);
 </script>
 
 <style>
+  /* La altura de un .input (2.75rem); con opciones de foto o dos líneas crece con su contenido. */
   .select-trigger {
     display: flex;
     gap: 0.5rem;
     align-items: center;
     justify-content: space-between;
-    min-height: 3.5rem;
+    padding-block: 0.25rem;
     text-align: start;
     cursor: pointer;
   }
@@ -373,6 +470,11 @@ const grouped = groups.some((g) => g.title);
     background: var(--color-surface);
     color: var(--color-text);
     box-shadow: var(--shadow-md);
+  }
+
+  /* Sin buscador, el foco queda en la lista: la opción activa ya se marca, sin anillo alrededor de toda la lista. */
+  .select-list:focus-visible {
+    outline: none;
   }
 
   .select-search {

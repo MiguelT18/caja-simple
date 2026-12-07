@@ -10,6 +10,7 @@ import { products } from "./products";
 import { promotions } from "./promotions";
 import { sales } from "./sales";
 import { shifts } from "./shifts";
+import { stats } from "./stats";
 import { whatsapp } from "./whatsapp";
 
 export const server = {
@@ -23,5 +24,6 @@ export const server = {
     ...promotions,
     ...employees,
     ...account,
-    ...whatsapp
+    ...whatsapp,
+    ...stats
 };

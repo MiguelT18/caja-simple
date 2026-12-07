@@ -40,9 +40,10 @@ export function AppDialog({
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         {...contentProps}
-        // Con un pop-up de confirmar encima (data-covered), Escape cierra solo ese.
+        // Con un pop-up de confirmar encima (data-covered) o una lista abierta (SelectMenu, DatePicker, TimeInput: popover
+        // nativo), Escape cierra solo eso.
         onEscapeKeyDown={(e) => {
-          if ((e.target as Element | null)?.closest?.("dialog[open]") || document.querySelector("[role=dialog][data-covered]")) return e.preventDefault();
+          if ((e.target as Element | null)?.closest?.("dialog[open]") || document.querySelector("[role=dialog][data-covered], [popover]:popover-open")) return e.preventDefault();
           contentProps?.onEscapeKeyDown?.(e);
         }}
         className={cn(

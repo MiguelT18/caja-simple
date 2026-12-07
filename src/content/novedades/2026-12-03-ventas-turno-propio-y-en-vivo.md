@@ -11,4 +11,4 @@ tipo: mejora
 
 **Ventas en vivo.** El historial de **Ventas** y sus totales se actualizan solos cuando alguien de tu sucursal registra o anula una venta, sin recargar la página.
 
-Si la dueña anula una de tus ventas, te llega un aviso con el monto.
+Si quien es titular anula una de tus ventas, te llega un aviso con el monto.

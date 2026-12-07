@@ -91,7 +91,7 @@ const tab = (ver: string) => (ver === "encargos" ? Astro.url.pathname : `${Astro
                   <div>
                     <dt>Adelanto</dt>
                     <dd class="num">{formatBs(o.deposit ?? 0)}</dd>
-                    {!!o.ownerDeposit && <dd class="order-owner num">{formatBs(o.ownerDeposit)} a la dueña</dd>}
+                    {!!o.ownerDeposit && <dd class="order-owner num">{formatBs(o.ownerDeposit)} a quien es titular</dd>}
                   </div>
                   <div>
                     <dt>Falta cobrar</dt>
@@ -111,9 +111,9 @@ const tab = (ver: string) => (ver === "encargos" ? Astro.url.pathname : `${Astro
                         data-success="Adelanto devuelto. Ya puedes descartar el pedido en Vender."
                         data-confirm={
                           o.deposit === o.ownerDeposit
-                            ? `¿Devolver ${formatBs(o.deposit)} de adelanto a «${o.label}»? Lo devuelve la dueña: no sale de la caja.`
+                            ? `¿Devolver ${formatBs(o.deposit)} de adelanto a «${o.label}»? Lo devuelve quien es titular: no sale de la caja.`
                             : o.ownerDeposit
-                              ? `¿Devolver ${formatBs(o.deposit)} de adelanto a «${o.label}»? ${formatBs(o.deposit - o.ownerDeposit)} salen en efectivo de la caja del turno abierto y ${formatBs(o.ownerDeposit)} los devuelve la dueña.`
+                              ? `¿Devolver ${formatBs(o.deposit)} de adelanto a «${o.label}»? ${formatBs(o.deposit - o.ownerDeposit)} salen en efectivo de la caja del turno abierto y ${formatBs(o.ownerDeposit)} los devuelve quien es titular.`
                               : `¿Devolver ${formatBs(o.deposit)} de adelanto a «${o.label}»? Sale en efectivo de la caja del turno abierto.`
                         }
                         data-confirm-label="Devolver adelanto"
@@ -200,10 +200,10 @@ const tab = (ver: string) => (ver === "encargos" ? Astro.url.pathname : `${Astro
               form={`deposit-${o.id}-form`}
               name="receiver"
               label="Quién lo recibe"
-              hint={tillOpen ? "Lo de la dueña no entra a la caja ni cuenta en el arqueo." : "Sin turno abierto aquí, solo se anota lo que recibió la dueña."}
+              hint={tillOpen ? "Lo que recibe quien es titular no entra a la caja ni cuenta en el arqueo." : "Sin turno abierto aquí, solo se anota lo que recibió quien es titular."}
               options={[
                 ...(tillOpen ? [{ value: "caja", label: `La caja del turno ${currentShift!.name.toLowerCase()}`, selected: true }] : []),
-                { value: "dueña", label: "La dueña (fuera de la caja)", selected: !tillOpen },
+                { value: "dueña", label: "Titular (fuera de la caja)", selected: !tillOpen },
               ]}
             />
             <FormInput

@@ -16,6 +16,12 @@ export interface QueuedSale {
 }
 
 const KEY = "caja:ventas-pendientes";
+/** Evento de `window` cada vez que cambia la cola; tras un envío lleva `{ sent, failed }` en `detail`. */
+export const QUEUE_EVENT = "caja:cola";
+
+function changed(detail?: { sent: number; failed: number }) {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(QUEUE_EVENT, { detail }));
+}
 
 export function queued(): QueuedSale[] {
   try {
@@ -30,6 +36,7 @@ function save(list: QueuedSale[]) {
     if (list.length) localStorage.setItem(KEY, JSON.stringify(list));
     else localStorage.removeItem(KEY);
   } catch {}
+  changed();
 }
 
 export const enqueue = (sale: QueuedSale) => save([...queued().filter((s) => s.saleId !== sale.saleId), sale]);
@@ -54,4 +61,21 @@ export async function flush(send: (sale: QueuedSale) => Promise<SendResult>) {
     } else save(queued().map((s) => (s.saleId === sale.saleId ? { ...s, error: result.error } : s)));
   }
   return sent;
+}
+
+let sending: Promise<{ sent: number; failed: number }> | null = null;
+
+/**
+ * Envía la cola una sola vez a la vez: la barra de conexión y Vender lo piden juntos al volver la red.
+ * Avisa con QUEUE_EVENT cuántas se enviaron y cuántas rechazó el servidor en este envío.
+ */
+export function sendQueued(send: (sale: QueuedSale) => Promise<SendResult>) {
+  sending ??= (async () => {
+    const before = queued().filter((s) => s.error).length;
+    const sent = await flush(send);
+    const result = { sent, failed: queued().filter((s) => s.error).length - before };
+    changed(result);
+    return result;
+  })().finally(() => (sending = null));
+  return sending;
 }

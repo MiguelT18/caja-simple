@@ -34,8 +34,6 @@ export function Field({ id, label, error, hint, children }: { id: string; label:
   );
 }
 
-export const selectClass = "input";
-
 /**
  * Monto en bolivianos: «Bs» va dentro del campo, así la moneda se ve mientras se escribe y no solo en la etiqueta.
  * Dentro de Field recibe aria-describedby; se le suma «bolivianos» para el lector de pantalla.
@@ -193,7 +191,7 @@ export function useStoredState<T>(key: string, initial: T) {
 function Toggle({ name, label, checked, onChange }: { name: string; label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
-      <input type="checkbox" name={name} value="true" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-[var(--color-primary)]" />
+      <input type="checkbox" name={name} value="true" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0" />
       {label}
     </label>
   );

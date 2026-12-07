@@ -1,5 +1,7 @@
 # Aviso «Salió la versión x.y.z» (campana y push) cuando Vercel termina un deploy a producción.
-# Lee la versión de package.json y sus notas de src/content/novedades/; private.announce_release no repite una versión ya anunciada.
+# Lee la versión de package.json y sus notas de src/content/novedades/, más las de versiones intermedias que nunca se anunciaron
+# (un solo aviso: ver scripts/release/notes.ts); private.announce_release no repite una versión ya anunciada.
+# También etiqueta el commit desplegado como v<versión>, para saber a qué código volver si algo falla.
 # Ver AGENTS.md › Versiones y novedades.
 name: Anunciar versión
 
@@ -12,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write # crear la etiqueta v<versión>
 
 jobs:
   announce:
@@ -36,6 +38,22 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          rel=$(node scripts/release/notes.ts)
-          sent=$(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -At -v rel="$rel" -f scripts/release/announce.sql)
-          echo "Versión $(jq -r .version <<<"$rel"): $sent avisos (0 = ya estaba anunciada)." >> "$GITHUB_STEP_SUMMARY"
+          announced=$(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -At -c 'select version from public.app_releases')
+          rel=$(node scripts/release/notes.ts "$announced")
+          sent=$(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -At -v rel="$rel" -f scripts/release/announce.sql | head -1)
+          also=$(jq -r '.also | join(", ")' <<<"$rel")
+          echo "Versión $(jq -r .version <<<"$rel"): $sent avisos (0 = ya estaba anunciada)${also:+, con las notas de $also}." >> "$GITHUB_STEP_SUMMARY"
+
+      # La primera vez que se despliega una versión, su etiqueta queda en ese commit; un redeploy de la misma versión no la mueve.
+      - name: Etiquetar v<versión>
+        env:
+          SHA: ${{ github.event.deployment.sha || github.sha }}
+        run: |
+          tag="v$(jq -r .version package.json)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "La etiqueta $tag ya existe: no se mueve." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git tag "$tag" "$SHA"
+            git push origin "refs/tags/$tag"
+            echo "Etiqueta $tag en ${SHA::7}." >> "$GITHUB_STEP_SUMMARY"
+          fi

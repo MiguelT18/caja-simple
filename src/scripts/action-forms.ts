@@ -21,6 +21,7 @@ import { confirmDialog, flashToast, toast } from "./dialogs";
 import { clearDraft, confirmDiscard, draftKey, hasDraft, keepDraft } from "./drafts";
 import { navigate } from "astro:transitions/client";
 import { onRegions, refreshRegions } from "./refresh";
+import { reportOffline } from "./sale-sync";
 
 type ActionFn = (input: FormData) => Promise<{ data?: Record<string, unknown>; error?: Error & { code?: string } }>;
 
@@ -46,7 +47,8 @@ document.addEventListener("submit", async (event) => {
   try {
     result = await action(new FormData(form));
   } catch {
-    result = { error: new Error("No hay conexión. Revisa tu internet e intenta de nuevo.") };
+    reportOffline();
+    result = { error: new Error("Sin conexión: esto no se guardó. Vuelve a intentarlo cuando vuelva internet.") };
   }
   const { data, error } = result;
   if (!error) {

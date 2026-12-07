@@ -5,6 +5,7 @@ import PageHeader from "@/components/PageHeader.astro";
 import DonutChart from "@/components/app/charts/DonutChart";
 import WeekChart from "@/components/app/charts/WeekChart";
 import RangeFilter from "@/components/app/RangeFilter.astro";
+import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
 import { planLimits } from "@/data/plans";
 import {
@@ -88,15 +89,16 @@ const csvHref = `reportes.csv?desde=${range.from}&hasta=${range.to}`;
     ) : (
       <>
         <RangeFilter from={range.from} to={range.to} max={today} maxDays={MAX_DAYS}>
-          <div class="field">
-            <label class="field-label" for="range-period">Agrupar</label>
-            <select class="input" id="range-period" name="periodo">
-              {Object.entries(periods).map(([value, label]) => (
-                <option value={value} selected={value === period}>
-                  {label}
-                </option>
-              ))}
-            </select>
+          <div class="period">
+            <SelectMenu
+              form="range"
+              name="periodo"
+              label="Agrupar"
+              value={period}
+              options={Object.entries(periods).map(([value, label]) => ({ value, label }))}
+              keepOrder
+              searchable={false}
+            />
           </div>
         </RangeFilter>
 
@@ -203,6 +205,12 @@ const csvHref = `reportes.csv?desde=${range.from}&hasta=${range.to}`;
 </script>
 
 <style>
+  /* «Agrupar»: el mismo ancho que los otros campos del filtro (RangeFilter). */
+  .period {
+    flex: 0 1 11rem;
+    min-width: 9rem;
+  }
+
   .totals {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));

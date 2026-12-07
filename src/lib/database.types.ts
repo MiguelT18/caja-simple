@@ -113,6 +113,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"business_ai_ideas": {
+                  Row: {
+                    "business_id": string,"created_at": string,"created_by": string | null,"id": string,"ideas": NonNullable<Json>,"model": string,"period": string,"steps": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "business_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"ideas": NonNullable<Json>,"model": string,"period": string,"steps"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "business_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"ideas"?: NonNullable<Json>,"model"?: string,"period"?: string,"steps"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "business_ai_ideas_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "business_ai_ideas_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"businesses": {
                   Row: {
                     "assistant_until": string | null,"color": string,"created_at": string,"description": string | null,"founder_since": string | null,"id": string,"image_path": string | null,"kind": Database["public"]['Enums']["business_kind"],"listed": boolean,"name": string,"owner_id": string,"plan": Database["public"]['Enums']["plan"],"plan_until": string | null,"product_form": NonNullable<Json>,"referred_by": string | null,"slug": string,"trial": boolean
@@ -353,14 +379,14 @@ isOneToOne: false
                   ]
                 },"feedback": {
                   Row: {
-                    "created_at": string,"id": string,"images": (string)[],"kind": string,"message": string,"page": string | null,"person_id": string | null
+                    "created_at": string,"id": string,"images": (string)[],"kind": string,"message": string,"page": string | null,"person_id": string | null,"problem_type": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"images"?: (string)[],"kind": string,"message": string,"page"?: string | null,"person_id"?: string | null
+                    "created_at"?: string,"id"?: string,"images"?: (string)[],"kind": string,"message": string,"page"?: string | null,"person_id"?: string | null,"problem_type"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"images"?: (string)[],"kind"?: string,"message"?: string,"page"?: string | null,"person_id"?: string | null
+                    "created_at"?: string,"id"?: string,"images"?: (string)[],"kind"?: string,"message"?: string,"page"?: string | null,"person_id"?: string | null,"problem_type"?: string | null
                   }
                   Relationships: [
                     {
@@ -521,14 +547,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "business_id": string | null,"created_at": string,"data": NonNullable<Json>,"employee_id": string | null,"extra_request_id": string | null,"id": string,"join_request_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"read_at": string | null,"reopen_request_id": string | null,"stock_delivery_id": string | null,"stock_request_id": string | null,"user_id": string
+                    "business_id": string | null,"created_at": string,"data": NonNullable<Json>,"dismissed_at": string | null,"employee_id": string | null,"extra_request_id": string | null,"id": string,"join_request_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"read_at": string | null,"reopen_request_id": string | null,"search": string | null,"starred_at": string | null,"stock_delivery_id": string | null,"stock_request_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "business_id"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"employee_id"?: string | null,"extra_request_id"?: string | null,"id"?: string,"join_request_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"read_at"?: string | null,"reopen_request_id"?: string | null,"stock_delivery_id"?: string | null,"stock_request_id"?: string | null,"user_id": string
+                    "business_id"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"dismissed_at"?: string | null,"employee_id"?: string | null,"extra_request_id"?: string | null,"id"?: string,"join_request_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"read_at"?: string | null,"reopen_request_id"?: string | null,"search"?: never,"starred_at"?: string | null,"stock_delivery_id"?: string | null,"stock_request_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "business_id"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"employee_id"?: string | null,"extra_request_id"?: string | null,"id"?: string,"join_request_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"read_at"?: string | null,"reopen_request_id"?: string | null,"stock_delivery_id"?: string | null,"stock_request_id"?: string | null,"user_id"?: string
+                    "business_id"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"dismissed_at"?: string | null,"employee_id"?: string | null,"extra_request_id"?: string | null,"id"?: string,"join_request_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"read_at"?: string | null,"reopen_request_id"?: string | null,"search"?: never,"starred_at"?: string | null,"stock_delivery_id"?: string | null,"stock_request_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1451,6 +1477,21 @@ isOneToOne: false
               "businesses": number,"paying": number,"people": number
             }[]
                            },
+"ai_hours":
+{ Args: { "p_branch"?: string,"p_business": string,"p_dow"?: number,"p_from": string,"p_to": string }; Returns: Json
+                           },
+"ai_ideas_quota":
+{ Args: { "p_business": string }; Returns: number
+                           },
+"ai_ideas_step":
+{ Args: { "p_label": string,"p_user": string }; Returns: undefined
+                           },
+"ai_pairs":
+{ Args: { "p_branch"?: string,"p_business": string,"p_dow"?: number,"p_from": string,"p_to": string }; Returns: Json
+                           },
+"ai_product_weekdays":
+{ Args: { "p_branch"?: string,"p_business": string,"p_from": string,"p_product"?: string,"p_to": string }; Returns: Json
+                           },
 "answer_extra_shift":
 { Args: { "p_accept": boolean,"p_request": string }; Returns: undefined
                            },
@@ -1503,6 +1544,9 @@ isOneToOne: false
               "active": boolean,"discount": number,"founder_until": string,"months": number,"referred": boolean,"slots": number,"taken": number
             }[]
                            },
+"has_password":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "pay_pending_expense":
 { Args: { "p_amount": number,"p_payment": string,"p_pending": string,"p_shift"?: string }; Returns: undefined
                            },
@@ -1546,6 +1590,9 @@ isOneToOne: false
                            },
 "respond_invitation":
 { Args: { "p_accept": boolean,"p_employee": string }; Returns: undefined
+                           },
+"save_ai_ideas":
+{ Args: { "p_business": string,"p_by": string,"p_ideas": Json,"p_model": string,"p_period": string,"p_steps"?: Json }; Returns: string
                            },
 "save_promotion":
 { Args: { "p_branch_ids": (string)[],"p_business": string,"p_buy": number,"p_ends_on": string,"p_id": string,"p_kind": Database["public"]['Enums']["promo_kind"],"p_name": string,"p_pay": number,"p_percent": number,"p_price": number,"p_product_ids": (string)[],"p_starts_on": string,"p_weekdays": (number)[] }; Returns: string
@@ -1604,7 +1651,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "business_kind": "tienda"|"ropa"|"restaurante","charge_method": "qr"|"transferencia"|"tarjeta","close_status": "en-curso"|"cerrado","employee_status": "activo"|"invitado","expense_frequency": "semanal"|"quincenal"|"mensual"|"diario","join_status": "pendiente"|"aceptada"|"rechazada","loss_kind": "perdido"|"roto"|"defectuoso"|"vencido"|"otro","notification_kind": "invitation"|"invitation_answer"|"cash_mismatch"|"low_stock"|"shift_change"|"plan_expiring"|"plan_expired"|"shift_closed"|"shift_reminder"|"shift_late"|"reopen_request"|"reopen_answer"|"reopen_sent"|"ownership"|"join_request"|"join_answer"|"shift_overdue"|"stock_request"|"stock_answer"|"stock_delivery"|"stock_received"|"expense_added"|"cash_withdrawal"|"stock_move"|"wa_handoff"|"shift_opened_late"|"shift_opened_early"|"extra_shift_request"|"extra_shift_answer"|"app_release"|"category_request"|"category_answer"|"fixed_change_request"|"fixed_change_answer"|"sale_voided","overtime_status": "pendiente"|"pagada"|"descontada"|"repuesta","payment_method": "efectivo"|"qr"|"transferencia","plan": "Gratis"|"Negocio"|"Sucursales","plan_period": "mensual"|"anual","promo_kind": "percent"|"price"|"bundle","reopen_status": "pendiente"|"aceptada"|"rechazada","shift_tone": "morning"|"afternoon"|"night","stock_move_kind": "entrada"|"merma"|"ajuste"
+            "business_kind": "tienda"|"ropa"|"restaurante","charge_method": "qr"|"transferencia"|"tarjeta","close_status": "en-curso"|"cerrado","employee_status": "activo"|"invitado","expense_frequency": "semanal"|"quincenal"|"mensual"|"diario","join_status": "pendiente"|"aceptada"|"rechazada","loss_kind": "perdido"|"roto"|"defectuoso"|"vencido"|"otro","notification_kind": "invitation"|"invitation_answer"|"cash_mismatch"|"low_stock"|"shift_change"|"plan_expiring"|"plan_expired"|"shift_closed"|"shift_reminder"|"shift_late"|"reopen_request"|"reopen_answer"|"reopen_sent"|"ownership"|"join_request"|"join_answer"|"shift_overdue"|"stock_request"|"stock_answer"|"stock_delivery"|"stock_received"|"expense_added"|"cash_withdrawal"|"stock_move"|"wa_handoff"|"shift_opened_late"|"shift_opened_early"|"extra_shift_request"|"extra_shift_answer"|"app_release"|"category_request"|"category_answer"|"fixed_change_request"|"fixed_change_answer"|"sale_voided"|"ai_ideas_ready"|"shift_closing","overtime_status": "pendiente"|"pagada"|"descontada"|"repuesta","payment_method": "efectivo"|"qr"|"transferencia","plan": "Gratis"|"Negocio"|"Sucursales","plan_period": "mensual"|"anual","promo_kind": "percent"|"price"|"bundle","reopen_status": "pendiente"|"aceptada"|"rechazada","shift_tone": "morning"|"afternoon"|"night","stock_move_kind": "entrada"|"merma"|"ajuste"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1720,7 +1767,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "business_kind": ["tienda", "ropa", "restaurante"],"charge_method": ["qr", "transferencia", "tarjeta"],"close_status": ["en-curso", "cerrado"],"employee_status": ["activo", "invitado"],"expense_frequency": ["semanal", "quincenal", "mensual", "diario"],"join_status": ["pendiente", "aceptada", "rechazada"],"loss_kind": ["perdido", "roto", "defectuoso", "vencido", "otro"],"notification_kind": ["invitation", "invitation_answer", "cash_mismatch", "low_stock", "shift_change", "plan_expiring", "plan_expired", "shift_closed", "shift_reminder", "shift_late", "reopen_request", "reopen_answer", "reopen_sent", "ownership", "join_request", "join_answer", "shift_overdue", "stock_request", "stock_answer", "stock_delivery", "stock_received", "expense_added", "cash_withdrawal", "stock_move", "wa_handoff", "shift_opened_late", "shift_opened_early", "extra_shift_request", "extra_shift_answer", "app_release", "category_request", "category_answer", "fixed_change_request", "fixed_change_answer", "sale_voided"],"overtime_status": ["pendiente", "pagada", "descontada", "repuesta"],"payment_method": ["efectivo", "qr", "transferencia"],"plan": ["Gratis", "Negocio", "Sucursales"],"plan_period": ["mensual", "anual"],"promo_kind": ["percent", "price", "bundle"],"reopen_status": ["pendiente", "aceptada", "rechazada"],"shift_tone": ["morning", "afternoon", "night"],"stock_move_kind": ["entrada", "merma", "ajuste"]
+            "business_kind": ["tienda", "ropa", "restaurante"],"charge_method": ["qr", "transferencia", "tarjeta"],"close_status": ["en-curso", "cerrado"],"employee_status": ["activo", "invitado"],"expense_frequency": ["semanal", "quincenal", "mensual", "diario"],"join_status": ["pendiente", "aceptada", "rechazada"],"loss_kind": ["perdido", "roto", "defectuoso", "vencido", "otro"],"notification_kind": ["invitation", "invitation_answer", "cash_mismatch", "low_stock", "shift_change", "plan_expiring", "plan_expired", "shift_closed", "shift_reminder", "shift_late", "reopen_request", "reopen_answer", "reopen_sent", "ownership", "join_request", "join_answer", "shift_overdue", "stock_request", "stock_answer", "stock_delivery", "stock_received", "expense_added", "cash_withdrawal", "stock_move", "wa_handoff", "shift_opened_late", "shift_opened_early", "extra_shift_request", "extra_shift_answer", "app_release", "category_request", "category_answer", "fixed_change_request", "fixed_change_answer", "sale_voided", "ai_ideas_ready", "shift_closing"],"overtime_status": ["pendiente", "pagada", "descontada", "repuesta"],"payment_method": ["efectivo", "qr", "transferencia"],"plan": ["Gratis", "Negocio", "Sucursales"],"plan_period": ["mensual", "anual"],"promo_kind": ["percent", "price", "bundle"],"reopen_status": ["pendiente", "aceptada", "rechazada"],"shift_tone": ["morning", "afternoon", "night"],"stock_move_kind": ["entrada", "merma", "ajuste"]
           }
         }
 } as const

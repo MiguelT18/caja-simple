@@ -165,7 +165,7 @@ export const plans: Plan[] = [
     audience: "Puesto o tienda que recién empieza",
     features: [
       "1 sucursal por negocio, negocios ilimitados",
-      "Empleados ilimitados",
+      "Equipo ilimitado",
       "Ventas, gastos, turnos y cuadre",
       "Cobros en efectivo, QR o transferencia",
       "Hasta 150 productos, con su precio",
@@ -190,12 +190,12 @@ export const plans: Plan[] = [
   },
   {
     name: "Sucursales",
-    audience: "Dueño con 2 o más locales",
+    audience: "Negocios con 2 o más locales",
     features: [
       "Todo lo del plan Negocio",
       soon("Vista consolidada de tus locales"),
       soon("Comparación entre sucursales"),
-      soon("Permisos por empleado y sucursal"),
+      soon("Permisos por persona y sucursal"),
       soon("Historial de quién hizo cada cambio"),
     ],
   },

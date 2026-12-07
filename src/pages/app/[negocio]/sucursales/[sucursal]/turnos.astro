@@ -4,6 +4,7 @@ import Avatar from "@/components/Avatar.astro";
 import ClosuresCalendar from "@/components/app/ClosuresCalendar";
 import PageHeader from "@/components/PageHeader.astro";
 import ShiftChip from "@/components/ShiftChip.astro";
+import TimeInput from "@/components/app/TimeInput.astro";
 import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import RangeFilter from "@/components/app/RangeFilter.astro";
@@ -130,7 +131,7 @@ const daysLabel = (weekdays: number[] | null) =>
                     {isOwner && (
                       <>
                         {" "}
-                        <a href={`${businessHref(ctx.business)}/empleados`}>Asigna a alguien en Empleados</a>.
+                        <a href={`${businessHref(ctx.business)}/empleados`}>Asigna a alguien en Equipo</a>.
                       </>
                     )}
                   </p>
@@ -199,7 +200,7 @@ const daysLabel = (weekdays: number[] | null) =>
                     {isOwner && !ctx.works && (
                       <>
                         {" "}
-                        Para trabajar tú, <a href={`${businessHref(ctx.business)}/empleados`}>agrégate en Empleados</a>.
+                        Para trabajar tú, <a href={`${businessHref(ctx.business)}/empleados`}>agrégate en Equipo</a>.
                       </>
                     )}
                   </span>
@@ -351,6 +352,16 @@ const daysLabel = (weekdays: number[] | null) =>
     </div>
 
     <div class="card week">
+      {shifts.length > 0 && (
+        <ul class="week-legend" role="list" aria-label="Horario de cada turno">
+          {shifts.map((s) => (
+            <li>
+              <ShiftChip shift={s} />
+              <span class="legend-time num"><Clock size={14} stroke-width={1.75} aria-hidden="true" />{shiftHours(s)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {(() => {
         const rows = DAYS.map((d) => {
           const h = hours.find((x) => x.dow === d.dow);
@@ -374,25 +385,28 @@ const daysLabel = (weekdays: number[] | null) =>
                     <span class="off" aria-hidden="true">Cerrado</span>
                   </label>
                   <div class="times">
+                    <Clock class="times-icon" size={16} stroke-width={1.75} aria-hidden="true" />
                     <label class="time">
                       <span class="sr-only">{d.long}: abre a las</span>
-                      <input class="input" type="time" name="open" value={h?.open ?? ""} />
+                      <TimeInput name="open" value={h?.open ?? ""} />
                     </label>
                     <span class="muted" aria-hidden="true">a</span>
                     <label class="time">
                       <span class="sr-only">{d.long}: cierra a las</span>
-                      <input class="input" type="time" name="close" value={h?.close ?? ""} />
+                      <TimeInput name="close" value={h?.close ?? ""} />
                     </label>
                   </div>
                 </>
               ) : (
                 <>
                   <span class="state">{open ? "Abre" : "Cerrado"}</span>
-                  <span class="times num">{open && (h?.open ? `${h.open} a ${h.close}` : "Todo el día")}</span>
+                  {open ? (
+                    <span class="times num"><Clock class="times-icon" size={16} stroke-width={1.75} aria-hidden="true" />{h?.open ? `${h.open} a ${h.close}` : "Todo el día"}</span>
+                  ) : <span class="times" />}
                 </>
               )}
               <div class="day-shifts">
-                {working.length > 0 ? working.map((s) => <ShiftChip shift={s} withTime />) : open && <span class="muted">Ningún turno trabaja</span>}
+                {working.length > 0 ? working.map((s) => <ShiftChip shift={s} />) : open && <span class="muted">Ningún turno trabaja</span>}
               </div>
             </Row>
           );
@@ -785,7 +799,6 @@ const daysLabel = (weekdays: number[] | null) =>
   .weekday input {
     width: 1.25rem;
     height: 1.25rem;
-    accent-color: var(--color-primary);
   }
 
   .opens .off,
@@ -814,14 +827,45 @@ const daysLabel = (weekdays: number[] | null) =>
 
   .times {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 0.5rem;
     font-size: var(--text-sm);
   }
 
   span.times {
-    display: block;
+    display: flex;
+    font-weight: var(--font-semibold);
+  }
+
+  .times :global(.times-icon) {
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  /* El horario de cada turno se lee una vez aquí; las filas de los días solo dicen qué turnos trabajan. */
+  .week-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin: 0 0 0.25rem;
+    padding: 0.75rem 0.75rem 1rem;
+    border-bottom: 1px solid var(--color-border);
+    list-style: none;
+  }
+
+  .week-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .legend-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
   }
 
   /* Un input de hora tiene ancho propio: sin esto empuja la fila (y la página) más allá de la pantalla. */
@@ -838,6 +882,7 @@ const daysLabel = (weekdays: number[] | null) =>
   .day-shifts {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 0.375rem;
   }
 
@@ -865,6 +910,10 @@ const daysLabel = (weekdays: number[] | null) =>
     .times,
     .day-shifts {
       grid-column: 1 / -1;
+    }
+
+    .day-shifts {
+      justify-content: flex-start;
     }
 
     .times {

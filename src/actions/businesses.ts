@@ -88,7 +88,7 @@ export const businesses = {
       ...shiftList,
       // Equipo opcional del primer negocio: lo escrito (nombre o correo), la cuenta elegida entre las sugerencias, el
       // puesto y el nombre del turno (los turnos aún no tienen id).
-      invitePerson: z.array(z.string().trim()).max(10, "Invita hasta 10 personas por ahora; el resto, desde Empleados.").default([]),
+      invitePerson: z.array(z.string().trim()).max(10, "Invita hasta 10 personas por ahora; el resto, desde Equipo.").default([]),
       invitePersonId: z.array(z.string().trim()).default([]),
       inviteJob: z.array(z.string().trim()).default([]),
       inviteShift: z.array(z.string().trim()).default([]),

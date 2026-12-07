@@ -41,6 +41,7 @@ export function notificationHref(n: Notification, memberships: Membership[]): st
     case "extra_shift_request":
     case "extra_shift_answer":
     case "shift_overdue":
+    case "shift_closing":
     case "shift_closed":
     case "cash_mismatch":
     case "reopen_request":
@@ -69,6 +70,9 @@ export function notificationHref(n: Notification, memberships: Membership[]): st
     case "invitation_answer":
     case "join_request":
       return owner ? `${businessHref(m.business)}/empleados` : entryHref(m);
+    case "ai_ideas_ready":
+      // Las ideas están en el Resumen del negocio.
+      return owner ? businessHref(m.business) : entryHref(m);
     case "wa_handoff":
       return owner ? `${businessHref(m.business)}/whatsapp` : entryHref(m);
     case "plan_expiring":

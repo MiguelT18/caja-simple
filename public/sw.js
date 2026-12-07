@@ -1,9 +1,19 @@
 // Service worker de Caja Simple: avisos push (ver supabase/functions/send-push), página sin conexión
-// y una copia de Vender para poder abrirla sin red (la cola de ventas vive en registrar-venta.astro).
+// y una copia de cada página de /app ya vista para abrirla sin red (la cola de ventas vive en src/scripts/sale-queue.ts).
 const SHELL = "shell-v3"; // offline.html (con todo adentro: sin red no carga otro archivo) y los archivos con hash de /_astro (no cambian nunca)
 // shortcut: los /_astro de builds viejos se acumulan hasta cambiar SHELL; poda por fecha si la caché crece.
-const PAGES = "pages-v1"; // la última copia de cada página de Vender: se borra al cerrar sesión
-const SELL_PAGE = /^\/app\/[^/]+\/sucursales\/[^/]+\/registrar-venta\/?$/;
+const PAGES = "pages-v3"; // la última copia de cada página de /app ya vista: se borra al entrar o salir de una cuenta
+const MAX_PAGES = 60; // shortcut: poda por orden de llegada, no por uso; cambia a LRU si la gente nota copias que faltan.
+const SESSION_CHANGE = new Set(["/api/auth/login", "/api/auth/signup", "/api/auth/callback", "/api/auth/logout"]);
+
+/** Guarda la copia de una página de /app (navegación completa, ClientRouter o refreshRegions) y poda las más viejas. */
+async function keep(key, res) {
+  const cache = await caches.open(PAGES);
+  await cache.delete(key); // al volver a guardarla pasa al final: la poda borra las que hace más tiempo no se abren
+  await cache.put(key, res);
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_PAGES)).map((k) => cache.delete(k)));
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(["/offline.html"])));
@@ -20,8 +30,8 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // En un equipo compartido, la copia de Vender no debe sobrevivir a la sesión.
-  if (url.pathname === "/api/auth/logout") {
+  // En un equipo compartido, las copias no deben pasar de una cuenta a otra.
+  if (SESSION_CHANGE.has(url.pathname)) {
     event.waitUntil(caches.delete(PAGES));
     return;
   }
@@ -41,19 +51,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (request.mode !== "navigate") return;
+  if (!url.pathname.startsWith("/app")) return;
+  const navigation = request.mode === "navigate";
   // Siempre primero la red: caja, stock y avisos salen frescos. La copia es solo para cuando no hay conexión.
-  const sell = SELL_PAGE.test(url.pathname);
+  const key = url.pathname + url.search;
   event.respondWith(
     fetch(request)
       .then((res) => {
-        if (sell && res.ok) {
-          const copy = res.clone();
-          event.waitUntil(caches.open(PAGES).then((c) => c.put(url.pathname, copy)));
-        }
+        const html = (res.headers.get("content-type") ?? "").startsWith("text/html");
+        if (res.ok && html && new URL(res.url).pathname.startsWith("/app")) event.waitUntil(keep(key, res.clone()));
         return res;
       })
-      .catch(async () => (sell && (await caches.match(url.pathname, { cacheName: PAGES }))) || (await caches.match("/offline.html"))),
+      .catch(async () => {
+        const copy = await caches.match(key, { cacheName: PAGES });
+        if (copy) return copy;
+        // Sin copia: la navegación completa muestra la página sin conexión; un fetch falla y el ClientRouter navega entero.
+        return navigation ? (await caches.match("/offline.html")) ?? Response.error() : Response.error();
+      }),
   );
 });
 

@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { AppDialog } from "./AppDialog";
+import DatePicker from "./DatePicker";
 import { Field, safeAction } from "./products/form";
 import { productsLabel, promoBadge, promoLabel, promoStatus, statusLabel, whenLabel, type PromoKind, type PromoStatus } from "@/lib/promos";
 import { confirmDialog, toast } from "@/scripts/dialogs";
@@ -321,7 +322,7 @@ function PromotionForm({
           <div className="grid gap-2 sm:grid-cols-3">
             {KINDS.map((k) => (
               <label key={k.kind} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-[var(--color-primary)] has-[:checked]:bg-[var(--color-primary-soft)]">
-                <input type="radio" name="kind" value={k.kind} checked={kind === k.kind} onChange={() => setKind(k.kind)} className="mt-0.5 size-5 shrink-0 accent-[var(--color-primary)]" />
+                <input type="radio" name="kind" value={k.kind} checked={kind === k.kind} onChange={() => setKind(k.kind)} className="mt-0.5 size-5 shrink-0" />
                 <span className="grid">
                   <span className="text-sm font-semibold">{k.label}</span>
                   <span className="text-xs text-muted-foreground">{k.hint}</span>
@@ -360,7 +361,7 @@ function PromotionForm({
             {shown.map((p) => (
               <li key={p.id}>
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-muted">
-                  <input type="checkbox" checked={chosen.has(p.id)} onChange={() => setChosen((s) => flip(s, p.id))} className="size-5 shrink-0 accent-[var(--color-primary)]" />
+                  <input type="checkbox" checked={chosen.has(p.id)} onChange={() => setChosen((s) => flip(s, p.id))} className="size-5 shrink-0" />
                   <span className="text-sm [overflow-wrap:anywhere]">{p.name}</span>
                 </label>
               </li>
@@ -378,13 +379,13 @@ function PromotionForm({
           <fieldset className="grid gap-1">
             <legend className="mb-2 text-sm font-semibold">Sucursales</legend>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
-              <input type="checkbox" checked={allBranches} onChange={(e) => setAllBranches(e.target.checked)} className="size-5 shrink-0 accent-[var(--color-primary)]" />
+              <input type="checkbox" checked={allBranches} onChange={(e) => setAllBranches(e.target.checked)} className="size-5 shrink-0" />
               Todas, también las que abras después
             </label>
             {!allBranches &&
               branches.map((b) => (
                 <label key={b.id} className="flex min-h-11 cursor-pointer items-center gap-3 pl-8 text-sm">
-                  <input type="checkbox" checked={branchIds.has(b.id)} onChange={() => setBranchIds((s) => flip(s, b.id))} className="size-5 shrink-0 accent-[var(--color-primary)]" />
+                  <input type="checkbox" checked={branchIds.has(b.id)} onChange={() => setBranchIds((s) => flip(s, b.id))} className="size-5 shrink-0" />
                   {b.name}
                 </label>
               ))}
@@ -416,10 +417,10 @@ function PromotionForm({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="promo-from" label="Desde (opcional)" error={errors.startsOn} hint="Vacío: desde hoy.">
-            <Input id="promo-from" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
+            <DatePicker id="promo-from" value={startsOn} onValueChange={setStartsOn} placeholder="Desde hoy" clearable />
           </Field>
           <Field id="promo-to" label="Hasta (opcional)" error={errors.endsOn} hint="Vacío: sin fecha límite.">
-            <Input id="promo-to" type="date" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} />
+            <DatePicker id="promo-to" value={endsOn} min={startsOn || undefined} onValueChange={setEndsOn} placeholder="Sin fecha límite" clearable />
           </Field>
         </div>
 

@@ -149,7 +149,8 @@ export const account = {
       const { data: auth } = await sb.auth.getUser();
       const user = auth.user!;
       confirmName(email, user.email ?? "");
-      if (user.identities?.some((i) => i.provider === "email")) {
+      const { data: hasPassword } = await sb.rpc("has_password");
+      if (hasPassword) {
         // Un cliente aparte: iniciar sesión en el de la persona reemplazaría su sesión (y su segundo paso).
         const verifier = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
         const { error } = await verifier.auth.signInWithPassword({ email: user.email!, password: password ?? "" });
@@ -178,8 +179,15 @@ export const account = {
       // Sin .transform() afuera: Astro solo lee todos los archivos del campo (getAll) si ve un array al desenvolver
       // optional/default; con un pipe afuera manda uno solo. Los File de 0 bytes (input vacío) se descartan en el handler.
       images: z.array(imageFile).max(5, "Puedes adjuntar hasta 5 imágenes").default([]),
+      // Solo con «Un problema»: el fieldset va deshabilitado en los otros tipos y no se envía.
+      problemType: z.enum(["funcional", "datos", "visual", "rendimiento", "otro"]).optional(),
+    })
+    // Un refine de zod 4 queda dentro del objeto (no es un pipe), así que Astro sigue leyendo todas las imágenes.
+    .superRefine((v, ctx) => {
+      if (v.kind === "problema" && !v.problemType)
+        ctx.addIssue({ code: "custom", path: ["problemType"], message: "Elige qué tipo de problema es" });
     }),
-    handler: async ({ kind, message, page, images: picked }, context) => {
+    handler: async ({ kind, message, page, images: picked, problemType }, context) => {
       const images = picked.filter((f): f is File => !!f && f.size > 0);
       await uploadLimit(context, ...images);
       await limit(context, "feedback", 5, 3600);
@@ -194,14 +202,15 @@ export const account = {
         }),
       );
       // shortcut: si una subida o el insert fallan, las imágenes ya subidas quedan huérfanas; limpiar a mano si crece.
-      check((await sb.from("feedback").insert({ kind, message, page: page || null, images: paths })).error);
+      check((await sb.from("feedback").insert({ kind, message, page: page || null, images: paths, problem_type: kind === "problema" ? problemType : null })).error);
 
       const [{ data: user }, { data: profile }] = await Promise.all([
         sb.auth.getUser(),
         sb.from("profiles").select("first_name, last_name").eq("id", userId).maybeSingle(),
       ]);
       const who = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Alguien";
-      const label = { duda: "Duda", problema: "Problema", sugerencia: "Sugerencia" }[kind];
+      const type = kind === "problema" && problemType ? ` · ${problemType[0].toUpperCase()}${problemType.slice(1)}` : "";
+      const label = { duda: "Duda", problema: "Problema", sugerencia: "Sugerencia" }[kind] + type;
       await notifyTeam({
         subject: `[Caja Simple] ${label} de ${who}`,
         text: `${message}\n\n${paths.length ? `Capturas (${paths.length}, bucket feedback-images):\n${paths.join("\n")}\n\n` : ""}— ${who} <${user.user?.email ?? "sin correo"}>\nPágina: ${page || "—"}\nFecha: ${new Date().toISOString()}`,

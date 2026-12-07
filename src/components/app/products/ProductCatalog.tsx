@@ -340,7 +340,7 @@ export default function ProductCatalog({
                     <legend className="px-2 pt-1 pb-2 text-sm font-semibold">Mostrar productos de</legend>
                     {options.map((o) => (
                       <label key={o.id} className="flex min-h-11 items-center gap-3 rounded-md px-2 text-base hover:bg-[var(--color-surface-hover)]">
-                        <input type="checkbox" checked={picked.has(o.id)} onChange={() => toggle(o.id)} className="size-5 shrink-0 accent-[var(--color-primary)]" />
+                        <input type="checkbox" checked={picked.has(o.id)} onChange={() => toggle(o.id)} className="size-5 shrink-0" />
                         {o.color && <span className="size-2 shrink-0 rounded-full" style={{ background: o.color }} aria-hidden="true" />}
                         <span className="min-w-0 flex-1 truncate">{o.name}</span>
                         <span className="text-sm text-muted-foreground tabular-nums">{counts.get(o.id) ?? 0}</span>

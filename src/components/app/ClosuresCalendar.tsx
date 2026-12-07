@@ -13,6 +13,7 @@ import { confirmDialog, toast } from "@/scripts/dialogs";
 import { refreshRegions } from "@/scripts/refresh";
 import { AppDialog } from "./AppDialog";
 import { Field, safeAction } from "./products/form";
+import { TimeInput } from "./TimeInput";
 
 interface Props {
   branchId: string;
@@ -230,7 +231,7 @@ function ClosureDialog({
           <legend className="mb-1 text-sm font-semibold">Qué se cierra</legend>
           {kinds.map((k) => (
             <label key={k.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-              <input type="radio" name="kind" value={k.value} checked={kind === k.value} onChange={() => setKind(k.value)} className="size-5 shrink-0 accent-[var(--color-primary)]" />
+              <input type="radio" name="kind" value={k.value} checked={kind === k.value} onChange={() => setKind(k.value)} className="size-5 shrink-0" />
               {k.label}
             </label>
           ))}
@@ -239,10 +240,10 @@ function ClosureDialog({
         {kind === "hours" && (
           <div className="grid grid-cols-2 gap-3">
             <Field id="closure-start" label="Desde" error={errors.start}>
-              <Input id="closure-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+              <TimeInput id="closure-start" value={start} onChange={(e) => setStart(e.target.value)} />
             </Field>
             <Field id="closure-end" label="Hasta" error={errors.end}>
-              <Input id="closure-end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <TimeInput id="closure-end" value={end} onChange={(e) => setEnd(e.target.value)} />
             </Field>
             <p className="field-hint col-span-2">No abre ningún turno que empiece en ese rango.</p>
           </div>
@@ -261,7 +262,7 @@ function ClosureDialog({
                     if (!next.delete(s.id)) next.add(s.id);
                     return next;
                   })}
-                  className="size-5 shrink-0 accent-[var(--color-primary)]"
+                  className="size-5 shrink-0"
                 />
                 {s.name} <span className="text-muted-foreground">· {s.start} a {s.end}</span>
               </label>

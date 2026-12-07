@@ -2,6 +2,8 @@
 import { ChevronUp, Clock, CloudOff, ImagePlus, LayoutGrid, LockOpen, Minus, NotebookPen, Package, Plus, RotateCcw, Rows3, Search, ShoppingCart, TriangleAlert, X } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
 import ShiftChip from "@/components/ShiftChip.astro";
+import SelectMenu from "@/components/app/SelectMenu.astro";
+import DatePicker from "@/components/app/DatePicker";
 import Layout from "@/layouts/Layout.astro";
 import { branchContext, shiftBarData, branchHref, colorAt, isLowStock, openOrders, promotionsToday } from "@/data/queries";
 import { planLimits } from "@/data/plans";
@@ -352,7 +354,7 @@ const colorOf = (categoryId?: string) => {
         </div>
         <div class="field">
           <label class="field-label" for="order-due">Para el día (opcional)</label>
-          <input id="order-due" class="input" name="dueOn" type="date" />
+          <DatePicker client:load id="order-due" name="dueOn" placeholder="Sin fecha" clearable />
         </div>
         <div class="field">
           <label class="field-label" for="order-delivery">Entrega (opcional)</label>
@@ -365,21 +367,24 @@ const colorOf = (categoryId?: string) => {
             <label class="field-label" for="order-amount">Monto (Bs)</label>
             <input id="order-amount" class="input num" name="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" autocomplete="off" />
           </div>
-          <div class="field">
-            <label class="field-label" for="order-receiver">Quién lo recibe</label>
-            <select id="order-receiver" class="input" name="receiver">
-              <option value="caja" selected>La caja del turno</option>
-              <option value="dueña">La dueña (fuera de la caja)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label class="field-label" for="order-payment">Cómo pagó</label>
-            <select id="order-payment" class="input" name="depositPayment">
-              <option value="efectivo" selected>Efectivo</option>
-              <option value="qr">QR</option>
-              <option value="transferencia">Transferencia</option>
-            </select>
-          </div>
+          <SelectMenu
+            form="order"
+            name="receiver"
+            label="Quién lo recibe"
+            value="caja"
+            options={[{ value: "caja", label: "La caja del turno" }, { value: "dueña", label: "Titular (fuera de la caja)" }]}
+            keepOrder
+            searchable={false}
+          />
+          <SelectMenu
+            form="order"
+            name="depositPayment"
+            label="Cómo pagó"
+            value="efectivo"
+            options={[{ value: "efectivo", label: "Efectivo" }, { value: "qr", label: "QR" }, { value: "transferencia", label: "Transferencia" }]}
+            keepOrder
+            searchable={false}
+          />
         </fieldset>
         <p class="notice notice-error" role="alert" data-order-notice></p>
         <div class="modal-actions">
@@ -406,7 +411,8 @@ const colorOf = (categoryId?: string) => {
   import { announce, confirmDialog, toast } from "@/scripts/dialogs";
   import { refreshRegions } from "@/scripts/refresh";
   import { shrinkImage } from "@/scripts/shrink-image";
-  import { discard as discardQueued, enqueue, flush, queued, type QueuedSale, type SendResult } from "@/scripts/sale-queue";
+  import { discard as discardQueued, enqueue, queued, QUEUE_EVENT, type QueuedSale } from "@/scripts/sale-queue";
+  import { sendSale as send, syncSales } from "@/scripts/sale-sync";
   import { bestDiscount, type Promo } from "@/lib/promos";
 
   // Una línea por producto; con precio al vender, una línea por prenda (cada una con su precio).
@@ -885,16 +891,6 @@ const colorOf = (categoryId?: string) => {
     search.focus();
   });
 
-  /** Envía una venta. Sin respuesta del servidor es «offline» (queda en la cola); un rechazo trae su mensaje. */
-  async function send({ saleId, branchId, shiftId, payment, items, at }: QueuedSale): Promise<SendResult> {
-    try {
-      const { error } = await actions.registerSale({ saleId, branchId, shiftId, payment, items, soldAt: new Date(at).toISOString() });
-      return error ? { error: error.message } : "ok";
-    } catch {
-      return "offline";
-    }
-  }
-
   /** Descuenta del stock de las cards lo vendido (o lo que espera en la cola). */
   function takeStock(items: { productId: string; qty: number }[]) {
     for (const { productId, qty } of items) {
@@ -1063,7 +1059,7 @@ const colorOf = (categoryId?: string) => {
       return;
     }
     amountInput.removeAttribute("aria-invalid");
-    const select = (name: string) => orderForm.querySelector<HTMLSelectElement>(`[name="${name}"]`)!.value;
+    const select = (name: string) => orderForm.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value;
     const deposit = amount > 0 ? { amount, receiver: select("receiver"), payment: select("depositPayment") } : undefined;
     const message = await saveOrder(draftId, label, orderForm.querySelector<HTMLButtonElement>("[type=submit]")!, details, deposit);
     if (message) orderNotice.textContent = message;
@@ -1213,19 +1209,18 @@ const colorOf = (categoryId?: string) => {
     );
   }
 
-  let flushing = false;
+  // Al volver la red las envía la barra de conexión (ConnectionBar.astro); aquí solo se ve el resultado.
   async function sendQueued() {
-    if (flushing || !navigator.onLine) return;
-    flushing = true;
+    if (!navigator.onLine) return;
     setBusy(queueSend, true, "Enviando…");
-    const sent = await flush(send);
+    await syncSales();
     setBusy(queueSend, false);
-    flushing = false;
-    showQueue();
-    if (sent) toast(sent === 1 ? "Se envió la venta pendiente." : `Se enviaron ${sent} ventas pendientes.`, "success");
   }
   queueSend.addEventListener("click", sendQueued);
-  window.addEventListener("online", sendQueued);
+  window.addEventListener(QUEUE_EVENT, (e) => {
+    showQueue();
+    if ((e as CustomEvent<{ sent: number } | undefined>).detail?.sent) refreshRegions(["shift-bar"]);
+  });
 
   // Carro guardado en el dispositivo: sobrevive a salir de Vender, recargar o cerrar la pestaña.
   // Con un pedido cargado se guarda también cuál era, con los cambios que aún no se guardaron en él.
@@ -1959,10 +1954,6 @@ const colorOf = (categoryId?: string) => {
     border-color: var(--color-primary);
     background: var(--color-primary-soft);
     box-shadow: inset 0 0 0 1px var(--color-primary);
-  }
-
-  .payment input {
-    accent-color: var(--color-primary);
   }
 
   /* Cambio del efectivo: campo y resultado en una fila. */

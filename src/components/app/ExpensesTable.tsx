@@ -6,6 +6,7 @@ import { formatBs } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { AppDialog } from "./AppDialog";
+import { SelectMenu } from "./SelectMenu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableCaption, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { confirmDialog, toast } from "@/scripts/dialogs";
@@ -207,13 +208,17 @@ function EditDialog({ expense, categories, onClose }: { expense: ExpenseRow; cat
             <input id="edit-concept" name="concept" className="input" defaultValue={expense.concept} maxLength={120} required />
           </Field>
           <Field id="edit-category" label="Categoría" error={save.errors.category}>
-            <input id="edit-category" name="category" className="input" list="edit-categories" defaultValue={expense.category} maxLength={40} required />
+            <SelectMenu
+              id="edit-category"
+              name="category"
+              defaultValue={expense.category}
+              searchPlaceholder="Busca o escribe una nueva"
+              noun="categorías"
+              options={categories.map((c) => ({ value: c, label: c }))}
+              allowCustom
+              maxLength={40}
+            />
           </Field>
-          <datalist id="edit-categories">
-            {categories.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
           <Field id="edit-amount" label="Monto (Bs)" error={save.errors.amount}>
             <input id="edit-amount" name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" className="input num" defaultValue={expense.amount} required />
           </Field>

@@ -1,0 +1,238 @@
+---
+// Lo que se responde desde un aviso pendiente (invitación, reapertura, horas extra, envío de stock, pedido de stock o
+// para unirse). Lo usan la campana (NotificationBell) y la Bandeja (/app/bandeja). En la campana, aceptar o rechazar
+// una invitación lo hace su propio script (cambia la lista al instante); en otra página, action-forms.
+import type { Notification } from "@/data/types";
+
+interface Props {
+  notice: Notification;
+  /** Dentro de la campana. */
+  bell?: boolean;
+}
+
+const { notice: n, bell = false } = Astro.props;
+---
+
+  {n.kind === "invitation" &&
+    (n.pending ? (
+      <div class="notice-actions">
+        <form {...(bell ? { "data-accept-invitation": "", "data-business": n.data.business } : { "data-action": "respondInvitation", "data-reload": "", "data-success": `Ya estás en ${n.data.business}.` })}>
+          <input type="hidden" name="employeeId" value={n.employeeId} />
+          <input type="hidden" name="accept" value="true" />
+          <button type="submit" class="btn btn-primary">
+            Aceptar
+          </button>
+        </form>
+        <form {...(bell ? { "data-reject-invitation": "" } : { "data-action": "respondInvitation", "data-reload": "", "data-success": "Invitación rechazada." })} data-confirm={`¿Rechazar la invitación a ${n.data.business}?`} data-confirm-label="Rechazar" data-danger>
+          <input type="hidden" name="employeeId" value={n.employeeId} />
+          <input type="hidden" name="accept" value="false" />
+          <button type="submit" class="btn btn-secondary">
+            Rechazar
+          </button>
+        </form>
+      </div>
+    ) : (
+      <p class="notice-done">Aceptaste esta invitación.</p>
+    ))}
+  {n.kind === "reopen_request" &&
+    (n.pending ? (
+      // Con data-reload: el turno reabierto cambia la barra y la página de Turnos.
+      <div class="notice-actions">
+        <form data-action="answerReopen" data-reload data-success={`Turno ${n.data.shift.toLowerCase()} reabierto.`}>
+          <input type="hidden" name="requestId" value={n.requestId} />
+          <input type="hidden" name="accept" value="true" />
+          <button type="submit" class="btn btn-primary" aria-label={`Aceptar: reabrir el turno ${n.data.shift.toLowerCase()} de ${n.data.person}`}>
+            Aceptar
+          </button>
+        </form>
+        <form
+          data-action="answerReopen"
+          data-reload
+          data-success="Pedido rechazado."
+          data-confirm={`¿Rechazar el pedido de ${n.data.person}? El turno ${n.data.shift.toLowerCase()} sigue cerrado.`}
+          data-confirm-label="Rechazar"
+          data-danger
+        >
+          <input type="hidden" name="requestId" value={n.requestId} />
+          <input type="hidden" name="accept" value="false" />
+          <button type="submit" class="btn btn-secondary" aria-label={`Rechazar el pedido de ${n.data.person}`}>
+            Rechazar
+          </button>
+        </form>
+      </div>
+    ) : (
+      <p class="notice-done">Ya respondiste este pedido.</p>
+    ))}
+  {n.kind === "extra_shift_request" &&
+    (n.pending ? (
+      <div class="notice-actions">
+        <form data-action="answerExtraShift" data-reload data-success={`Listo: ${n.data.person} ya puede abrir el turno.`}>
+          <input type="hidden" name="requestId" value={n.requestId} />
+          <input type="hidden" name="accept" value="true" />
+          <button type="submit" class="btn btn-primary" aria-label={`Aceptar: ${n.data.person} abre el turno ${n.data.shift.toLowerCase()} fuera de horario`}>
+            Aceptar
+          </button>
+        </form>
+        <form
+          data-action="answerExtraShift"
+          data-reload
+          data-success="Pedido rechazado."
+          data-confirm={`¿Rechazar el pedido de ${n.data.person}? No podrá abrir el turno ${n.data.shift.toLowerCase()} fuera de horario.`}
+          data-confirm-label="Rechazar"
+          data-danger
+        >
+          <input type="hidden" name="requestId" value={n.requestId} />
+          <input type="hidden" name="accept" value="false" />
+          <button type="submit" class="btn btn-secondary" aria-label={`Rechazar el pedido de ${n.data.person}`}>
+            Rechazar
+          </button>
+        </form>
+      </div>
+    ) : (
+      <p class="notice-done">Ya respondiste este pedido.</p>
+    ))}
+  {n.kind === "stock_delivery" &&
+    (n.pending ? (
+      <div class="notice-actions">
+        <form id={`receive-${n.id}`} class="notice-receive" data-action="receiveStock" data-reload data-success={`Listo: el stock de ${n.data.product} subió lo que llegó.`} novalidate>
+          <input type="hidden" name="deliveryId" value={n.requestId} />
+          <label>
+            <span>Llegaron</span>
+            <input class="input num" name="qty" type="number" inputmode="numeric" min="0" max={n.data.qty} step="1" value={n.data.qty} required aria-describedby={`receive-${n.id}-qty-error`} />
+          </label>
+          <button type="submit" class="btn btn-primary" aria-label={`Confirmar lo que llegó de ${n.data.product}`}>
+            Confirmar
+          </button>
+          <p class="field-error" id={`receive-${n.id}-qty-error`} aria-live="polite"></p>
+          <label class="notice-note">
+            <span>Nota</span>
+            <input class="input" name="note" type="text" maxlength="200" placeholder="Opcional: qué faltó o llegó dañado" aria-describedby={`receive-${n.id}-note-error`} />
+          </label>
+          <p class="field-error" id={`receive-${n.id}-note-error`} aria-live="polite"></p>
+        </form>
+        <form
+          data-action="receiveStock"
+          data-reload
+          data-success="Avisamos que no llegó."
+          data-confirm={`¿No llegó nada de ${n.data.product}? El stock no cambia y ${n.data.person} recibe el aviso.`}
+          data-confirm-label="No llegó"
+          data-danger
+        >
+          <input type="hidden" name="deliveryId" value={n.requestId} />
+          <input type="hidden" name="qty" value="0" />
+          <button type="submit" class="btn btn-secondary" aria-label={`No llegó ${n.data.product}`}>
+            No llegó
+          </button>
+        </form>
+      </div>
+    ) : (
+      <p class="notice-done">Ya se confirmó este envío.</p>
+    ))}
+  {n.kind === "stock_request" &&
+    (n.pending ? (
+      <div class="notice-actions">
+        <form data-action="answerStockRequest" data-reload data-success={`Entrada aceptada: el stock de ${n.data.product} subió ${n.data.qty}.`}>
+          <input type="hidden" name="requestId" value={n.requestId} />
+          <input type="hidden" name="accept" value="true" />
+          <button type="submit" class="btn btn-primary" aria-label={`Aceptar: sumar ${n.data.qty} de ${n.data.product}, pedido por ${n.data.person}`}>
+            Aceptar
+          </button>
+        </form>
+        <form
+          data-action="answerStockRequest"
+          data-reload
+          data-success="Pedido rechazado."
+          data-confirm={`¿Rechazar el pedido de ${n.data.person}? El stock de ${n.data.product} no cambia.`}
+          data-confirm-label="Rechazar"
+          data-danger
+        >
+          <input type="hidden" name="requestId" value={n.requestId} />
+          <input type="hidden" name="accept" value="false" />
+          <button type="submit" class="btn btn-secondary" aria-label={`Rechazar el pedido de ${n.data.person}: ${n.data.qty} de ${n.data.product}`}>
+            Rechazar
+          </button>
+        </form>
+      </div>
+    ) : (
+      <p class="notice-done">Ya respondiste este pedido.</p>
+    ))}
+  {n.kind === "join_request" &&
+    (n.pending ? (
+      <div class="notice-actions">
+        <a class="btn btn-primary" href={`/app/${n.data.slug}/empleados#pedidos`}>
+          Revisar pedido
+        </a>
+      </div>
+    ) : (
+      <p class="notice-done">Ya respondiste este pedido.</p>
+    ))}
+  {n.kind === "join_answer" && n.data.accepted && (
+    <div class="notice-actions">
+      <a class="btn btn-secondary" href="/app">
+        Ir a tus negocios
+      </a>
+    </div>
+  )}
+
+<style>
+  /* Encima del enlace que cubre el aviso (en la campana y en la Bandeja): los botones se tocan aparte. */
+  .notice-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .notice-actions .btn {
+    min-height: 2.25rem;
+    padding-inline: 0.875rem;
+    font-size: var(--text-sm);
+  }
+
+  .notice-done {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* Confirmar un envío: cuánto llegó, en la misma fila que los botones. */
+  .notice-receive {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .notice-receive label {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: var(--text-sm);
+  }
+
+  .notice-receive .input {
+    width: 5rem;
+    min-height: 2.25rem;
+  }
+
+  .notice-receive .notice-note {
+    flex-basis: 100%;
+  }
+
+  .notice-receive .notice-note .input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .notice-receive .field-error {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .notice-receive .field-error:empty {
+    display: none;
+  }
+</style>

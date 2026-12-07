@@ -975,3 +975,39 @@ select.input {
 		background-position: -150% 0;
 	}
 }
+
+/* Lista de horas de TimeInput (la crea scripts/time-field.ts junto al campo, por eso es global). */
+.time-panel {
+	position: fixed;
+	inset: auto;
+	max-height: min(15rem, 45vh);
+	margin: 0;
+	padding: 0.25rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	list-style: none;
+	border: 1px solid var(--color-border);
+	border-radius: 0.75rem;
+	background: var(--color-surface);
+	color: var(--color-text);
+	box-shadow: var(--shadow-md);
+}
+
+.time-option {
+	display: flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding: 0 0.75rem;
+	border-radius: 0.5rem;
+	cursor: pointer;
+}
+
+.time-option:hover,
+.time-option[aria-selected="true"] {
+	background: var(--color-surface-muted);
+}
+
+/* La hora activa con el teclado: además del fondo, una barra (no solo color). */
+.time-option[aria-selected="true"] {
+	box-shadow: inset 3px 0 0 var(--color-primary);
+}

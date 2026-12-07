@@ -20,7 +20,7 @@ No repitas en este archivo lo que ya dicen esos documentos. Enlázalos.
 
 ```sh
 pnpm install
-pnpm astro dev --background   # servidor de dev en segundo plano; también: pnpm astro dev stop | status | logs (con pnpm: un astro global de otra versión da 500 en todo)
+pnpm astro dev --background   # servidor de dev en segundo plano (levanta también `pnpm fn:ideas`, abajo, en segundo plano: sin él, ideas con IA falla); también: pnpm astro dev stop | status | logs (con pnpm: un astro global de otra versión da 500 en todo)
 pnpm build               # verificación mínima antes de dar algo por terminado
 pnpm astro check         # tipos (usa TypeScript 6: astro check no soporta la 7)
 pnpm test                # vitest: funciones puras (src/**/*.test.ts) y que planLimits coincida con las migraciones
@@ -34,6 +34,7 @@ pnpm db:status       # URL y claves locales: van en .env.development.local (ver 
 pnpm db:reset        # base local desde cero: todas las migraciones + supabase/seed.sql (cuentas *@ejemplo.test, clave ejemplo123)
 pnpm db:types        # tipos desde la base local → src/lib/database.types.ts
 pnpm db:stop
+pnpm fn:ideas        # Edge Functions en local (el edge runtime está apagado): ideas, send-push, send-invite, whatsapp. Siempre junto con `astro dev`, en segundo plano. Necesita GROQ_API_KEY en .env.functions.local
 pnpm dlx supabase migration new <nombre>   # migración nueva; se prueba con db:reset, tests y la app en local
 ```
 
@@ -51,8 +52,11 @@ Notificaciones push (Edge Function `send-push`; necesita `pnpm dlx supabase logi
 pnpm dlx supabase secrets set --project-ref <ref> VAPID_PUBLIC_KEY="$PUBLIC_VAPID_PUBLIC_KEY" VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" PUSH_WEBHOOK_SECRET="$PUSH_WEBHOOK_SECRET" VAPID_SUBJECT="mailto:<contacto>"
 pnpm dlx supabase functions deploy send-push --project-ref <ref>
 pnpm dlx supabase functions deploy send-invite --project-ref <ref>   # correo de invitación a quien no tiene cuenta (mismo secreto)
-pnpm dlx supabase secrets set --project-ref <ref> ANTHROPIC_API_KEY=… META_APP_SECRET=… WA_VERIFY_TOKEN=… WA_GRAPH_VERSION=…
+pnpm dlx supabase secrets set --project-ref <ref> META_APP_SECRET=… WA_VERIFY_TOKEN=… WA_GRAPH_VERSION=…
 pnpm dlx supabase functions deploy whatsapp --project-ref <ref>      # webhook del asistente de WhatsApp (docs/modelo-de-datos.md › Asistente de WhatsApp)
+pnpm dlx supabase functions deploy ideas --project-ref <ref>         # ideas para vender más con IA (docs/modelo-de-datos.md › Ideas con IA)
+pnpm dlx supabase secrets set --project-ref <ref> GROQ_API_KEY=…   # clave de Groq (plan gratis) para `ideas` y `whatsapp`
+pnpm dlx supabase secrets set --project-ref <ref> WA_AI_PROVIDER=claude   # solo con créditos de Anthropic: WhatsApp vuelve a Claude
 ```
 
 La base llama a la función con la URL y el secreto guardados en Vault (`project_url`, `push_webhook_secret`); ver `docs/modelo-de-datos.md` › Tu cuenta.
@@ -122,11 +126,21 @@ Fuera de `src/`: `scripts/release/` (notas de la versión actual para el aviso; 
   - **Mayor (x):** cambia cómo se usa algo que ya existía (flujo rehecho, se quita una función, rediseño grande). **Menor (y):** función nueva; el parche vuelve a 0. **Parche (z):** mejora o arreglo que se nota.
   - Lo que no se nota (refactor, docs, CI, tests) no sube la versión ni lleva nota.
   - La nota va en `src/content/novedades/AAAA-MM-DD-slug.md`: `title`, `date`, `summary` (una línea: franja y aviso), `para` (`todos`, `dueña` o `empleada`), `version` (la nueva de `package.json`) y `tipo` (`nuevo`, `mejora` o `arreglo`). Varias notas pueden compartir versión.
-  - El aviso «Salió la versión x.y.z» (campana y push, lleva a `/app/novedades#vx.y.z`) lo manda solo `.github/workflows/announce-release.yml` cuando termina el deploy a producción, una vez por versión. No crees avisos a mano. En local: `DB_URL=… pnpm release:announce`.
+  - El aviso «Salió la versión x.y.z» (campana y push, lleva a `/app/novedades#vx.y.z`) lo manda solo `.github/workflows/announce-release.yml` cuando termina el deploy a producción, una vez por versión. Si un deploy lleva varias versiones (p. ej. 0.4.4 y 0.5.0), sale un solo aviso con las notas de todas. El mismo workflow crea la etiqueta `v<versión>` en el commit desplegado. No crees avisos ni etiquetas a mano. En local: `DB_URL=… pnpm release:announce`.
   - `pnpm test` falla si `package.json` no coincide con la versión de la nota más nueva. Novedades guarda el historial por versión; la franja y el «Nuevo» del menú se apagan al verla (cookie `novedades-vistas`, con la versión).
+- **Commit y push (automático, solo a `dev`):** al terminar **cualquier** tarea que cambie archivos (suba o no la versión, también docs), haz commit en la rama local `dev` y push a `origin/dev`, sin preguntar. Nunca quedan cambios tuyos sin commit.
+  - Primero pasan `pnpm test`, `pnpm astro check` y `pnpm build` (si solo cambiaste docs o comentarios, no hace falta). Si algo falla, no hay commit: avisa qué falló.
+  - Varios agentes trabajan a la vez en el mismo árbol: cada uno hace commit **solo de lo suyo** (`git add <rutas que tocaste>`, nunca `git add -A` ni `git commit -a`). Un archivo que tocaste va entero aunque otro agente también lo haya cambiado: lo suyo sale en tu commit y su commit lleva el resto; nunca descartes, reviertas ni pises cambios ajenos (`git checkout --`, `git restore`, `git stash`, `reset`). Lo ajeno que no tocaste queda para su agente; menciónalo al terminar.
+  - Mensaje como los de `git log` (`feat(área): … (x.y.z)` si sube la versión; `docs(…)`, `fix(…)`, etc. si no).
+  - Nunca `--force`. Si el push se rechaza, `git pull --rebase origin dev` y vuelve a intentar; si hay conflictos, para y avisa.
+- **`main` y producción, solo cuando te lo pidan explícitamente** («fusiona a main», «pasa a producción»):
+  1. Aplica las migraciones nuevas en producción **antes** del merge (`db push` y `db advisors`, ver Comandos): el código nuevo puede necesitar columnas que aún no existen. Antes, cada migración ya funcionó en local.
+  2. Merge de `dev` en `main` (sin fast-forward forzado ni reescribir historia) y push a `origin/main`. Vercel despliega; el aviso y la etiqueta salen solos (`announce-release.yml`).
+  3. Si hay Edge Functions cambiadas, despliégalas (ver Comandos) y dilo.
 - **Datos falsos:** no inventes clientes, métricas ni testimonios. Si hace falta mostrar algo, rotúlalo como «Ejemplo».
 - **Datos y permisos:** las páginas leen solo por `src/data/queries.ts` y escriben solo por `src/actions/`. La autorización real es RLS en la base (ver `docs/modelo-de-datos.md`): nunca la reemplaces con chequeos en el cliente. Cambios de esquema, siempre con una migración nueva. Toda tabla nueva lleva RLS y la política restrictiva «Exige la verificación en dos pasos» (`private.mfa_ok()`). Una función solo para planes pagos sigue el checklist de [`docs/planes-de-suscripcion.md`](docs/planes-de-suscripcion.md) › Límites en la app (en la base, con `private.effective_plan`).
 - **Caché (Redis):** solo lo que cambia poco (sesión, catálogo, turnos, equipo, URLs firmadas), con clave por persona. Caja, stock y avisos nunca van a la caché. El middleware la invalida tras cada Action; si una Action nueva solo toca datos frescos, agrégala a `LIVE_ACTIONS` en `src/middleware.ts`. Ver `docs/modelo-de-datos.md` › Caché.
+- **Componentes propios, no nativos:** donde exista un componente de la casa, úsalo en vez del control nativo. Listas para elegir: `SelectMenu` (con `scope` para acotar opciones según otro campo, `allowCustom` para aceptar lo escrito y `select:options` para opciones que cambian en el navegador; nunca `<select>` ni `<datalist>`; `FormInput options` ya lo usa). Campos: `FormInput`. Diálogos: `Modal`/`AppDialog`. Fechas: `DatePicker` (un día) y `DateRangePicker` (rango); nunca `type="date"`. Horas: `TimeInput` (`.astro` y `.tsx`; `FormInput type="time"` ya lo usa); nunca `type="time"`. Casillas y opciones: el `<input type="checkbox|radio">` real ya se dibuja con los tokens (`app.css`, capa base); con etiqueta, `Checkbox`. En islas React, los de `src/components/ui/`. Si no hay uno, créalo como componente reutilizable antes de usar el nativo. Funciona también en filas clonadas de un `<template>`: cambia `__i__` en `id`, `for` y `aria-*`, como hace Invitar en `empleados.astro`.
 - **Formularios de /app:** en páginas Astro, `<form data-action="nombreDeLaAccion">` con `FormInput` y `Modal` (`src/components/app/`); en islas React, `actions.x()` directo.
 - **Después de guardar, sin recargar:** marca con `data-region="nombre"` cada bloque de la página que muestra datos que cambian (totales, tablas, la isla, `PageHeader live`). `action-forms.ts` y las islas llaman a `refreshRegions()` (`src/scripts/refresh.ts`), que vuelve a pedir la página y cambia solo esas regiones; las islas conservan su estado y reciben los props nuevos. Un script que se ata a elementos al cargar usa `onRegions(init)`. `data-reload` (o `reload` en `Modal`) recarga entera: solo cuando cambia el Sidebar o la sesión.
 
