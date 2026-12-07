@@ -36,7 +36,10 @@ export const stats = {
       if (status === 403) throw new ActionError({ code: "FORBIDDEN", message: message ?? "Las ideas con IA son del plan Negocio." });
       console.error(JSON.stringify({ level: "error", source: "action.generateIdeas", status, message: message ?? String(error) }));
       // Sin { error } en la respuesta, la función no llegó a correr (caída o sin desplegar; en local, sin `pnpm fn:ideas`).
-      throw new ActionError({ code: "INTERNAL_SERVER_ERROR", message: message ?? "La IA no está disponible en este momento. Prueba de nuevo en unos minutos." });
+      const fallback = import.meta.env.DEV
+        ? "La función de ideas no responde: levanta `pnpm fn:ideas` en otra terminal (ver AGENTS.md › Comandos)."
+        : "La IA no está disponible en este momento. Prueba de nuevo en unos minutos.";
+      throw new ActionError({ code: "INTERNAL_SERVER_ERROR", message: message ?? fallback });
     },
   }),
 };
