@@ -1,15 +1,18 @@
 // Programa de afiliados (docs/planes-de-suscripcion.md › Afiliados): lo que ve el afiliado en /app/cuenta/afiliado.
-// Sin caché: son comisiones (dinero) y cambian con cada pago que se activa.
+// Sin caché: son bonos y comisiones (dinero) y cambian con cada pago que se activa.
 import type { Supabase } from "@/lib/supabase";
 import { addDays, boliviaNow, periodStart, type Period } from "@/lib/dates";
 import { fail } from "./mappers";
 
 export interface Commission {
   id: string;
+  /** Bono único del negocio (en su 2.º pago, o el 1.º si es anual) o comisión % de un pago. */
+  kind: "bono" | "comision";
   businessName: string;
   chargeBs: number;
-  rate: number;
-  months: number;
+  /** Solo en las comisiones %. */
+  rate: number | null;
+  months: number | null;
   amountBs: number;
   createdAt: string;
   /** Día del pago del cliente en hora de Bolivia (AAAA-MM-DD). */
@@ -56,9 +59,10 @@ export async function affiliateSummary(sb: Supabase, range: { from: string; to: 
   const commissions = (rows.data ?? []).map(
     (c): Commission => ({
       id: c.id,
+      kind: c.kind === "bono" ? "bono" : "comision",
       businessName: c.business_name,
       chargeBs: c.charge_bs,
-      rate: Number(c.rate),
+      rate: c.rate == null ? null : Number(c.rate),
       months: c.months,
       amountBs: c.amount_bs,
       createdAt: c.created_at,

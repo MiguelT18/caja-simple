@@ -160,12 +160,13 @@ pnpm dlx supabase db query --db-url "$DB_URL" "update public.billing_settings se
 
 ### Afiliados
 
-Socios aprobados a mano (contadores, distribuidores, técnicos) recomiendan Caja Simple con su link y ganan un % de lo que pagan los negocios que traen (migración `20261112130000_affiliates.sql`).
+Socios aprobados a mano recomiendan Caja Simple con su link y ganan un **bono único por cada negocio que se queda** (migraciones `20261112130000_affiliates.sql` y `20261209171341_referral_bonus.sql`).
 
-- **Alta:** solo con SQL, sobre una cuenta que ya existe. `rate` es la fracción (0,30 = 30 %, tope 0,5). Se puede subir a quien trae volumen (por ejemplo, 40 % desde 5 negocios que pagan).
+- **A quién buscar:** a quien ya visita decenas de tiendas por día: preventistas y distribuidores de bebidas, lácteos o abarrotes, y mayoristas. Uno que cierra 5 negocios al mes se lleva Bs 600 extra sin cambiar su recorrido. El cliente que paga es el local fijo con al menos un empleado (tienda, almacén, restaurante, ropa americana, farmacia de barrio): el que siente «falta plata y no sé quién fue». El ambulante que atiende solo su puesto se queda en Gratis.
+- **Alta:** solo con SQL, sobre una cuenta que ya existe. `rate` es un % recurrente opcional (0 por defecto; 0,10 = 10 %, tope 0,5) que se suma al bono, por ejemplo para un afiliado que trae volumen.
 
 ```sh
-pnpm dlx supabase db query --db-url "$DB_URL" "insert into public.affiliates (id, code, rate, payout_details) select id, 'contador-juan', 0.30, 'BCP 123…' from public.profiles where email = '…';"
+pnpm dlx supabase db query --db-url "$DB_URL" "insert into public.affiliates (id, code, payout_details) select id, 'preventista-juan', 'BCP 123…' from public.profiles where email = '…';"
 ```
 
 - **Link:** `/r/<código>` (`src/pages/r/[codigo].astro`) abre una invitación: «Ana T. te invita» (`public.referral_invite`: nombre e inicial de un afiliado activo), lo que recibe y «Crear mi cuenta gratis». Sin sesión guarda la cookie `ref` por 60 días (no pisa una anterior) y `/auth/crear-cuenta` recuerda quién invitó; con sesión, muestra los beneficios y el botón **«Activar beneficio»** solo si la cuenta puede usarlo (`public.referral_claimable`: «si», «ya» o «no»). El botón llama a la Action `claimReferral`, que usa `claim_referral`; abrir la página no activa nada. Activarlo también deja referidos los negocios propios que ya creó (todos, porque no tiene pagos) y alarga su prueba vigente a `referral_trial_days` (migración `20261125224233_referral_claim_existing.sql`). Un código que no existe muestra «Este enlace ya no está activo» y no guarda nada. Al crear la cuenta (`signup.ts`, o `callback.ts` con Google o al confirmar el correo), `claimReferral` llama a `public.claim_referral`, que deja `profiles.referred_by` solo si la cuenta tiene menos de 7 días, no tiene referido, no es la del afiliado y nunca pagó un plan. Cada negocio que crea después (o ya creado, si activó el beneficio con el botón) copia `referred_by` (trigger `businesses_copy_referral`), así que una transferencia no cambia de afiliado.
@@ -173,19 +174,20 @@ pnpm dlx supabase db query --db-url "$DB_URL" "insert into public.affiliates (id
   - **Mientras dure el programa fundador:** precio fundador asegurado. `create_plan_charge` le da cupo hasta `referral_founder_slots` (30) fundadores en total; a uno directo, hasta `founder_slots` (20). Así quedan 20 cupos para cualquiera y 10 más solo para referidos. La barra lo dice cuando hay cookie `ref` (`SiteLayout`) o el negocio es referido (`Sidebar`, página de plan).
   - **Después:** un mes gratis. Si el primer pago del negocio no tiene descuento, `activate_plan_charge` le suma `referral_free_months` (1) meses: si paga un mes tiene 2, y si paga el año tiene 13. No hay cobros de Bs 0, y la comisión se calcula sobre lo pagado.
   - **Prueba de 60 días** (`referral_trial_days`) en vez de 30, cuando la activa en un negocio referido (`start_trial`; `copy_referral` le pone `referred_by`).
-  - **Alta asistida:** el afiliado le deja la app lista (importa los productos, arma los turnos e invita al equipo). Está en sus condiciones y en el texto que comparte. Es lo que justifica su comisión, más que un descuento.
-  - **La cuenta**, con comisión de 30 %: de un fundador referido, Caja se queda con el 35 % del precio de lista el primer año (cobra el 50 % y paga el 30 % de eso), y con el 70 % hasta cumplir los 12 meses de comisión. Por eso los cupos de fundador por referido tienen tope.
+  - **Puesta en marcha:** el afiliado le deja la app lista (importa los productos, arma los turnos e invita al equipo) y se la cobra directo al negocio, por ejemplo Bs 100. Caja Simple no interviene en ese cobro: el afiliado gana por el trabajo, no solo por la venta.
   - Los cobros viejos con `discount_reason = 'referido'` (20 % en el primer pago) quedan en el historial.
-- **Comisión:** al activar cada cobro, `activate_plan_charge` crea una fila en `referral_commissions` si el negocio tiene un afiliado activo y el pago cae dentro de los `referral_months` (12) desde el **primer pago** del negocio: `round(amount_bs × rate × meses / meses_del_período)`. Mensual: 1 mes. Anual: los meses que quedan de la ventana (`private.commission_months`; los empezados cuentan enteros). Se calcula sobre lo cobrado en Bs, ya con descuento.
-- **Pago al afiliado:** cada comisión queda retenida `referral_hold_days` (30) días. Una vez al mes, a quien tenga Bs 100 o más por cobrar, se le paga por QR o transferencia y se marca:
+- **Bono:** al activar un cobro, `activate_plan_charge` crea una fila `kind = 'bono'` en `referral_commissions` si el negocio tiene un afiliado activo y es su **segundo pago**, o el primero si es **anual**. Uno por negocio (índice único parcial). Monto: `referral_bonus_bs` (Bs 120) o, si ese pago tiene precio fundador, `referral_founder_bonus_bs` (Bs 60): ~16 % de lo que paga el negocio el primer año en los dos casos. Esperar al segundo pago protege de negocios que entran solo para el bono y se van.
+  - **Por qué no el 30 % por 12 meses** (el modelo anterior, hasta la versión 0.8.0): ~Bs 230 por negocio pagados de a Bs 19 al mes. Al afiliado le sirve más cobrar de una vez, y a Caja le cuesta menos. Las comisiones ya creadas se pagan igual.
+- **Comisión % (opcional):** solo si el afiliado tiene `rate > 0`. Una fila `kind = 'comision'` por cobro dentro de los `referral_months` (12) desde el **primer pago**: `round(amount_bs × rate × meses / meses_del_período)`. Mensual: 1 mes. Anual: los meses que quedan de la ventana (`private.commission_months`). Se calcula sobre lo cobrado en Bs, ya con descuento.
+- **Pago al afiliado:** cada bono o comisión queda retenido `referral_hold_days` (30) días. Una vez al mes, a quien tenga Bs 100 o más por cobrar, se le paga por QR o transferencia y se marca:
 
 ```sh
 pnpm dlx supabase db query --db-url "$DB_URL" "select a.code, sum(c.amount_bs) from public.referral_commissions c join public.affiliates a on a.id = c.affiliate_id where c.paid_out_at is null and c.payable_at <= now() group by 1 having sum(c.amount_bs) >= 100;"
 pnpm dlx supabase db query --db-url "$DB_URL" "select private.pay_commissions('<id del afiliado>', 'QR 12/11');"
 ```
 
-- **Lo que ve el afiliado:** `/app/cuenta/afiliado` (link, totales retenido / por cobrar / cobrado, comisiones y condiciones) y, en «Tu cuenta» (`/app/cuenta`), `AffiliateInvite`. Quien no es afiliado recibe 404.
-- **Dar de baja:** `update public.affiliates set active = false where code = '…';`. Los negocios que ya trajo dejan de generar comisión; las ya creadas se pagan igual.
-- Sin NIT, las comisiones salen como gasto personal: confirmarlo con el contador al inscribirse.
+- **Lo que ve el afiliado:** `/app/cuenta/afiliado` (link, totales retenido / por cobrar / cobrado, bonos y comisiones, y condiciones) y, en «Tu cuenta» (`/app/cuenta`), `AffiliateInvite`. Quien no es afiliado recibe 404.
+- **Dar de baja:** `update public.affiliates set active = false where code = '…';`. Los negocios que ya trajo dejan de generar bono y comisión; lo ya creado se paga igual.
+- Sin NIT, los bonos y comisiones salen como gasto personal: confirmarlo con el contador al inscribirse.
 
 Pendiente: la factura electrónica.
