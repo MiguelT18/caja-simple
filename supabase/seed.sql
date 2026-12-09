@@ -1,9 +1,9 @@
 -- Datos de ejemplo para la base LOCAL (supabase db reset). Nunca se corre en producción: `db push` no lee este archivo.
 -- Todo es «Ejemplo»: no hay clientes ni métricas reales. Contraseña de todas las cuentas: ejemplo123.
 --
---   duena@ejemplo.test     dueña de «Ejemplo Tienda» (plan Sucursales pagado, 2 sucursales); empleada de Ejemplo Norte, turno Mañana
+--   duena@ejemplo.test     dueña de «Ejemplo Tienda» (plan Caja Fuerte pagado, 2 sucursales); empleada de Ejemplo Norte, turno Mañana
 --   empleada@ejemplo.test  empleada de Ejemplo Centro, turno Mañana
---   gratis@ejemplo.test    dueña de «Ejemplo Gratis» (plan Gratis, ya usó su prueba)
+--   gratis@ejemplo.test    dueña de «Ejemplo Gratis» (plan Libreta, ya usó su prueba)
 --   nueva@ejemplo.test     sin negocio: su primer negocio nace en Gratis y puede activar la prueba de 30 días
 --
 -- Los negocios se crean con create_business como cada dueña (los mismos triggers que la app). El historial de la
@@ -53,13 +53,13 @@ select public.create_business(
   p_branch_name => 'Ejemplo Única', p_branch_slug => 'ejemplo-unica', p_branch_address => 'Avenida Ejemplo 45',
   p_shifts => '[{"name": "Mañana", "start": "07:00", "end": "14:00", "tone": "morning"},
                 {"name": "Tarde", "start": "14:00", "end": "21:00", "tone": "afternoon"}]',
-  p_kind => 'tienda', p_description => 'Negocio de ejemplo en el plan Gratis.', p_listed => false
+  p_kind => 'tienda', p_description => 'Negocio de ejemplo en el plan Libreta.', p_listed => false
 );
 reset role;
 select set_config('request.jwt.claims', '', false);
 
--- Planes: Ejemplo Tienda pagó Sucursales; Ejemplo Gratis ya terminó su prueba.
-update public.businesses set plan = 'Sucursales', plan_until = private.today() + 30, trial = false where slug = 'ejemplo-tienda';
+-- Planes: Ejemplo Tienda pagó Caja Fuerte (equipo sin tope); Ejemplo Gratis ya terminó su prueba.
+update public.businesses set plan = 'Pro', plan_until = private.today() + 30, trial = false where slug = 'ejemplo-tienda';
 update public.businesses set plan = 'Gratis', plan_until = null, trial = false where slug = 'ejemplo-gratis';
 
 -- Segunda sucursal de Ejemplo Tienda, con sus turnos.
@@ -102,7 +102,7 @@ begin
     from prod, public.branches br where br.business_id = v_business;
   end loop;
 
-  -- Ejemplo Gratis: pocos productos, sin control de stock (es del plan Negocio).
+  -- Ejemplo Gratis: pocos productos, sin control de stock.
   for r in select * from (values ('Café', 5.00), ('Té', 3.00), ('Galletas', 4.50)) as p (name, price) loop
     with prod as (insert into public.products (business_id, name) values (v_gratis, r.name) returning id)
     insert into public.inventory (business_id, branch_id, product_id, price, stock, min_stock)

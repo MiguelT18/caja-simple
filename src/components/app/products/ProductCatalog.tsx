@@ -71,11 +71,11 @@ const OPEN: Pick<PlanLimits, "products" | "stock" | "bulk"> = { products: null, 
 function PaidOnly({ href, icon: Icon, children }: { href: string; icon: typeof Plus; children: React.ReactNode }) {
   return (
     <Button asChild variant="outline" className="h-11 max-sm:flex-1">
-      <a href={href} title="Disponible en el plan Negocio">
+      <a href={href} title="Disponible en el plan Caja">
         <Icon />
         {children}
         <Lock className="text-muted-foreground" aria-hidden="true" />
-        <span className="sr-only">(plan Negocio)</span>
+        <span className="sr-only">(plan Caja)</span>
       </a>
     </Button>
   );
@@ -307,10 +307,10 @@ export default function ProductCatalog({
             <span className="num">
               {products.length} de {limits.products}
             </span>{" "}
-            productos del plan Gratis.{" "}
+            productos del plan Libreta.{" "}
             {products.length >= limits.products ? "Llegaste al tope: " : ""}
             <a href={planHref} className="underline underline-offset-2">
-              Sin límite en el plan Negocio
+              Sin límite en el plan Caja
             </a>
           </p>
         )}

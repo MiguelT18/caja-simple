@@ -1,6 +1,7 @@
 // Tipos de dominio de la app. Ver docs/modelo-de-datos.md.
 // Salen de la base (src/lib/database.types.ts) ya convertidos a la forma que usan las páginas.
 import type { BrandColor } from "./brand";
+import type { PlanName } from "./plans";
 
 export interface Person {
   id: string;
@@ -19,7 +20,7 @@ export interface Business {
   name: string;
   ownerId: string;
   /** El plan que vale hoy: si `planUntil` ya pasó, Gratis (igual que private.effective_plan). */
-  plan: "Gratis" | "Negocio" | "Sucursales";
+  plan: PlanName;
   /** Último día pagado (AAAA-MM-DD); sin él, el plan no vence. */
   planUntil?: string;
   /** El plan es la prueba de 30 días de Negocio (todavía no se pagó). */
@@ -466,7 +467,7 @@ export interface Order {
 /** Cobro de un plan (docs/planes-de-suscripcion.md): el monto en Bs queda fijo hasta `expiresAt`. */
 export interface PlanCharge {
   id: string;
-  plan: "Negocio" | "Sucursales";
+  plan: "Negocio" | "Pro" | "Sucursales";
   period: "mensual" | "anual";
   extraBranches: number;
   /** US$ (antes de impuestos, si hay). */

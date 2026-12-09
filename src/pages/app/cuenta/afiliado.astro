@@ -61,9 +61,10 @@ const bs = (n: number) => `Bs ${n.toLocaleString("es-BO")}`;
 const link = `${Astro.url.origin}/r/${affiliate.code}`;
 // Bono único por negocio que se queda; el % recurrente solo si el administrador se lo dio a este afiliado.
 const pct = affiliate.rate > 0 ? `${Math.round(affiliate.rate * 100)}%` : null;
-const bonus = bs(perks.bonusBs);
-const founderBonus = bs(perks.founderBonusBs);
-const earn = `${bonus} por cada negocio que llegue con tu enlace y se quede${pct ? `, más el ${pct} de lo que pague durante sus primeros 12 meses` : ""}.`;
+const bonus = bs(perks.bonus.Negocio.full);
+const proBonus = bs(perks.bonus.Pro.full);
+const founderBonus = `${bs(perks.bonus.Negocio.founder)} en Caja y ${bs(perks.bonus.Pro.founder)} en Caja Fuerte`;
+const earn = `${bonus} (${proBonus} si es Caja Fuerte) por cada negocio que llegue con tu enlace y se quede${pct ? `, más el ${pct} de lo que pague durante sus primeros 12 meses` : ""}.`;
 const share = `https://wa.me/?text=${encodeURIComponent(`Yo uso Caja Simple para llevar la caja del negocio: ventas, gastos y cuadre, desde el celular. Con este enlace tienes ${offer}: te ayudo a cargar tus productos, armar los turnos e invitar a tu equipo. ${link}`)}`;
 const rangeText = `del ${shortDate(range.from)} al ${shortDate(range.to)}`;
 const statusTone = { retenida: "chip-neutral", "por pagar": "chip-warning", pagada: "chip-income" } as const;
@@ -228,7 +229,7 @@ const funnel = [
         <li class="card rule">
           <span class="rule-icon" aria-hidden="true"><Banknote size={20} stroke-width={1.75} /></span>
           <strong>Ganas {bonus} por negocio</strong>
-          <span>De una vez, por cada negocio que llegó con tu enlace. {founderBonus} si paga precio fundador.{pct && ` Además, el ${pct} de lo que pague durante 12 meses.`}</span>
+          <span>De una vez, por cada negocio que llegó con tu enlace y paga Caja; {proBonus} si paga Caja Fuerte. Con precio fundador, {founderBonus}.{pct && ` Además, el ${pct} de lo que pague durante 12 meses.`}</span>
         </li>
         <li class="card rule">
           <span class="rule-icon" aria-hidden="true"><CalendarCheck size={20} stroke-width={1.75} /></span>
@@ -260,7 +261,7 @@ const funnel = [
       <details class="fine-print">
         <summary><ScrollText size={18} stroke-width={1.75} aria-hidden="true" />Ver las condiciones completas<ChevronRight class="fine-chevron" size={18} stroke-width={1.75} aria-hidden="true" /></summary>
         <ul>
-          <li>Ganas un bono de {bonus} por cada negocio que llegó con tu enlace, una sola vez, cuando hace su segundo pago. Si su primer pago es el plan anual, el bono sale con ese pago. Si ese pago tiene precio fundador, el bono es de {founderBonus}.</li>
+          <li>Ganas un bono de {bonus} por cada negocio que llegó con tu enlace y paga el plan Caja, o de {proBonus} si paga Caja Fuerte, una sola vez, cuando hace su segundo pago. Si su primer pago es el plan anual, el bono sale con ese pago. Si ese pago tiene precio fundador, el bono es de {founderBonus}.</li>
           {pct && <li>Además ganas el {pct} de lo que paga, en bolivianos, durante los 12 meses que siguen a su primer pago. Un plan anual cuenta solo por los meses que caen dentro de esos 12.</li>}
           <li>El negocio que llega con tu enlace tiene {offer}.{founder && ` Después del programa fundador, en vez del precio fundador tiene ${freeMonths} en su primer pago.`}</li>
           <li>Puesta en marcha: a cada negocio que traes le dejas la app lista. Importas sus productos, armas los turnos e invitas a su equipo. Ese trabajo se lo cobras tú directamente al negocio (por ejemplo, Bs 100); Caja Simple no interviene en ese cobro.</li>

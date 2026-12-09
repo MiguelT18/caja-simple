@@ -6,6 +6,7 @@ import type { Tables } from "@/lib/database.types";
 import type { Supabase } from "@/lib/supabase";
 import { EMPLOYEE_COLUMNS, fail, toBranch, toBusiness, toEmployee, toPerson, toShift } from "./mappers";
 import type { Branch, Business, Employee, Notification, Person, Shift } from "./types";
+import { asPlan } from "./plans";
 
 export type Role = "dueño" | "empleado";
 
@@ -82,7 +83,7 @@ export async function loadSession(sb: Supabase, userId: string): Promise<Session
     return {
       business: {
         ...toBusiness(b),
-        plan: expired ? "Gratis" : b.plan,
+        plan: expired ? "Gratis" : asPlan(b.plan),
         planUntil: expired ? undefined : (b.plan_until ?? undefined),
         trial: (!expired && b.trial) || undefined,
       },

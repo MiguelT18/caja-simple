@@ -1,5 +1,5 @@
 ---
-// Reportes de la sucursal por día, semana o mes, con exportar a CSV (Excel) e imprimir (PDF). Plan Negocio o superior.
+// Reportes de la sucursal por día, semana o mes, con exportar a CSV (Excel) e imprimir (PDF). Plan Caja o superior.
 import { Download, Printer } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
 import DonutChart from "@/components/app/charts/DonutChart";
@@ -84,7 +84,7 @@ const csvHref = `reportes.csv?desde=${range.from}&hasta=${range.to}`;
   {
     !allowed ? (
       <p class="notice">
-        Los reportes y la exportación a Excel o PDF son del plan Negocio. <a href={`${businessHref(business)}/plan`}>Ver los planes</a>
+        Los reportes y la exportación a Excel o PDF son del plan Caja. <a href={`${businessHref(business)}/plan`}>Ver los planes</a>
       </p>
     ) : (
       <>

@@ -3,13 +3,14 @@
 // lleva directo ahí.
 export const prerender = false;
 
-import { ArrowRight, Check } from "@lucide/astro";
+import { ArrowRight, Check, Store } from "@lucide/astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import PlanCalculator from "../components/PlanCalculator.astro";
 import PeriodSwitch from "../components/plans/PeriodSwitch.astro";
 import PlanPrice from "../components/plans/PlanPrice.astro";
+import PlanCard from "../components/plans/PlanCard.astro";
 import { currentQuote, ownedBusinesses } from "@/data/queries";
-import { plans, untilLabel, type Period, type PlanName } from "../data/plans";
+import { extraPrice, planLabel, plans, untilLabel, type Period, type PlanName } from "../data/plans";
 import { today } from "@/lib/dates";
 
 const signupHref = "/auth/crear-cuenta";
@@ -42,7 +43,7 @@ function cta(plan: PlanName, i: number): { href: string; label: string; primary:
 }
 
 const steps = [
-  { title: "Empieza gratis", text: "Creas tu cuenta y tu negocio en Gratis, que no vence. Cuando quieras, pruebas el plan Negocio 30 días sin pagar." },
+  { title: "Empieza gratis", text: "Creas tu cuenta y tu negocio en Libreta, que no vence. Cuando sumes a tu equipo, pruebas el plan Caja 30 días sin pagar." },
   { title: "Elige el plan en tu negocio", text: "Cada negocio tiene su propio plan: lo eliges en Configuración › Plan." },
   { title: "Paga por QR", text: "Desde la app de cualquier banco, en bolivianos. Activamos el plan al ver tu comprobante." },
 ];
@@ -50,14 +51,14 @@ const steps = [
 
 <SiteLayout
   title="Planes y precios"
-  description="Pagas por sucursal, no por persona: tu equipo entra gratis. Empieza gratis y cambia de plan cuando tu negocio crezca."
+  description="Libreta es gratis para quien atiende solo. Caja y Caja Fuerte, cuando trabajas con tu equipo."
   active="planes"
 >
   <section class="plans" aria-labelledby="plans-title">
     <div class="wrap">
       <header class="section-head">
-        <h1 id="plans-title">Pagas por sucursal, no por persona</h1>
-        <p>Tu equipo entra siempre gratis. Empieza sin pagar y cambia de plan cuando tu negocio crezca.</p>
+        <h1 id="plans-title">Gratis mientras atiendes solo</h1>
+        <p>Pagas cuando sumas a tu equipo: turnos, cuadre por persona y la caja en vivo desde tu celular.</p>
       </header>
 
       <section class="how" aria-labelledby="how-title">
@@ -81,49 +82,55 @@ const steps = [
 
       <div class="plan-grid">
         {
-          plans.map((plan, i) => (
-            <article class="plan" aria-labelledby={`plan-${i}`}>
-              <h2 id={`plan-${i}`}>{plan.name}</h2>
-              <p class="plan-audience">{plan.audience}</p>
-              <PlanPrice plan={plan.name} period={period} quote={quote} />
-              <ul role="list">
-                {plan.features.map((feature) => (
-                  <li>
-                    <Check size={16} stroke-width={2} />
-                    {typeof feature === "string" ? (
-                      feature
-                    ) : (
-                      <span>
-                        {feature.text} <span class="chip chip-neutral">Próximamente</span>
+          plans.map((plan, i) => {
+            const action = cta(plan.name, i);
+            return (
+              <PlanCard plan={plan} id={`plan-${i}`}>
+                <PlanPrice slot="price" plan={plan.name} period={period} quote={quote} />
+                <div slot="action" class="plan-cta" data-region={`cta-${plan.name}`}>
+                  {"current" in action ? (
+                    <p class="plan-current">
+                      <span class="chip chip-income">
+                        <Check size={14} stroke-width={2} />
+                        {action.current}
                       </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {(() => {
-                const action = cta(plan.name, i);
-                return (
-                  <div class="plan-cta" data-region={`cta-${plan.name}`}>
-                    {"current" in action ? (
-                      <p class="plan-current">
-                        <span class="chip chip-income">
-                          <Check size={14} stroke-width={2} />
-                          {action.current}
-                        </span>
-                      </p>
-                    ) : (
-                      <a href={action.href} class:list={["btn", action.primary ? "btn-primary" : "btn-secondary"]}>
-                        {action.label}
-                      </a>
-                    )}
-                    {!signedIn && i > 0 && <p class="plan-hint">Lo eliges desde tu negocio cuando lo necesites.</p>}
-                  </div>
-                );
-              })()}
-            </article>
-          ))
+                    </p>
+                  ) : (
+                    <a href={action.href} class:list={["btn", action.primary ? "btn-primary" : "btn-secondary"]}>
+                      {action.label}
+                    </a>
+                  )}
+                  {!signedIn && i > 0 && <p class="plan-hint">Lo eliges desde tu negocio cuando lo necesites.</p>}
+                </div>
+              </PlanCard>
+            );
+          })
         }
       </div>
+
+      <section class="addons" aria-labelledby="addons-title">
+        <h2 id="addons-title" class="how-title">Complementos de Caja y Caja Fuerte</h2>
+        <ul role="list">
+          <li>
+            <span class="addon-icon" aria-hidden="true"><Store size={20} stroke-width={1.75} /></span>
+            <span class="addon-text">
+              <strong>Sucursal extra</strong>
+              <span>Cada local además del primero.</span>
+            </span>
+            <span class="addon-price num" data-region="price-extra">
+              {extraPrice(period, quote).usd} {extraPrice(period, quote).detail}
+              {extraPrice(period, quote).today && <span class="addon-today">{extraPrice(period, quote).today}</span>}
+            </span>
+          </li>
+          <li>
+            <span class="addon-icon" aria-hidden="true"><Check size={20} stroke-width={1.75} /></span>
+            <span class="addon-text">
+              <strong>100 conversaciones de WhatsApp extra</strong>
+              <span>Para el asistente de Caja Fuerte. <span class="chip chip-neutral">Próximamente</span></span>
+            </span>
+          </li>
+        </ul>
+      </section>
 
       {
         signedIn && mine && (
@@ -138,7 +145,7 @@ const steps = [
                       <span class="pay-name">
                         <strong>{b.name}</strong>
                         <span class="pay-plan">
-                          Plan {b.plan}
+                          Plan {planLabel[b.plan]}
                           {b.planUntil && `, ${untilLabel(b, today())}`}
                         </span>
                       </span>
@@ -174,37 +181,6 @@ const steps = [
 </SiteLayout>
 
 <style>
-  .plan h2 {
-    margin: 0;
-    font-size: var(--text-lg);
-    line-height: var(--text-lg-lh);
-    font-weight: var(--font-semibold);
-  }
-
-  .plan ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .plan ul {
-    display: grid;
-    gap: 0.625rem;
-    margin-top: 1.25rem;
-  }
-
-  .plan li {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.625rem;
-  }
-
-  .plan li :global(svg) {
-    flex-shrink: 0;
-    margin-top: 0.3em;
-    color: var(--color-income);
-  }
-
   /* Planes */
   .plans {
     padding-block: var(--section-gap);
@@ -212,44 +188,75 @@ const steps = [
     background: var(--color-surface-muted);
   }
 
+  /* Tres tarjetas (PlanCard), cada una con el color de su plan. */
   .plan-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    overflow: hidden;
-    border: 1px solid var(--color-border);
-    border-radius: 1rem;
-    background: var(--color-surface);
+    gap: 1rem;
+    align-items: stretch;
+  }
+
+  .plan-grid :global(.plan-card) {
+    padding: clamp(1.5rem, 1rem + 1.5vw, 2rem);
     box-shadow: var(--shadow-md);
   }
 
-  .plan {
+  /* Complementos: filas con el precio a la derecha. */
+  .addons {
+    margin-top: 2rem;
+  }
+
+  .addons ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .addons li {
     display: flex;
-    flex-direction: column;
-    padding: clamp(1.5rem, 1rem + 1.5vw, 2.25rem);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
   }
 
-  .plan + .plan {
-    border-left: 1px solid var(--color-border);
+  .addon-icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.5rem;
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
   }
 
-  .plan h2 {
-    font-size: var(--text-xl);
-    line-height: var(--text-xl-lh);
-    font-weight: var(--font-bold);
+  .addon-text {
+    display: grid;
+    flex: 1;
+    gap: 0.125rem;
+    min-width: 12rem;
+    font-size: var(--text-sm);
   }
 
-  .plan-audience {
-    margin: 0.25rem 0 0;
+  .addon-text > span {
+    color: var(--color-text-muted);
+  }
+
+  .addon-price {
+    display: grid;
+    justify-items: end;
+    font-weight: var(--font-semibold);
+  }
+
+  .addon-today {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-    line-height: var(--text-sm-lh);
-  }
-
-  .plan ul {
-    flex: 1;
-    margin-block: 1.5rem 2rem;
-    font-size: var(--text-sm);
-    line-height: var(--text-sm-lh);
+    font-weight: var(--font-medium);
   }
 
   .plans-note {
@@ -267,19 +274,15 @@ const steps = [
     .plan-grid {
       grid-template-columns: minmax(0, 1fr);
     }
-    .plan + .plan {
-      border-top: 1px solid var(--color-border);
-      border-left: none;
-    }
   }
 
   /* Móvil */
   @media (max-width: 640px) {
-    .plan {
+    .plan-grid :global(.plan-card) {
       padding: 1.25rem;
     }
-    .plan .btn {
-      width: 100%;
+    .addon-price {
+      justify-items: start;
     }
   }
 

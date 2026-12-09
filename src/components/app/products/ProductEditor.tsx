@@ -294,7 +294,7 @@ export default function ProductEditor({
     soldIn: rows.map((r) => ({ branchId: r.branchId, branch: r.branch, price: r.price, stock: r.stock, minStock: null, low: false })),
   };
   const where = rows.length ? `Se vende en ${rows.map((r) => r.branch).join(", ")}` : creating && !isCombo ? "Todavía no se vende en ninguna sucursal" : "";
-  const how = isCombo ? "El stock sale de los productos que incluye" : mode === "free" ? "El precio se escribe al vender" : mode === "open" ? "Sin control de stock" : withStock ? "Con control de stock" : "Stock: plan Negocio";
+  const how = isCombo ? "El stock sale de los productos que incluye" : mode === "free" ? "El precio se escribe al vender" : mode === "open" ? "Sin control de stock" : withStock ? "Con control de stock" : "Stock: plan Caja";
   const firstPrice = rows.find((r) => r.price !== null)?.price;
 
   const dirtyIds = new Set(dirty.map((d) => d.id));
@@ -374,7 +374,7 @@ export default function ProductEditor({
                     const segment = "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-center font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none";
                     if (m.value === "combo" && !limits.bulk) {
                       return (
-                        <a key={m.value} href={planHref} className={cn(segment, "text-[var(--color-text-muted)] no-underline hover:text-[var(--color-text)]")} aria-label="Combo: del plan Negocio. Ver planes">
+                        <a key={m.value} href={planHref} className={cn(segment, "text-[var(--color-text-muted)] no-underline hover:text-[var(--color-text)]")} aria-label="Combo: del plan Caja. Ver planes">
                           <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                           {m.label}
                           <Lock className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -570,7 +570,7 @@ export default function ProductEditor({
                 ))}
               {stocked && !withStock && (
                 <p className="field-hint m-0">
-                  El control de stock es del plan Negocio: por ahora se vende sin tope.{" "}
+                  El control de stock es del plan Caja: por ahora se vende sin tope.{" "}
                   <a href={planHref} className="underline underline-offset-2">
                     Ver planes
                   </a>

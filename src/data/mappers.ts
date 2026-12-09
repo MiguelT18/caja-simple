@@ -1,5 +1,6 @@
 // Conversión de filas de la base (snake_case) a los tipos de dominio de ./types.
 import type { Branch, Business, CatalogProduct, Employee, Person, Shift } from "./types";
+import { asPlan } from "./plans";
 
 type Tables = import("@/lib/database.types").Database["public"]["Tables"];
 export type Row<T extends keyof Tables> = Tables[T]["Row"];
@@ -13,7 +14,7 @@ export const toBusiness = (b: Row<"businesses">): Business => ({
   slug: b.slug,
   name: b.name,
   ownerId: b.owner_id,
-  plan: b.plan,
+  plan: asPlan(b.plan),
   trial: b.trial || undefined,
   kind: b.kind,
   imagePath: b.image_path ?? undefined,

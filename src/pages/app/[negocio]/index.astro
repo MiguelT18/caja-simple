@@ -55,7 +55,7 @@ const salesCount = branchSummary.reduce((n, b) => n + b.salesCount, 0);
 const rows = branchSummary.map((b) => ({ label: b.branch.name, sales: b.sales, expenses: b.expenses }));
 const steps = await firstSteps(Astro.locals, branchSummary.map((b) => b.branch.id));
 
-// Estadísticas del período elegido (?periodo=). Más vendidos y sucursales para todos; lo demás desde el plan Negocio.
+// Estadísticas del período elegido (?periodo=). Más vendidos y sucursales para todos; lo demás desde el plan Caja.
 const limits = planLimits[business.plan];
 const insightsAllowed = limits.reports;
 const periods = statsPeriods(limits.historyDays);
@@ -66,8 +66,8 @@ const [loaded, ai] = await Promise.all([
     console.error(JSON.stringify({ level: "error", source: "business-stats", message: String(e) }));
     return null;
   }),
-  // Ideas con IA de hoy y cuántas quedan: null si no corresponde (plan Gratis) o si falla la consulta.
-  insightsAllowed
+  // Ideas con IA de hoy y cuántas quedan: null si no corresponde (solo Caja Fuerte) o si falla la consulta.
+  limits.ai
     ? aiIdeas(Astro.locals.supabase, business.id, range.period, today()).catch((e) => {
         console.error(JSON.stringify({ level: "error", source: "ai-ideas", message: String(e) }));
         return null;
@@ -382,7 +382,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
           {
             !insightsAllowed ? (
               <p class="notice stats-upsell">
-                La tendencia, tu hora pico, los productos que no se mueven e ideas para vender más son del plan Negocio.{" "}
+                La tendencia, tu hora pico y los productos que no se mueven son del plan Caja; las ideas con IA para vender más, de Caja Fuerte.{" "}
                 <a href={`${businessHref(business)}/plan`}>Ver los planes</a>
               </p>
             ) : (
@@ -555,6 +555,11 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                         })}
                       </ul>
                     </>
+                  ) : !limits.ai ? (
+                    <p class="notice">
+                      Las ideas con IA para vender más son del plan Caja Fuerte.{" "}
+                      <a href={`${businessHref(business)}/plan`}>Ver los planes</a>
+                    </p>
                   ) : (
                     ai && (
                       <form class="card ideas-invite" data-action="generateIdeas" data-refresh="stats" data-success="Listo: tus ideas están al día.">

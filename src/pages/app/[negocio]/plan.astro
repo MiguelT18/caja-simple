@@ -1,13 +1,14 @@
 ---
-import { ArrowLeft, ArrowRight, Building2, CalendarCheck, CalendarClock, ChartColumnIncreasing, Check, ChevronDown, MessageCircle, QrCode, Sparkles, Store, X } from "@lucide/astro";
+import { ArrowLeft, ArrowRight, CalendarCheck, CalendarClock, Check, MessageCircle, QrCode, Sparkles, Store, X } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
 import ContextSwitcher from "@/components/ContextSwitcher.astro";
 import PlanCalculator from "@/components/PlanCalculator.astro";
 import PeriodSwitch from "@/components/plans/PeriodSwitch.astro";
 import PlanPrice from "@/components/plans/PlanPrice.astro";
+import PlanCard from "@/components/plans/PlanCard.astro";
 import Layout from "@/layouts/Layout.astro";
 import { businessContext, businessHref, currentQuote, founderPromo, myBusinesses, planCharges, referralPerks, trialOffer } from "@/data/queries";
-import { founderMonthsLeft, paidUntil, plans, untilLabel, upgradeUrl, usdLabel, type Period } from "@/data/plans";
+import { asPlan, founderMonthsLeft, paidUntil, planLabel, planLimits, plans, untilLabel, upgradeUrl, usdLabel, type Period } from "@/data/plans";
 import { addDays, longDate, shortDate, stamp, today } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
@@ -35,9 +36,10 @@ const branches = ctx.membership.branches.length;
 // Cada negocio paga su plan: desde aquí se puede pasar al de otro negocio propio.
 const ownedOthers = myBusinesses(Astro.locals).filter((other) => other.role === "dueño" && other.business.id !== business.id);
 const chargeHref = (id: string) => `${businessHref(business)}/cobro/${id}`;
-// Cada plan con su arte: más color cuanto más abarca (el acento queda para los planes pagos).
-const art = { Gratis: Store, Negocio: ChartColumnIncreasing, Sucursales: Building2 } as const;
 const SHOWN = 4;
+// Uso de hoy frente a lo que permite el plan: el equipo (la dueña no cuenta) y los locales.
+const team = ctx.employees.filter((e) => e.personId !== business.ownerId).length;
+const teamCap = planLimits[business.plan].employees;
 
 // Se cobra solo por QR; los otros nombres quedan para los cobros viejos del historial.
 const methodLabel: Record<string, string> = { qr: "QR bancario", transferencia: "Transferencia bancaria", tarjeta: "Tarjeta de crédito" };
@@ -53,59 +55,48 @@ const proofUrl =
         `Hola, pagué el plan de ${business.name}: Bs ${pending.amountBs.toLocaleString("es-BO")}, código ${code(pending.id)}. Te envío el comprobante.`,
       )}`
     : upgradeUrl;
-// Los locales con los que arranca la calculadora: los del cobro pendiente o los que ya tiene. 1 → Negocio; más → Sucursales.
+// La calculadora arranca con el plan y los locales del cobro pendiente o, si no hay, con los de hoy (Caja si es Libreta).
 const startBranches = Math.max(pending ? pending.extraBranches + 1 : branches, branches, 1);
-const pickedPlan = startBranches > 1 ? "Sucursales" : "Negocio";
+const pickedPlan = pending ? (asPlan(pending.plan) === "Pro" ? "Pro" : "Negocio") : business.plan === "Pro" ? "Pro" : "Negocio";
 // Con un plan pago vigente, pagar el mismo lo renueva (se suma al final); otro plan empieza hoy (activate_plan_charge).
 const day = (date: string) => longDate(date).replace(/^\S+ /, "");
 // El vencimiento exacto del plan vigente, con el día de la semana y el año si no es este.
 const expires = business.planUntil && `${longDate(business.planUntil)}${business.planUntil.slice(0, 4) !== today().slice(0, 4) ? ` de ${business.planUntil.slice(0, 4)}` : ""}`;
 const active = business.plan !== "Gratis" && !!business.planUntil && business.planUntil >= today();
-const paid = (["Negocio", "Sucursales"] as const).map((name) => ({ name, ...paidUntil(business, name, period, today(), freeMonths) }));
+const paid = (["Negocio", "Pro"] as const).map((name) => ({ name, ...paidUntil(business, name, period, today(), freeMonths) }));
 const payNote = ({ name, renews, until }: (typeof paid)[number]) =>
   renews
     ? business.trial
-      ? `Tu prueba sigue hasta el ${day(business.planUntil!)}; el pago se suma después y ${name} queda hasta el ${day(until)}.`
-      : `Renuevas ${name}: se suma desde el ${day(addDays(business.planUntil!, 1))} y queda hasta el ${day(until)}.`
+      ? `Tu prueba sigue hasta el ${day(business.planUntil!)}; el pago se suma después y ${planLabel[name]} queda hasta el ${day(until)}.`
+      : `Renuevas ${planLabel[name]}: se suma desde el ${day(addDays(business.planUntil!, 1))} y queda hasta el ${day(until)}.`
     : active
-      ? `Pasas a ${name} desde hoy, hasta el ${day(until)}. Los días que te quedan de ${business.plan} no se suman.`
-      : `${name} desde hoy hasta el ${day(until)}.`;
+      ? `Pasas a ${planLabel[name]} desde hoy, hasta el ${day(until)}. Los días que te quedan de ${planLabel[business.plan]} no se suman.`
+      : `${planLabel[name]} desde hoy hasta el ${day(until)}.`;
 const statusLabel = { pendiente: "Por pagar", vencido: "Vencido", pagado: "Pagado" } as const;
 const chargeName = (c: (typeof charges)[number]) =>
-  `${c.plan}${c.extraBranches ? ` + ${plural(c.extraBranches, "sucursal extra", "sucursales extra")}` : ""} · ${c.period}${c.discount > 0 ? ` · ${c.discountReason === "referido" ? "recomendación" : "precio fundador"} −${pct(c.discount)}${c.discountMonths && c.discountMonths < 12 ? ` en ${c.discountMonths} de 12 meses` : ""}` : ""}`;
+  `${planLabel[c.plan]}${c.extraBranches ? ` + ${plural(c.extraBranches, "sucursal extra", "sucursales extra")}` : ""} · ${c.period}${c.discount > 0 ? ` · ${c.discountReason === "referido" ? "recomendación" : "precio fundador"} −${pct(c.discount)}${c.discountMonths && c.discountMonths < 12 ? ` en ${c.discountMonths} de 12 meses` : ""}` : ""}`;
 const rateText = (c: (typeof charges)[number]) =>
   `${usdLabel(c.usd)} × Bs ${c.rate.toLocaleString("es-BO", { maximumFractionDigits: 4 })} (BCB, ${shortDate(c.rateDate)})${c.taxRate > 0 ? " + impuestos" : ""}`;
 ---
 
 <Layout title={`Plan · ${business.name}`} context={{ membership: ctx.membership }}>
-  <PageHeader {...ctx.backdrop} title="Planes" description={`${business.name} está en el plan ${business.plan}${business.planUntil ? ` (${untilLabel(business, today())}${business.trial ? `: termina el ${day(business.planUntil)}` : ""})` : ""}.`} >
+  <PageHeader {...ctx.backdrop} title="Planes" description={`${business.name} está en el plan ${planLabel[business.plan]}${business.planUntil ? ` (${untilLabel(business, today())}${business.trial ? `: termina el ${day(business.planUntil)}` : ""})` : ""}.`} >
     <a slot="back" class="back" href={`${businessHref(business)}/configuracion`}><ArrowLeft size={16} stroke-width={1.75} />Configuración</a>
   </PageHeader>
+
+  <p class="usage" aria-label="Tu uso">
+    <span><strong class="num">{team}</strong>{teamCap === null ? (team === 1 ? " persona en tu equipo" : " personas en tu equipo") : ` de ${teamCap} ${teamCap === 1 ? "persona" : "personas"} en tu equipo`}</span>
+    <span><strong class="num">{branches}</strong> {branches === 1 ? "local" : "locales"}{branches > 1 && business.plan !== "Gratis" ? ` (${branches - 1} ${branches === 2 ? "sucursal extra" : "sucursales extra"})` : ""}</span>
+  </p>
 
   <div class="plan-grid">
     {
       plans.map((plan) => {
         const current = plan.name === business.plan;
-        const picked = quote && plan.name === pickedPlan;
-        const Art = art[plan.name];
-        const shown = plan.features.slice(0, SHOWN);
-        const rest = plan.features.slice(SHOWN);
-        const feature = (f: (typeof plan.features)[number]) => (
-          <li>
-            <Check size={16} stroke-width={1.75} />
-            {typeof f === "string" ? f : <span>{f.text} <span class="chip chip-neutral">Próximamente</span></span>}
-          </li>
-        );
+        const picked = !!quote && plan.name === pickedPlan;
         return (
-          <article class:list={["card", "plan", `plan-${plan.name.toLowerCase()}`, { picked }]} data-plan={plan.name} aria-labelledby={`plan-${plan.name}`}>
-            <header>
-              <span class="art" aria-hidden="true"><Art size={24} stroke-width={1.75} /></span>
-              <div class="plan-name">
-                <h2 id={`plan-${plan.name}`}>{plan.name}</h2>
-                <p class="audience">{plan.audience}</p>
-              </div>
-            </header>
-            <p class="plan-tags">
+          <PlanCard plan={plan} id={`plan-${plan.name}`} collapseAfter={SHOWN} picked={picked}>
+            <p class="plan-tags" slot="tags">
               {current && (
                 <span class="chip chip-neutral">
                   <Check size={12} stroke-width={1.75} />
@@ -115,45 +106,33 @@ const rateText = (c: (typeof charges)[number]) =>
               <span class="chip chip-picked" data-picked-chip hidden={!picked}>{current && active && !business.trial ? "Renuevas" : "Lo que pagas"}</span>
             </p>
             {current && expires && plan.name !== "Gratis" && (
-              <p class="plan-until">
+              <p class="plan-until" slot="tags">
                 <CalendarClock size={16} stroke-width={1.75} aria-hidden="true" />
                 <span>{business.trial ? "Tu prueba vence el" : "Vence el"} <strong>{expires}</strong></span>
               </p>
             )}
-            <PlanPrice plan={plan.name} period={period} quote={quote} lead="bs" />
-            <ul role="list">{shown.map(feature)}</ul>
-            {rest.length > 0 && (
-              <details class="more">
-                <summary>
-                  Ver {rest.length} más
-                  <ChevronDown size={16} stroke-width={1.75} aria-hidden="true" />
-                </summary>
-                <ul role="list">{rest.map(feature)}</ul>
-              </details>
-            )}
-            <div class="plan-action">
+            <PlanPrice slot="price" plan={plan.name} period={period} quote={quote} lead="bs" />
+            <Fragment slot="action">
               {plan.name === "Gratis" ? (
                 <p class="plan-note">Siempre disponible, sin pagar.</p>
-              ) : plan.name === "Negocio" && trialDays && branches <= 1 ? (
-                <form class="trial-form" data-action="startTrial" data-reload novalidate>
-                  <input type="hidden" name="businessId" value={business.id} />
-                  <button type="submit" class="btn btn-primary">Probar {trialDays} días gratis</button>
-                  <p class="plan-note">Sin tarjeta. Al terminar vuelves a Gratis sin perder nada.</p>
+              ) : (
+                <>
+                  {plan.name === "Negocio" && trialDays && (
+                    <form class="trial-form" data-action="startTrial" data-reload novalidate>
+                      <input type="hidden" name="businessId" value={business.id} />
+                      <button type="submit" class="btn btn-primary">Probar {trialDays} días gratis</button>
+                      <p class="plan-note">Sin tarjeta. Al terminar vuelves a Libreta sin perder nada.</p>
+                    </form>
+                  )}
                   {quote && (
-                    <button type="button" class="btn btn-secondary" data-pick={1} aria-pressed={picked ? "true" : "false"} aria-controls="calc-branches">
-                      Elegir · 1 local
+                    <button type="button" class="btn btn-secondary" data-pick={plan.name} aria-pressed={picked ? "true" : "false"} aria-controls="calc-branches">
+                      {current && active && !business.trial ? `Renovar ${planLabel[plan.name]}` : `Elegir ${planLabel[plan.name]}`}
                     </button>
                   )}
-                </form>
-              ) : !quote ? null : plan.name === "Negocio" && branches > 1 ? (
-                <p class="plan-note">Tienes {branches} sucursales: te toca Sucursales.</p>
-              ) : (
-                <button type="button" class="btn btn-secondary" data-pick={plan.name === "Negocio" ? 1 : Math.max(2, branches)} aria-pressed={picked ? "true" : "false"} aria-controls="calc-branches">
-                  {current && active && !business.trial ? "Renovar" : plan.name === "Negocio" ? "Elegir · 1 local" : `Elegir · ${Math.max(2, branches)} locales`}
-                </button>
+                </>
               )}
-            </div>
-          </article>
+            </Fragment>
+          </PlanCard>
         );
       })
     }
@@ -169,10 +148,10 @@ const rateText = (c: (typeof charges)[number]) =>
             label="Pagas el plan de"
             icon={Store}
             options={[
-              { label: business.name, detail: `Plan ${business.plan} · ${plural(branches, "sucursal", "sucursales")}`, href: `${businessHref(business)}/plan`, current: true },
+              { label: business.name, detail: `Plan ${planLabel[business.plan]} · ${plural(branches, "sucursal", "sucursales")}`, href: `${businessHref(business)}/plan`, current: true },
               ...ownedOthers.map((other) => ({
                 label: other.business.name,
-                detail: `Plan ${other.business.plan} · ${plural(other.branches.length, "sucursal", "sucursales")}`,
+                detail: `Plan ${planLabel[other.business.plan]} · ${plural(other.branches.length, "sucursal", "sucursales")}`,
                 href: `${businessHref(other.business)}/plan${period === "anual" ? "?periodo=anual" : ""}`,
               })),
             ]}
@@ -214,7 +193,7 @@ const rateText = (c: (typeof charges)[number]) =>
             </ul>
           )}
           <PeriodSwitch period={period} quote={quote} note={false} />
-          <PlanCalculator branches={startBranches} current={branches} min={Math.max(branches, 1)} name="branches" form="pay" discount={discount} founderMonths={founderMonths} period={period} quote={quote} lead="bs" />
+          <PlanCalculator plan={pickedPlan} planField="plan" branches={startBranches} current={branches} min={Math.max(branches, 1)} name="branches" form="pay" discount={discount} founderMonths={founderMonths} period={period} quote={quote} lead="bs" />
 
           {pending && (
             <div class="pending" role="group" aria-labelledby="pending-title">
@@ -342,13 +321,12 @@ const rateText = (c: (typeof charges)[number]) =>
     if (field) field.value = (event as CustomEvent<string>).detail;
   });
 
-  // «Elegir» en una tarjeta pone sus locales en la calculadora; la tarjeta elegida sigue a los locales (1 → Negocio, más → Sucursales).
+  // «Elegir» en una tarjeta pone su plan en la calculadora; la tarjeta elegida sigue al plan de la calculadora.
   onPage((signal) => {
     const calc = document.querySelector<HTMLElement>(".pay .calc");
     if (!calc) return;
-    const mark = (branches: number) => {
-      const name = branches > 1 ? "Sucursales" : "Negocio";
-      for (const card of document.querySelectorAll<HTMLElement>(".plan[data-plan]")) {
+    const mark = (name: string) => {
+      for (const card of document.querySelectorAll<HTMLElement>(".plan-card[data-plan]")) {
         const on = card.dataset.plan === name;
         card.classList.toggle("picked", on);
         card.querySelector<HTMLElement>("[data-picked-chip]")!.hidden = !on;
@@ -356,16 +334,16 @@ const rateText = (c: (typeof charges)[number]) =>
       }
       for (const el of document.querySelectorAll<HTMLElement>("[data-note-for], [data-cta-for]")) el.hidden = (el.dataset.noteFor ?? el.dataset.ctaFor) !== name;
     };
-    // Al cambiar de período, las regiones vuelven como las dibujó el servidor: se marcan otra vez con los locales de ahora.
-    const input = calc.querySelector<HTMLInputElement>("input")!;
-    document.addEventListener("period:change", () => mark(Number(input.value)), { signal });
-    calc.addEventListener("calc:change", (event) => mark((event as CustomEvent<{ branches: number }>).detail.branches), { signal });
+    // Al cambiar de período, las regiones vuelven como las dibujó el servidor: se marcan otra vez con el plan de ahora.
+    const plan = () => calc.querySelector<HTMLInputElement>("[data-calc-plan]:checked")?.value ?? "Negocio";
+    document.addEventListener("period:change", () => mark(plan()), { signal });
+    calc.addEventListener("calc:change", (event) => mark((event as CustomEvent<{ plan: string }>).detail.plan), { signal });
     document.addEventListener(
       "click",
       (event) => {
         const button = (event.target as Element).closest<HTMLButtonElement>("[data-pick]");
         if (!button) return;
-        calc.dispatchEvent(new CustomEvent("calc:set", { detail: { branches: Number(button.dataset.pick) } }));
+        calc.dispatchEvent(new CustomEvent("calc:set", { detail: { plan: button.dataset.pick } }));
         calc.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
       },
       { signal },
@@ -390,70 +368,24 @@ const rateText = (c: (typeof charges)[number]) =>
     display: none !important;
   }
 
-  /* Tarjetas de plan: arte cuadrado con más color cuanto más abarca, Bs como cifra y la elegida con el anillo ámbar. */
+  /* Tarjetas de plan (PlanCard): cada plan con su color; la elegida, con el anillo de su color. */
   .plan-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
     gap: 1rem;
   }
 
-  /* Columna: el botón queda abajo aunque las tarjetas tengan distinto contenido. */
-  .plan {
+  .usage {
     display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: 1.25rem;
-  }
-
-  .plan.picked {
-    box-shadow: inset 0 0 0 2px var(--color-primary);
-  }
-
-  .plan header {
-    display: flex;
-    align-items: center;
-    gap: 0.875rem;
-  }
-
-  .art {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: 0.375rem;
-    background: var(--color-surface-hover);
-    color: var(--color-text-muted);
-  }
-
-  .plan-negocio .art {
-    background: var(--color-primary-soft);
-    color: var(--color-primary);
-  }
-
-  .plan-sucursales .art {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
-  }
-
-  .plan-name {
-    display: grid;
-    gap: 0.125rem;
-    min-width: 0;
-  }
-
-  .plan h2 {
-    margin: 0;
-    font-size: var(--text-xl);
-    line-height: var(--text-xl-lh);
-    font-weight: var(--font-extrabold);
-    letter-spacing: -0.02em;
-  }
-
-  .audience {
-    margin: 0;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0 0 1rem;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .usage strong {
+    color: var(--color-text);
   }
 
   .plan-tags {
@@ -479,66 +411,8 @@ const rateText = (c: (typeof charges)[number]) =>
   }
 
   .chip-picked {
-    background: var(--color-primary-soft);
+    background: var(--plan-soft);
     color: var(--color-text);
-  }
-
-  .plan :global(.plan-price) {
-    margin: 0;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .plan ul {
-    display: grid;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--text-sm);
-  }
-
-  .plan li {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .plan li :global(svg) {
-    flex-shrink: 0;
-    margin-top: 0.125rem;
-    color: var(--color-text-muted);
-  }
-
-  .more summary {
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
-    min-height: 2rem;
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
-    cursor: pointer;
-    list-style: none;
-  }
-
-  .more summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .more[open] summary :global(svg) {
-    rotate: 180deg;
-  }
-
-  .more ul {
-    margin-top: 0.5rem;
-  }
-
-  .plan-action {
-    margin-top: auto;
-  }
-
-  .plan-action .btn {
-    width: 100%;
   }
 
   .trial-form {
@@ -546,8 +420,8 @@ const rateText = (c: (typeof charges)[number]) =>
     gap: 0.5rem;
   }
 
-  .plan-action .btn[aria-pressed="true"] {
-    border-color: var(--color-primary);
+  .btn[data-pick][aria-pressed="true"] {
+    border-color: var(--color-text);
   }
 
   .plan-note {
@@ -757,14 +631,8 @@ const rateText = (c: (typeof charges)[number]) =>
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .plan {
-      transition:
-        box-shadow 200ms var(--ease-out),
-        background-color 200ms var(--ease-out);
-    }
-
-    .more summary :global(svg) {
-      transition: rotate 200ms var(--ease-out);
+    :global(.plan-card) {
+      transition: box-shadow 200ms var(--ease-out);
     }
 
     .pending {

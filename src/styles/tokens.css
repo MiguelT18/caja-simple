@@ -52,6 +52,16 @@
 	--color-shift-night: light-dark(#4c3fb0, #a99df5);
 	--color-shift-night-soft: light-dark(#eceafb, #231f3d);
 
+	/* Planes: Libreta (tinta azul de cuaderno), Caja (el ámbar de la marca, el más elegido) y Caja Fuerte (violeta de
+	   bóveda). Texto AA sobre panel, superficie elevada y su -soft en los dos temas; -on, texto sobre el color lleno. */
+	--color-plan-libreta: light-dark(#1d5f8f, #86bde8);
+	--color-plan-libreta-soft: light-dark(#e5eff7, #14273a);
+	--color-plan-caja: light-dark(#a34b06, #f0a04b);
+	--color-plan-caja-soft: light-dark(#fdf1e3, #3a2a18);
+	--color-plan-fuerte: light-dark(#5b3cc4, #b6a4f7);
+	--color-plan-fuerte-soft: light-dark(#eeeafc, #251f40);
+	--color-on-plan: light-dark(#ffffff, #1f1a17);
+
 	/* Sucursales (gráficos y leyendas) */
 	--color-branch-1: light-dark(#b45309, #f0a04b);
 	--color-branch-2: light-dark(#2b6cb0, #7ab3f0);

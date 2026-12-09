@@ -16,7 +16,8 @@ const pct = affiliate.rate > 0 ? `${Math.round(affiliate.rate * 100)}%` : null;
 const sb = Astro.locals.supabase;
 const [founder, perks] = await Promise.all([founderPromo(sb, undefined, true).catch(() => null), referralPerks(sb)]);
 const offer = referralOffer(founder, perks);
-const bonus = `Bs ${perks.bonusBs.toLocaleString("es-BO")}`;
+const bonus = `Bs ${perks.bonus.Negocio.full.toLocaleString("es-BO")}`;
+const proBonus = `Bs ${perks.bonus.Pro.full.toLocaleString("es-BO")}`;
 const share = `https://wa.me/?text=${encodeURIComponent(`Yo llevo la caja de mi negocio con Caja Simple: ventas, gastos y cuadre de caja, desde el celular. Con este enlace tienes ${offer}: te ayudo a cargar tus productos, armar los turnos e invitar a tu equipo. ${link}`)}`;
 ---
 
@@ -28,7 +29,7 @@ const share = `https://wa.me/?text=${encodeURIComponent(`Yo llevo la caja de mi 
       <h2 id="affiliate-title">Gana dinero recomendando Caja Simple</h2>
       <p class="lead">
         Tienes un perfil de afiliado. Gana <strong class="num">{bonus}</strong> por cada negocio que llegue con tu enlace y
-        se quede{pct && <> (más el <strong class="num">{pct}</strong> de lo que pague durante 12 meses)</>}. Ellos tienen {offer}.
+        se quede en el plan Caja, o <strong class="num">{proBonus}</strong> en Caja Fuerte{pct && <> (más el <strong class="num">{pct}</strong> de lo que pague durante 12 meses)</>}. Ellos tienen {offer}.
       </p>
     </div>
   </div>
@@ -36,7 +37,7 @@ const share = `https://wa.me/?text=${encodeURIComponent(`Yo llevo la caja de mi 
   <ol class="steps" role="list">
     <li><Share2 size={18} stroke-width={1.75} aria-hidden="true" /><span>Comparte tu enlace</span></li>
     <li><Store size={18} stroke-width={1.75} aria-hidden="true" /><span>Un negocio llega y hace su segundo pago</span></li>
-    <li><Wallet size={18} stroke-width={1.75} aria-hidden="true" /><span>Recibes tus {bonus}</span></li>
+    <li><Wallet size={18} stroke-width={1.75} aria-hidden="true" /><span>Recibes {bonus} o {proBonus}</span></li>
   </ol>
 
   <div class="link-field">

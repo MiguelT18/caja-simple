@@ -5,7 +5,7 @@ import { z } from "astro/zod";
 import { rateLimit } from "@/lib/cache";
 import { imageInfo, tooLarge } from "@/lib/image";
 import { today, toneOf } from "@/lib/dates";
-import { effectivePlan, planLimits } from "@/data/plans";
+import { asPlan, effectivePlan, planLimits } from "@/data/plans";
 
 // Los mensajes que zod arma solo (los que no escribimos a mano) también en español: nada en inglés llega a la pantalla.
 z.config(z.locales.es());
@@ -46,7 +46,7 @@ export async function limit(context: ActionAPIContext, name: string, max: number
 export async function limitsOf(sb: ReturnType<typeof db>, businessId: string) {
   const { data, error } = await sb.from("businesses").select("plan, plan_until").eq("id", businessId).single();
   check(error);
-  return planLimits[effectivePlan(data!.plan, data!.plan_until, today())];
+  return planLimits[effectivePlan(asPlan(data!.plan), data!.plan_until, today())];
 }
 
 /** Mensaje claro para los errores de Postgres/PostgREST. */

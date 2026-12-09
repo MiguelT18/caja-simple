@@ -5,7 +5,7 @@ import { ArrowLeft, BellRing, Download, MessageCircle, Store } from "@lucide/ast
 import PageHeader from "@/components/PageHeader.astro";
 import Layout from "@/layouts/Layout.astro";
 import { businessHref, membership, paymentDetails, planCharges } from "@/data/queries";
-import { upgradeUrl, usdFor, usdLabel } from "@/data/plans";
+import { asPlan, planLabel, upgradeUrl, usdFor, usdLabel } from "@/data/plans";
 import { shortDate, stamp } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
@@ -22,10 +22,10 @@ const planHref = `${businessHref(business)}/plan`;
 const code = charge.id.slice(0, 8).toUpperCase();
 const amount = `Bs ${charge.amountBs.toLocaleString("es-BO")}`;
 const pct = Math.round(charge.discount * 100);
-const planName = `${charge.plan}${charge.extraBranches ? ` + ${plural(charge.extraBranches, "sucursal extra", "sucursales extra")}` : ""}`;
+const planName = `${planLabel[charge.plan]}${charge.extraBranches ? ` + ${plural(charge.extraBranches, "sucursal extra", "sucursales extra")}` : ""}`;
 const locales = plural(charge.extraBranches + 1, "local", "locales");
 // usd ya va con el descuento; el precio de lista es el del plan.
-const listUsd = usdFor(charge.plan, charge.period, charge.extraBranches);
+const listUsd = usdFor(asPlan(charge.plan), charge.period, charge.extraBranches);
 const founderLabel = `${charge.discountReason === "referido" ? "Descuento por recomendación" : "Precio fundador"} −${pct}%${charge.discountMonths && charge.discountMonths < 12 ? ` en ${charge.discountMonths} de 12 meses` : ""}`;
 // El desglose que el cliente puede rehacer con la calculadora: US$ × TC, los impuestos (solo con NIT) y el total redondeado.
 const bs2 = (n: number) => `Bs ${n.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -84,7 +84,7 @@ const proofUrl = /wa\.me|whatsapp/.test(upgradeUrl)
                 <h3>Activamos tu plan</h3>
                 <p>
                   Apenas vemos el comprobante. Te avisamos 7, 3 y 1 día antes de que venza para que lo renueves desde la página de plan. Si vence,
-                  {business.name} vuelve a Gratis sin perder nada.
+                  {business.name} vuelve a Libreta sin perder nada.
                 </p>
                 <p class="note">
                   <BellRing size={16} stroke-width={1.75} aria-hidden="true" />

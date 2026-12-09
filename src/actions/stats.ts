@@ -33,7 +33,7 @@ export const stats = {
       const message = error instanceof FunctionsHttpError ? ((await error.context.json().catch(() => null)) as { error?: string } | null)?.error : undefined;
       const status = error instanceof FunctionsHttpError ? (error.context as Response).status : 0;
       if (status === 429) throw new ActionError({ code: "TOO_MANY_REQUESTS", message: message ?? "Ya pediste 3 ideas hoy." });
-      if (status === 403) throw new ActionError({ code: "FORBIDDEN", message: message ?? "Las ideas con IA son del plan Negocio." });
+      if (status === 403) throw new ActionError({ code: "FORBIDDEN", message: message ?? "Las ideas con IA son del plan Caja." });
       console.error(JSON.stringify({ level: "error", source: "action.generateIdeas", status, message: message ?? String(error) }));
       // Sin { error } en la respuesta, la función no llegó a correr (caída o sin desplegar; en local, sin `pnpm fn:ideas`).
       const fallback = import.meta.env.DEV

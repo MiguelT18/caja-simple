@@ -1,7 +1,7 @@
 // planLimits solo muestra los límites: la base los aplica. Este test avisa si dejan de coincidir.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bsTotal, daysLeft, discounted, founderMonthsLeft, paidUntil, priceOf, effectivePlan, planLimits, planUsd, TRIAL_DAYS, untilLabel, usdFor, referralOffer } from "./plans";
+import { bsTotal, daysLeft, discounted, extraPrice, founderMonthsLeft, paidUntil, priceOf, effectivePlan, planLimits, planUsd, TRIAL_DAYS, untilLabel, usdFor, referralOffer } from "./plans";
 
 const dir = new URL("../../supabase/migrations/", import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
@@ -20,28 +20,35 @@ describe("planLimits coincide con la base", () => {
     const days = Number(latest("private.history_start").match(/'Gratis' then private\.today\(\) - (\d+)/)?.[1]);
     expect(days).toBe(planLimits.Gratis.historyDays);
     expect(planLimits.Negocio.historyDays).toBeNull();
-    expect(planLimits.Sucursales.historyDays).toBeNull();
+    expect(planLimits.Pro.historyDays).toBeNull();
   });
-  it("solo Sucursales tiene más de 1 sucursal", () => {
-    expect(latest("private.check_branch_limit")).toMatch(/v_plan <> 'Sucursales' and exists/);
+  it("solo Libreta tiene 1 sucursal; en los pagos, cada una más se cobra como extra", () => {
+    expect(latest("private.check_branch_limit")).toMatch(/v_plan = 'Gratis' and exists/);
     expect(planLimits.Gratis.branches).toBe(1);
-    expect(planLimits.Negocio.branches).toBe(1);
-    expect(planLimits.Sucursales.branches).toBeNull();
+    expect(planLimits.Negocio.branches).toBeNull();
+    expect(planLimits.Pro.branches).toBeNull();
   });
-  it("tope de productos, stock congelado y combos en Gratis", () => {
+  it("tope de productos y combos en Libreta; el stock, en todos", () => {
     const max = Number(latest("private.check_product_limit").match(/>= (\d+) then/)?.[1]);
     expect(max).toBe(planLimits.Gratis.products);
     expect(planLimits.Negocio.products).toBeNull();
-    expect(latest("private.freeze_stock")).toMatch(/<> 'Gratis' then\s+return new/);
-    expect(latest("private.take_stock")).toMatch(/effective_plan\(v_item\.business_id\) = 'Gratis'/);
+    expect(latest("private.take_stock")).not.toMatch(/'Gratis'/);
     expect(latest("private.check_product_component")).toMatch(/= 'Gratis' then\s+raise exception 'Los combos/);
-    expect([planLimits.Gratis.stock, planLimits.Gratis.bulk]).toEqual([false, false]);
+    expect([planLimits.Gratis.stock, planLimits.Gratis.bulk]).toEqual([true, false]);
     expect([planLimits.Negocio.stock, planLimits.Negocio.bulk]).toEqual([true, true]);
+  });
+  it("equipo: Libreta 0, Caja 3, Caja Fuerte sin tope", () => {
+    expect(latest("private.employee_cap")).toMatch(/when 'Gratis' then 0 when 'Pro' then null else 3/);
+    expect([planLimits.Gratis.employees, planLimits.Negocio.employees, planLimits.Pro.employees]).toEqual([0, 3, null]);
+  });
+  it("ideas con IA solo en Caja Fuerte", () => {
+    expect(latest("public.ai_ideas_quota")).toMatch(/effective_plan\(p_business\) <> 'Pro'/);
+    expect([planLimits.Gratis.ai, planLimits.Negocio.ai, planLimits.Pro.ai]).toEqual([false, false, true]);
   });
   it("promociones solo en los planes pagos", () => {
     expect(latest("private.check_promotion_plan")).toMatch(/= 'Gratis' then\s+raise exception 'Las promociones/);
     expect(latest("private.promo_discount")).toMatch(/effective_plan\(p_business\) <> 'Gratis'/);
-    expect([planLimits.Gratis.promotions, planLimits.Negocio.promotions, planLimits.Sucursales.promotions]).toEqual([false, true, true]);
+    expect([planLimits.Gratis.promotions, planLimits.Negocio.promotions, planLimits.Pro.promotions]).toEqual([false, true, true]);
   });
   it("la prueba dura TRIAL_DAYS (hoy + días − 1, como plan_until; el referido, referral_trial_days)", () => {
     const days = Number(latest("public.trial_offer").match(/else (\d+)::smallint/)?.[1]);
@@ -56,7 +63,7 @@ describe("effectivePlan", () => {
   it("un plan vencido cuenta como Gratis; el último día todavía vale", () => {
     expect(effectivePlan("Negocio", "2026-11-07", "2026-11-08")).toBe("Gratis");
     expect(effectivePlan("Negocio", "2026-11-08", "2026-11-08")).toBe("Negocio");
-    expect(effectivePlan("Sucursales", null, "2026-11-08")).toBe("Sucursales");
+    expect(effectivePlan("Pro", null, "2026-11-08")).toBe("Pro");
   });
 });
 
@@ -71,14 +78,15 @@ describe("untilLabel", () => {
 
 describe("precio en bolivianos sin NIT (tasa 0): US$ × TC, redondeado", () => {
   it("la cuenta que hace el cliente cuadra", () => {
-    expect(bsTotal(5.5, 11.7, 0)).toBe(64); // 64,35
-    expect(bsTotal(usdFor("Sucursales", "mensual", 2), 11.7, 0)).toBe(146); // 12,50 × 11,70 = 146,25
-    expect(bsTotal(55, 11.7, 0)).toBe(644); // 643,50
+    expect(bsTotal(15, 11.78, 0)).toBe(177); // 176,70
+    expect(bsTotal(usdFor("Negocio", "mensual", 2), 11.78, 0)).toBe(389); // 33 × 11,78 = 388,74
+    expect(bsTotal(150, 11.78, 0)).toBe(1767);
   });
   it("el precio no habla de impuestos con tasa 0, y sí con tasa", () => {
     const quote = { rate: 11.7, rateDate: "2026-11-12", tax: 0 };
-    expect(priceOf("Negocio", "mensual", quote)).toEqual({ usd: "US$ 5,50", detail: "al mes", today: "hoy Bs 64" });
-    expect(priceOf("Sucursales", "anual", quote).detail).toBe("por sucursal extra, al año");
+    expect(priceOf("Negocio", "mensual", quote)).toEqual({ usd: "US$ 15", detail: "al mes", today: "hoy Bs 176" });
+    expect(priceOf("Pro", "anual", quote)).toEqual({ usd: "US$ 290", detail: "al año", today: "hoy Bs 3.393" });
+    expect(extraPrice("mensual", quote)).toEqual({ usd: "US$ 9", detail: "al mes", today: "hoy Bs 105" });
     expect(priceOf("Negocio", "mensual", { ...quote, tax: 0.16 }).detail).toBe("+ impuestos al mes");
     expect(priceOf("Negocio", "mensual", null).detail).toBe("al mes");
   });
@@ -88,38 +96,45 @@ describe("precio en bolivianos sin NIT (tasa 0): US$ × TC, redondeado", () => {
   });
 });
 
-describe("precio en bolivianos con impuestos (para cuando haya NIT: TC 11,81 y 0,16)", () => {
-  const bs = (usd: number) => bsTotal(usd, 11.81, 0.16);
-  it("mensual", () => {
-    expect(bs(usdFor("Negocio", "mensual"))).toBe(77);
-    expect(bs(planUsd.extraBranch.mensual)).toBe(49);
-    expect(bs(usdFor("Sucursales", "mensual", 2))).toBe(176); // 3 locales: US$ 12,50
+describe("precio en bolivianos con 5 % de impuesto (IDEAS.md: TC 11,78)", () => {
+  const bs = (usd: number) => bsTotal(usd, 11.78, 0.05);
+  it("Caja, Caja Fuerte y la sucursal extra", () => {
+    expect(bs(usdFor("Negocio", "mensual"))).toBe(186);
+    expect(bs(usdFor("Pro", "mensual"))).toBe(360);
+    expect(bs(planUsd.extraBranch.mensual)).toBe(112);
   });
-  it("anual", () => {
-    expect(bs(usdFor("Negocio", "anual"))).toBe(773);
-    expect(bs(planUsd.extraBranch.anual)).toBe(492);
-  });
-  it("Gratis no cuesta y Negocio no cobra sucursales extra", () => {
+  it("Libreta no cuesta; las sucursales extra se cobran en los dos planes pagos", () => {
     expect(usdFor("Gratis", "mensual", 3)).toBe(0);
-    expect(usdFor("Negocio", "mensual", 3)).toBe(5.5);
+    expect(usdFor("Negocio", "mensual", 2)).toBe(33);
+    expect(usdFor("Pro", "anual", 1)).toBe(380);
   });
 });
 
 describe("planUsd coincide con la base", () => {
-  it("private.plan_usd y private.bs_total", () => {
-    const m = latest("private.plan_usd").match(/'mensual' then ([\d.]+) \+ ([\d.]+) \* p_extra else ([\d.]+) \+ ([\d.]+) \* p_extra/);
-    expect(m?.slice(1).map(Number)).toEqual([planUsd.base.mensual, planUsd.extraBranch.mensual, planUsd.base.anual, planUsd.extraBranch.anual]);
+  // private.plan_usd, rehecha a partir de su SQL: los 3 planes, mensual y anual, con 0, 1 y 3 sucursales extra.
+  const body = latest("private.plan_usd");
+  const db = (plan: "Negocio" | "Pro", period: "mensual" | "anual", extra: number) => {
+    const m = body.match(new RegExp(`when '${plan}' then case p_period when 'mensual' then ([\\d.]+) \\+ ([\\d.]+) \\* p_extra else ([\\d.]+) \\+ ([\\d.]+) \\* p_extra`));
+    const [mb, me, ab, ae] = m!.slice(1).map(Number);
+    return period === "mensual" ? mb + me * extra : ab + ae * extra;
+  };
+  it("private.plan_usd", () => {
+    for (const plan of ["Negocio", "Pro"] as const)
+      for (const period of ["mensual", "anual"] as const) for (const extra of [0, 1, 3]) expect(usdFor(plan, period, extra)).toBe(db(plan, period, extra));
+    expect(body).not.toMatch(/'Gratis'/);
+  });
+  it("private.bs_total", () => {
     expect(latest("private.bs_total")).toMatch(/round\(p_usd \* p_rate \/ \(1 - p_tax\)\)/);
   });
 });
 
 describe("precio fundador", () => {
-  it("50%: redondeo a centavos y Bs con TC 11,81", () => {
+  it("30 %: redondeo a centavos y Bs como IDEAS.md (TC 11,78 y 5 %)", () => {
+    expect(discounted(15, 0.3)).toBe(10.5);
     expect(discounted(5.5, 0.5)).toBe(2.75);
-    expect(discounted(12.5, 0.5)).toBe(6.25);
-    expect(bsTotal(discounted(usdFor("Negocio", "mensual"), 0.5), 11.81, 0.16)).toBe(39);
-    expect(bsTotal(discounted(usdFor("Negocio", "anual"), 0.5), 11.81, 0.16)).toBe(387);
-    expect(discounted(5.5, 0)).toBe(5.5);
+    expect(bsTotal(discounted(usdFor("Negocio", "mensual"), 0.3), 11.78, 0.05)).toBe(130);
+    expect(bsTotal(discounted(usdFor("Pro", "mensual"), 0.3), 11.78, 0.05)).toBe(252);
+    expect(discounted(15, 0)).toBe(15);
   });
   it("anual: el descuento solo cubre los meses de fundador que quedan", () => {
     expect(discounted(55, 0.5)).toBe(27.5); // 12 meses
@@ -151,7 +166,7 @@ describe("las funciones de pago miran el plan que vale hoy", () => {
 
   it("todo chequeo de plan usa private.effective_plan (un plan vencido sigue diciendo «Negocio» hasta plan_daily)", () => {
     // Las que cobran, vencen o dan la prueba miran el plan guardado a propósito. check_free_business ya no existe.
-    const billing = ["private.effective_plan", "private.plan_daily", "private.plan_usd", "private.create_plan_charge", "private.start_trial", "public.start_trial", "private.check_free_business"];
+    const billing = ["private.effective_plan", "private.plan_daily", "private.plan_usd", "private.create_plan_charge", "public.create_plan_charge", "private.start_trial", "public.start_trial", "private.check_free_business"];
     const raw = [...defined]
       .filter(([fn, body]) => !billing.includes(fn) && /'(Gratis|Negocio|Sucursales)'/.test(body) && !/private\.effective_plan\(/.test(body))
       .map(([fn]) => fn);
@@ -192,7 +207,7 @@ describe("paidUntil, como activate_plan_charge", () => {
     expect(paidUntil({ plan: "Negocio", planUntil: "2026-12-10" }, "Negocio", "anual", today)).toEqual({ renews: true, until: "2027-12-10" });
   });
   it("otro plan, o uno vencido, empieza hoy", () => {
-    expect(paidUntil({ plan: "Negocio", planUntil: "2026-12-10" }, "Sucursales", "mensual", today)).toEqual({ renews: false, until: "2026-12-26" });
+    expect(paidUntil({ plan: "Negocio", planUntil: "2026-12-10" }, "Pro", "mensual", today)).toEqual({ renews: false, until: "2026-12-26" });
     expect(paidUntil({ plan: "Gratis" }, "Negocio", "mensual", today)).toEqual({ renews: false, until: "2026-12-26" });
   });
   it("fin de mes como Postgres (31 → 30 o 28) y los meses gratis al final", () => {

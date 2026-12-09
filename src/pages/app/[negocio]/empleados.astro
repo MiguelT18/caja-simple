@@ -1,5 +1,5 @@
 ---
-import { BadgeCheck, Plus, Trash, UserPlus } from "@lucide/astro";
+import { ArrowRight, BadgeCheck, Plus, Trash, TriangleAlert, UserPlus, Users } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
 import EmployeesTable from "@/components/app/EmployeesTable";
 import FormInput from "@/components/app/FormInput.astro";
@@ -7,7 +7,8 @@ import Modal from "@/components/app/Modal.astro";
 import PeopleSuggest from "@/components/app/PeopleSuggest.astro";
 import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
-import { businessContext, fullName, joinRequests } from "@/data/queries";
+import { businessContext, businessHref, currentQuote, fullName, joinRequests } from "@/data/queries";
+import { bsTotal, planLabel, planLimits, usdFor } from "@/data/plans";
 import { stamp } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
@@ -15,6 +16,14 @@ const ctx = await businessContext(Astro.locals, Astro.params.negocio!);
 if (!ctx) return Astro.rewrite("/404");
 const { business, branchById, employees, shiftById, shifts, branches } = ctx;
 const requests = await joinRequests(Astro.locals, business.id);
+// Tope del plan (private.employee_cap): Libreta 0, Caja 3, Caja Fuerte sin tope. La dueña, si se agregó, no cuenta.
+const team = employees.filter((e) => e.personId !== business.ownerId).length;
+const cap = planLimits[business.plan].employees;
+const full = cap !== null && team >= cap;
+const over = cap !== null && team > cap;
+const quote = full ? await currentQuote(Astro.locals.supabase).catch(() => null) : null;
+const cajaFrom = quote && `Bs ${bsTotal(usdFor("Negocio", "mensual"), quote.rate, quote.tax).toLocaleString("es-BO")}`;
+const planHref = `${businessHref(business)}/plan`;
 const branchOptions = branches.map((b) => ({ value: b.id, label: b.name }));
 // Los turnos van agrupados por sucursal (con más de una); elegir uno elige también su sucursal (script de abajo).
 const shiftOptions = shifts.map((s) => ({
@@ -54,8 +63,38 @@ const rows = employees.map((e) => {
     {!ctx.membership.employee && business.plan !== "Gratis" && (
       <button type="button" class="btn btn-secondary" data-open-dialog="work-here"><BadgeCheck size={18} stroke-width={2} />Trabajar tú</button>
     )}
-    <button type="button" class="btn btn-primary" data-open-dialog="invite"><UserPlus size={18} stroke-width={2} />Invitar al equipo</button>
+    {full ? (
+      <a href={planHref} class="btn btn-primary"><ArrowRight size={18} stroke-width={2} />Mejorar el plan</a>
+    ) : (
+      <button type="button" class="btn btn-primary" data-open-dialog="invite"><UserPlus size={18} stroke-width={2} />Invitar al equipo</button>
+    )}
   </PageHeader>
+
+  {
+    full && (
+      <section class:list={["card upsell", cap === 0 ? "tone-caja" : "tone-fuerte"]} aria-labelledby="upsell-title" data-region="upsell">
+        <span class="upsell-icon" aria-hidden="true"><Users size={22} stroke-width={1.75} /></span>
+        <div class="upsell-text">
+          <h2 id="upsell-title">{cap === 0 ? "Suma a tu equipo con el plan Caja" : `Tu plan ${planLabel[business.plan]} incluye hasta ${cap} personas`}</h2>
+          <p>
+            {cap === 0
+              ? `Agrega a tu empleado para saber quién vendió cada cosa y cuadrar cada turno.${cajaFrom ? ` Desde ${cajaFrom} al mes.` : ""}`
+              : "Para sumar más, pasa a Caja Fuerte: equipo sin límite, ideas con IA y te dejamos todo configurado."}
+          </p>
+          {over && (
+            <p class="upsell-warn">
+              <TriangleAlert size={16} stroke-width={1.75} aria-hidden="true" />
+              <span>
+                Hay {plural(team, "persona", "personas")} en tu equipo y tu plan permite {cap}: no abren turno hasta que mejores el plan o quites a
+                quien ya no trabaja aquí.
+              </span>
+            </p>
+          )}
+        </div>
+        <a href={planHref} class="btn btn-secondary">{cap === 0 ? "Ver el plan Caja" : "Ver Caja Fuerte"}</a>
+      </section>
+    )
+  }
 
   {
     !ctx.membership.employee && business.plan !== "Gratis" && (
@@ -489,4 +528,68 @@ const rows = employees.map((e) => {
     gap: 0.5rem;
   }
 
+
+  /* Tope del plan: el color del plan que lo resuelve (Caja o Caja Fuerte), con el texto que lo dice. */
+  .upsell {
+    --plan: var(--color-plan-caja);
+    --plan-soft: var(--color-plan-caja-soft);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--plan);
+    border-radius: 0.75rem;
+    background: var(--plan-soft);
+  }
+
+  .upsell.tone-fuerte {
+    --plan: var(--color-plan-fuerte);
+    --plan-soft: var(--color-plan-fuerte-soft);
+  }
+
+  .upsell-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.625rem;
+    background: var(--plan);
+    color: var(--color-on-plan);
+  }
+
+  .upsell-text {
+    display: grid;
+    flex: 1;
+    gap: 0.25rem;
+    min-width: 14rem;
+  }
+
+  .upsell-text h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+    line-height: var(--text-lg-lh);
+    font-weight: var(--font-bold);
+  }
+
+  .upsell-text p {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  .upsell-warn {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    margin-top: 0.25rem !important;
+    font-weight: var(--font-semibold);
+  }
+
+  .upsell-warn :global(svg) {
+    flex-shrink: 0;
+    margin-top: 0.15em;
+    color: var(--color-warning);
+  }
 </style>

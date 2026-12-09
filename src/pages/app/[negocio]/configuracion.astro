@@ -12,7 +12,7 @@ import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
 import { businessKinds, catalogLabel } from "@/data/kinds";
 import { branchColor, businessContext, businessHref, businessImages, currentUser } from "@/data/queries";
-import { planLimits, untilLabel } from "@/data/plans";
+import { planLabel, planLimits, untilLabel } from "@/data/plans";
 import { today } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
@@ -37,7 +37,7 @@ const productUse = {
   fill: limits.products === null ? null : Math.min(100, (catalog.length / limits.products) * 100),
   ok: canAddProduct,
 };
-const stockUse = { label: "Control de stock", value: limits.stock ? "Incluido" : "Plan Negocio", ok: limits.stock };
+const stockUse = { label: "Control de stock", value: limits.stock ? "Incluido" : "Plan Caja", ok: limits.stock };
 const history = { label: "Historial a la vista", value: limits.historyDays === null ? "Completo" : `Últimos ${limits.historyDays} días`, ok: limits.historyDays === null };
 const sections = [
   { id: "negocio", label: "Negocio", icon: Store },
@@ -266,7 +266,7 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
           {
             !canAddBranch && (
               <p class="notice">
-                Tu plan {business.plan} incluye {plural(limits.branches!, "sucursal", "sucursales")}. <a href={`${base}/plan`}>Ver planes →</a>
+                Tu plan {planLabel[business.plan]} incluye {plural(limits.branches!, "sucursal", "sucursales")}. En Caja y Caja Fuerte, cada sucursal extra se suma a tu cobro. <a href={`${base}/plan`}>Ver planes →</a>
               </p>
             )
           }
@@ -281,7 +281,7 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
         <div class="surface plan">
           <div class="plan-head">
             <div class="plan-name">
-              <span class="plan-value">Plan {business.plan}</span>
+              <span class="plan-value">Plan {planLabel[business.plan]}</span>
               {business.planUntil && <span class="chip">{untilLabel(business, today())!.replace(/^./, (c) => c.toUpperCase())}</span>}
             </div>
             <a href={`${base}/plan`} class="btn btn-secondary">

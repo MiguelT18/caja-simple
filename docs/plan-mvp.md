@@ -53,8 +53,10 @@ Origen: revisión del código, de las migraciones y de PRODUCT.md del 3 de novie
 - [x] Resumen del negocio y de la sucursal en vivo: ventas, gastos y turnos de cualquier sucursal llegan sin recargar (Realtime Broadcast como aviso, canal privado por negocio), con últimas ventas del día (`20261109191358_business_live.sql`; falta aplicarla y apagar «Allow public access» en Realtime).
 - [x] Alta rápida: «Guardar y agregar otro» y lectura del código de barras con la cámara (Chrome/Edge en Android; en iPhone, todavía no).
 
-## P3: Funciones de los planes pagos (Negocio y Sucursales)
+## P3: Funciones de los planes pagos (Caja y Caja Fuerte)
 - [x] Reportes por día, semana y mes de cada sucursal, y exportar a Excel (CSV) o PDF (imprimir): `/app/<negocio>/sucursales/<sucursal>/reportes`, solo la dueña en plan Negocio o superior.
+- [x] Planes Libreta, Caja y Caja Fuerte (1.0.0, `IDEAS.md`): en Libreta la dueña vende y cierra el día sin agregarse como empleada; tope del equipo por plan; sucursales extra en los dos planes pagos.
+- [ ] Asistente de WhatsApp limitado a Caja Fuerte (300 conversaciones al mes) y el complemento de 100 conversaciones extra.
 - [ ] Vista consolidada y comparación entre sucursales; permisos por empleado; historial de cambios; traspaso de stock entre sucursales; tickets, descuentos y fiado.
 
 ## Criterio de «MVP estable»

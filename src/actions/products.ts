@@ -248,7 +248,7 @@ export const products = {
       // shortcut: solo la Action corta la importación (la base no distingue un alta de una importación); el tope de
       // 150 productos de Gratis sí lo aplica la base, así que saltarse esto no da más que cargar de a uno.
       if (!(await limitsOf(sb, businessId)).bulk)
-        throw new ActionError({ code: "FORBIDDEN", message: "Importar productos es del plan Negocio. En el plan Gratis se agregan de a uno." });
+        throw new ActionError({ code: "FORBIDDEN", message: "Importar productos es del plan Caja. En el plan Libreta se agregan de a uno." });
       const key = (s: string) => s.toLowerCase();
       const [existing, cats] = await Promise.all([
         sb.from("products").select("id, name, barcode").eq("business_id", businessId),

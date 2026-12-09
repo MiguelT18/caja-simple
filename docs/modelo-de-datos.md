@@ -30,7 +30,7 @@ erDiagram
 | Entidad | Pertenece a | Campos clave |
 |---|---|---|
 | Persona | — | nombre, correo, foto. Es la cuenta: un solo acceso para todos sus negocios. Se edita en `/app/cuenta`. |
-| Negocio | su dueña (Persona) | nombre, slug, plan (Gratis / Negocio / Sucursales), descripción (obligatoria al crear; los de antes la agregan al volver a guardar), en Buscar (`listed`, apagado por defecto). |
+| Negocio | su dueña (Persona) | nombre, slug, plan (`Gratis` / `Negocio` / `Pro`: Libreta, Caja y Caja Fuerte; `Sucursales` solo en cobros viejos), descripción (obligatoria al crear; los de antes la agregan al volver a guardar), en Buscar (`listed`, apagado por defecto). |
 | Sucursal | Negocio | nombre, slug, dirección. |
 | Turno | Sucursal | nombre, inicio, fin, tono (mañana / tarde / noche), días de la semana (`weekdays`, null = todos), archivado. Cada sucursal define los suyos. Si el fin es menor que el inicio, termina al día siguiente. |
 | Horario semanal | Sucursal | día ISO, abre, cierra (`branch_hours`). Sin fila: abre todo el día; con las horas vacías: ese día no abre. |
@@ -112,7 +112,7 @@ erDiagram
 | `/app/[negocio]/sucursales/[sucursal]/por-pagar` | dueña y empleada: pendientes de la sucursal (y sus gastos fijos, para la dueña) |
 | `/app/[negocio]/sucursales/[sucursal]/registrar-venta` | quien trabaja en la sucursal (la dueña sin ficha ahí va a Ventas) |
 | `/app/[negocio]/sucursales/[sucursal]/equipo` | empleada (en su menú): la dueña y las empleadas activas de la sucursal, con puesto y turno |
-| `/app/[negocio]/sucursales/[sucursal]/reportes` (y `reportes.csv`) | dueña, en plan Negocio o superior: por día, semana o mes; CSV para Excel e impresión a PDF |
+| `/app/[negocio]/sucursales/[sucursal]/reportes` (y `reportes.csv`) | dueña, en Caja o Caja Fuerte: por día, semana o mes; CSV para Excel e impresión a PDF |
 
 El negocio y la sucursal van en la URL, no en `localStorage`. Las páginas se renderizan en el servidor: el middleware carga la sesión y los negocios de la persona, y una página a la que su rol no tiene acceso responde 404.
 
@@ -120,7 +120,8 @@ El negocio y la sucursal van en la URL, no en `localStorage`. Las páginas se re
 
 - Esquema en `supabase/migrations/`. Cada entidad de arriba es una tabla de `public`; `sale_totals` es una vista (`security_invoker`) con el total de cada venta.
 - **RLS en todas las tablas.** Las funciones de apoyo viven en el schema `private` (no expuesto): `is_owner`, `is_member`, `owns_branch`, `can_use_branch` (ver la sucursal: dueña o ficha activa), `works_in_branch` (operar la caja: solo ficha activa en esa sucursal), `shares_business`.
-  - La dueña administra todo en su negocio, pero **no opera la caja**: no vende, no cobra pedidos, no registra gastos, no abre ni cierra turnos, no corrige lo de otros (sí anula una venta mientras su turno sigue abierto, y quien la registró recibe el aviso `sale_voided`, `20261203040000_sell_in_own_shift_owner_voids.sql`) y no reabre turnos por su cuenta (sí acepta los pedidos de reapertura). Sí deja notas de cierre y adjunta comprobantes. Para operar, se agrega como empleada de una sucursal (`20261121134957_owner_does_not_operate_cash.sql`).
+  - La dueña administra todo en su negocio, pero **no opera la caja**: no vende, no cobra pedidos, no registra gastos, no abre ni cierra turnos, no corrige lo de otros (sí anula una venta mientras su turno sigue abierto, y quien la registró recibe el aviso `sale_voided`, `20261203040000_sell_in_own_shift_owner_voids.sql`) y no reabre turnos por su cuenta (sí acepta los pedidos de reapertura). Sí deja notas de cierre y adjunta comprobantes. Para operar, se agrega como empleada de una sucursal (`20261121134957_owner_does_not_operate_cash.sql`). **En Libreta** (plan efectivo `Gratis`, sin equipo) opera sin agregarse: `private.owner_runs_cash` la cuenta en `works_in_branch` y `check_shift_schedule` le deja abrir cualquier turno activo de la sucursal a cualquier hora (`20261209210235_libreta_owner_runs_cash.sql`; en la app, `ownerRuns` y `myShiftIds` de `branchContext`).
+  - **Tope del equipo por plan:** Libreta 0, Caja 3 por negocio, Caja Fuerte sin tope; la dueña no cuenta (`private.employee_cap`, `private.team_size`, trigger `employees_check_limit`). Sobre el tope (al bajar de plan) nadie del equipo abre turno; no se borra nada. Ver `docs/planes-de-suscripcion.md` › Límites en la app.
   - La empleada lee el catálogo; lee y escribe ventas, gastos y cierres solo en su sucursal; lee el inventario sin editarlo.
   - Una persona solo ve el perfil (nombre) de quienes comparten negocio con ella.
 - **Invitaciones:** la dueña invita con correo, o eligiendo la cuenta entre las sugerencias, y con puesto, sucursal y turno. Por cuenta, la fila se inserta con `person_id` y el correo vacío, y `private.link_invited_employee` lo completa desde `auth.users`. Por correo, si no hay una cuenta confirmada con ese correo, la fila queda con `person_id` en null y `on_employee_invited` llama con `pg_net` a la Edge Function `send-invite`, que manda el correo «Invite user» de Supabase Auth (`inviteUserByEmail`, crea la cuenta sin confirmar). La plantilla de ese correo enlaza a `{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=invite`: el callback abre la sesión con `verifyOtp` y lleva a elegir la contraseña. Al confirmarse el correo (por ese enlace o registrándose), `handle_user_confirmed` vincula la fila y crea el aviso `invitation`. `inviteEmployee`: 10 por persona por hora. La fila queda `invitado` y la persona no ve el negocio hasta aceptar desde su bandeja (`respond_invitation`); si rechaza, la fila se borra y la dueña puede volver a invitar. La dueña se puede agregar a sí misma (Empleados › «Trabajar tú»): su ficha entra `activo`, sin aviso.
@@ -245,7 +246,7 @@ Un modelo de IA responde a los clientes en el WhatsApp del negocio con sus datos
 
 ## Ideas con IA (Resumen del negocio)
 
-La dueña, en plan Negocio o Sucursales, pide ideas para vender más con el botón «Pedir ideas a la IA» de `/app/[negocio]`. Antes de pedirlas no se muestra ninguna idea, solo la invitación. Migraciones `20261205005901_ai_ideas.sql`, `20261205030000_ai_agent_tools.sql` y `20261205040000_ai_ideas_live.sql`.
+La dueña, en Caja Fuerte, pide ideas para vender más con el botón «Pedir ideas a la IA» de `/app/[negocio]`. Antes de pedirlas no se muestra ninguna idea, solo la invitación. Migraciones `20261205005901_ai_ideas.sql`, `20261205030000_ai_agent_tools.sql` y `20261205040000_ai_ideas_live.sql`.
 
 - **Datos:** `business_stats` también devuelve los gastos del período por sucursal (`expenses`: monto y cantidad, sin los anulados) y sus 5 categorías más grandes (`expense_categories`). Es `security invoker`: la RLS de `expenses` decide qué ve cada quien. La tarjeta «Sucursales que más venden» los muestra con el saldo.
 - **Un agente con herramientas:** la Action `generateIdeas` (`src/actions/stats.ts`) arma el período con `statsRange` y llama a la Edge Function `ideas` (`supabase/functions/ideas/`) con la sesión de la dueña. La función comprueba con `ai_ideas_quota` y lee todo con esa misma sesión (RLS). Usa **Groq** con su plan gratis: investiga empezando por `openai/gpt-oss-20b` y escribe empezando por `openai/gpt-oss-120b`, para no gastar el mismo cupo.

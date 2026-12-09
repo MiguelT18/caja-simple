@@ -15,6 +15,7 @@ import {
   entryHref,
   myBusinesses,
 } from "@/data/queries";
+import { planLabel } from "@/data/plans";
 import { boliviaNow } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
@@ -118,7 +119,7 @@ const monogram = (name: string) =>
                 image={logos.get(m.business.id)}
                 subtitle={
                   m.role === "dueño"
-                    ? `Plan ${m.business.plan} · ${plural(m.branches.length, "sucursal", "sucursales")}`
+                    ? `Plan ${planLabel[m.business.plan]} · ${plural(m.branches.length, "sucursal", "sucursales")}`
                     : [m.employee?.jobTitle, ...m.branches.map((b) => b.name)]
                         .filter(Boolean)
                         .join(" · ")

@@ -4,6 +4,10 @@ import { AlarmClock, ArrowLeftRight, CalendarClock, CircleCheck, CircleX, Clipbo
 import type { Notification } from "@/data/types";
 import { clock, shortDate, today } from "@/lib/dates";
 import { formatBs } from "@/lib/format";
+import { planLabel } from "@/data/plans";
+
+/** El plan del aviso (el id que guarda la base) con su nombre visible. */
+const planName = (plan: unknown) => planLabel[plan as keyof typeof planLabel] ?? String(plan);
 
 // «de hoy», «de ayer» o la fecha del turno.
 const dayOf = (date: string) => (date === today() ? "de hoy" : `del ${shortDate(date)}`);
@@ -100,16 +104,16 @@ export function describe(n: Notification): { icon: typeof AlarmClock; title: str
       return {
         icon: CalendarClock,
         title: n.data.trial
-          ? `Tu prueba del plan ${n.data.plan} en ${n.data.business} termina ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`
-          : `Tu plan ${n.data.plan} de ${n.data.business} vence ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`,
-        detail: n.data.trial ? "Paga el plan para seguir con stock, combos e historial completo" : "Renuévalo para no volver al plan Gratis",
+          ? `Tu prueba del plan ${planName(n.data.plan)} en ${n.data.business} termina ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`
+          : `Tu plan ${planName(n.data.plan)} de ${n.data.business} vence ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`,
+        detail: n.data.trial ? "Paga el plan para seguir con stock, combos e historial completo" : "Renuévalo para no volver al plan Libreta",
         tone: "warning",
       };
     case "plan_expired":
       return {
         icon: CalendarClock,
-        title: `${n.data.business} volvió al plan Gratis`,
-        detail: n.data.trial ? `Terminó tu prueba del plan ${n.data.plan}. Tus datos siguen guardados` : `Venció el plan ${n.data.plan}. Tus datos siguen guardados`,
+        title: `${n.data.business} volvió al plan Libreta`,
+        detail: n.data.trial ? `Terminó tu prueba del plan ${planName(n.data.plan)}. Tus datos siguen guardados` : `Venció el plan ${planName(n.data.plan)}. Tus datos siguen guardados`,
         tone: "warning",
       };
     case "reopen_request":

@@ -3,6 +3,10 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
+// Nombre visible de cada plan (como planLabel en src/data/plans.ts; las Edge Functions no importan src/).
+const PLAN_LABEL: Record<string, string> = { Gratis: "Libreta", Negocio: "Caja", Pro: "Caja Fuerte", Sucursales: "Sucursales" };
+const planName = (plan: unknown) => PLAN_LABEL[String(plan)] ?? String(plan);
+
 webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT")!, Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const bs = new Intl.NumberFormat("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -93,9 +97,9 @@ function describe({ kind, data }: Notice) {
     case "shift_change":
       return { title: `${data.person} cambió su turno`, body: `${data.from ? `De ${data.from} a ${data.to}` : `Ahora en ${data.to}`} · ${data.branch}` };
     case "plan_expiring":
-      return { title: `Tu plan ${data.plan} de ${data.business} vence ${data.days === 1 ? "mañana" : `en ${data.days} días`}`, body: "Renuévalo para no volver al plan Gratis" };
+      return { title: `Tu plan ${planName(data.plan)} de ${data.business} vence ${data.days === 1 ? "mañana" : `en ${data.days} días`}`, body: "Renuévalo para no volver al plan Libreta" };
     case "plan_expired":
-      return { title: `${data.business} volvió al plan Gratis`, body: `Venció el plan ${data.plan}. Tus datos siguen guardados` };
+      return { title: `${data.business} volvió al plan Libreta`, body: `Venció el plan ${planName(data.plan)}. Tus datos siguen guardados` };
     case "app_release":
       return {
         title: `Salió la versión ${data.version} de Caja Simple`,

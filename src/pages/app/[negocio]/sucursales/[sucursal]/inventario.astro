@@ -95,10 +95,10 @@ const lossHref = (value: LossKind | null) => {
   {
     frozen && (
       <p class="notice frozen">
-        El stock que ves está congelado: en el plan Gratis no cambia con las ventas ni se puede corregir.
+        El stock que ves está congelado: en el plan Libreta no cambia con las ventas ni se puede corregir.
         {isOwner ? (
           <>
-            {" "}<a href={planHref}>El control de stock es del plan Negocio</a>.
+            {" "}<a href={planHref}>El control de stock es del plan Caja</a>.
           </>
         ) : (
           " El control de stock es de los planes pagos."
@@ -256,7 +256,7 @@ const lossHref = (value: LossKind | null) => {
     {
       moves.length === 0 ? (
         <p class="card empty-state">
-          {limits.stock ? "Todavía no hay entradas, mermas ni ajustes. Las ventas descuentan el stock solas." : "Las entradas, mermas y ajustes de stock son del plan Negocio."}
+          {limits.stock ? "Todavía no hay entradas, mermas ni ajustes. Las ventas descuentan el stock solas." : "Las entradas, mermas y ajustes de stock son del plan Caja."}
         </p>
       ) : (
         <div class="table-wrap card" role="region" aria-label="Tabla de movimientos" tabindex="0">

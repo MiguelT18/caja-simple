@@ -47,18 +47,24 @@ export async function founderPromo(sb: Supabase, businessId?: string, referred =
 
 /** Lo que gana quien llega con el enlace de un afiliado, sin contar el precio fundador: meses gratis en su primer pago y días de prueba. */
 export async function referralPerks(sb: Supabase) {
-  const { data, error } = await sb.from("billing_settings").select("referral_free_months, referral_trial_days, referral_bonus_bs, referral_founder_bonus_bs").maybeSingle();
+  const { data, error } = await sb.from("billing_settings").select("referral_free_months, referral_trial_days, referral_bonus_by_plan, referral_founder_factor").maybeSingle();
   fail(error);
+  // Bono del afiliado por negocio que se queda, según el plan que paga (private.activate_plan_charge).
+  const byPlan = (data?.referral_bonus_by_plan ?? {}) as Record<string, number>;
+  const factor = Number(data?.referral_founder_factor ?? 0.72);
+  const bonus = (plan: "Negocio" | "Pro", fallback: number) => {
+    const full = Number(byPlan[plan] ?? fallback);
+    return { full, founder: Math.round(full * factor) };
+  };
   return {
     freeMonths: data?.referral_free_months ?? 1,
     trialDays: data?.referral_trial_days ?? 60,
-    /** Bono del afiliado por negocio que se queda: precio normal / precio fundador. */
-    bonusBs: data?.referral_bonus_bs ?? 120,
-    founderBonusBs: data?.referral_founder_bonus_bs ?? 60,
+    /** Caja (Negocio) y Caja Fuerte (Pro): precio normal y precio fundador. */
+    bonus: { Negocio: bonus("Negocio", 250), Pro: bonus("Pro", 450) },
   };
 }
 
-/** Días de prueba del plan Negocio que la dueña puede activar en este negocio (public.trial_offer); null si no le toca. */
+/** Días de prueba del plan Caja que la dueña puede activar en este negocio (public.trial_offer); null si no le toca. */
 export async function trialOffer(sb: Supabase, businessId: string): Promise<number | null> {
   const { data, error } = await sb.rpc("trial_offer", { p_business: businessId });
   fail(error);
