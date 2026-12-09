@@ -60,6 +60,11 @@ export const products = {
       extraCategoryIds: z.array(uuid).max(30).default([]),
       barcode: optional.pipe(z.string().regex(/^\d{6,14}$/, "El código de barras solo lleva números (6 a 14)").optional()),
       description: optional.pipe(z.string().trim().max(500, "Máximo 500 caracteres").optional()),
+      // Datos para facturar (sección «Datos para factura»). Ausentes (sección oculta): no se tocan.
+      sinActivityCode: optional.pipe(z.string().regex(/^\d{1,10}$/, "La actividad lleva solo números").optional()),
+      sinProductCode: optional.pipe(z.string().regex(/^\d{1,10}$/, "El código SIN lleva solo números").optional()),
+      sinUnitCode: optional.pipe(z.string().regex(/^[1-9]\d{0,3}$/, "La unidad es su código del SIN (un número)").transform(Number).optional()),
+      fiscal: z.coerce.boolean().default(false),
       image: imageFile,
       removeImage: z.coerce.boolean().default(false),
       // Precio en cada sucursal donde ya se vende (mismo orden que priceBranch). Vacío: se escribe al vender.
@@ -88,7 +93,7 @@ export const products = {
       .refine((v) => v.componentId.length === v.componentQty.length, { message: "Revisa las cantidades", path: ["components"] })
       .refine((v) => new Set(v.componentId).size === v.componentId.length, { message: "Hay un producto repetido", path: ["components"] })
       .refine((v) => !v.combo || v.componentQty.reduce((a, b) => a + b, 0) >= 2, { message: "Un combo lleva al menos dos productos", path: ["components"] }),
-    handler: async ({ businessId, id, name, categoryId, extraCategoryIds, barcode, description, image, removeImage, priceBranch, price, stock, minStock, attrId, attrValue, combo, saleMode, componentId, componentQty }, context) => {
+    handler: async ({ businessId, id, name, categoryId, extraCategoryIds, barcode, description, sinActivityCode, sinProductCode, sinUnitCode, fiscal, image, removeImage, priceBranch, price, stock, minStock, attrId, attrValue, combo, saleMode, componentId, componentQty }, context) => {
       await uploadLimit(context, image);
       const sb = db(context);
       // Al editar con «Con stock», cada sucursal que todavía no lo controla necesita su stock inicial (se revisa antes de guardar nada).
@@ -106,7 +111,10 @@ export const products = {
       check(config.error);
       const known = new Set(((config.data!.product_form as { fields?: { id: string }[] }).fields ?? []).map((f) => f.id));
       const attributes = Object.fromEntries(attrId.flatMap((key, i) => (known.has(key) && attrValue[i] ? [[key, attrValue[i]]] : [])));
-      const fields = { name, category_id: categoryId ?? null, extra_category_ids: extraCategoryIds, barcode: barcode ?? null, description: description || null, attributes };
+      const fields = {
+        name, category_id: categoryId ?? null, extra_category_ids: extraCategoryIds, barcode: barcode ?? null, description: description || null, attributes,
+        ...(fiscal && { sin_activity_code: sinActivityCode ?? null, sin_product_code: sinProductCode ?? null, sin_unit_code: sinUnitCode ?? null }),
+      };
       const duplicate = "Ya tienes otro producto con ese código de barras.";
       const saved = id
         ? await sb.from("products").update(fields).eq("id", id).select("id, image_path").single()
@@ -174,7 +182,7 @@ export const products = {
     input: z.object({
       businessId: uuid,
       defaultMode: z.enum(["stock", "open", "free"]).optional(),
-      hidden: z.array(z.enum(["photo", "barcode", "description", "extra"])).max(4).default([]),
+      hidden: z.array(z.enum(["photo", "barcode", "description", "extra", "fiscal"])).max(5).default([]),
       fields: z
         .array(
           z.object({
@@ -225,6 +233,9 @@ export const products = {
             stock: count.optional(),
             stockByBranch: z.record(uuid, count).optional(),
             minStock: count.optional(),
+            sinActivityCode: z.string().regex(/^\d{1,10}$/).optional(),
+            sinProductCode: z.string().regex(/^\d{1,10}$/).optional(),
+            sinUnitCode: z.number().int().min(1).max(32767).optional(),
           }),
         )
         .min(1, "El archivo no tiene productos")
@@ -270,7 +281,10 @@ export const products = {
         const { data, error } = await sb
           .from("products")
           .insert(
-            fresh.map((r) => ({ business_id: businessId, name: r.name, barcode: r.barcode ?? null, category_id: r.category ? categoryId.get(key(r.category))! : null })),
+            fresh.map((r) => ({
+              business_id: businessId, name: r.name, barcode: r.barcode ?? null, category_id: r.category ? categoryId.get(key(r.category))! : null,
+              sin_activity_code: r.sinActivityCode ?? null, sin_product_code: r.sinProductCode ?? null, sin_unit_code: r.sinUnitCode ?? null,
+            })),
           )
           .select("id, name");
         check(error, "Otro producto ya tiene uno de esos códigos de barras.");

@@ -881,14 +881,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "attributes": NonNullable<Json>,"barcode": string | null,"business_id": string,"category_id": string | null,"created_at": string,"description": string | null,"extra_category_ids": (string)[],"id": string,"image_path": string | null,"name": string
+                    "attributes": NonNullable<Json>,"barcode": string | null,"business_id": string,"category_id": string | null,"created_at": string,"description": string | null,"extra_category_ids": (string)[],"id": string,"image_path": string | null,"name": string,"sin_activity_code": string | null,"sin_product_code": string | null,"sin_unit_code": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "attributes"?: NonNullable<Json>,"barcode"?: string | null,"business_id": string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"extra_category_ids"?: (string)[],"id"?: string,"image_path"?: string | null,"name": string
+                    "attributes"?: NonNullable<Json>,"barcode"?: string | null,"business_id": string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"extra_category_ids"?: (string)[],"id"?: string,"image_path"?: string | null,"name": string,"sin_activity_code"?: string | null,"sin_product_code"?: string | null,"sin_unit_code"?: number | null
                   }
                   Update: {
-                    "attributes"?: NonNullable<Json>,"barcode"?: string | null,"business_id"?: string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"extra_category_ids"?: (string)[],"id"?: string,"image_path"?: string | null,"name"?: string
+                    "attributes"?: NonNullable<Json>,"barcode"?: string | null,"business_id"?: string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"extra_category_ids"?: (string)[],"id"?: string,"image_path"?: string | null,"name"?: string,"sin_activity_code"?: string | null,"sin_product_code"?: string | null,"sin_unit_code"?: number | null
                   }
                   Relationships: [
                     {

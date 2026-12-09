@@ -109,12 +109,16 @@ export interface CatalogProduct {
   components?: ComboPart[];
   /** Valores de los campos propios del negocio (ProductFormConfig.fields), por id del campo. */
   attributes: Record<string, string>;
+  /** Datos del SIN para facturarlo: actividad económica, código de producto y código de unidad de medida. */
+  sinActivityCode?: string;
+  sinProductCode?: string;
+  sinUnitCode?: number;
 }
 
 /** Cómo se vende un producto: con stock contado, sin stock (un plato), con precio al vender (una prenda) o combo. */
 export type SaleMode = "stock" | "open" | "free" | "combo";
 /** Secciones de la página de producto que el negocio puede ocultar. */
-export type ProductSection = "photo" | "barcode" | "description" | "extra";
+export type ProductSection = "photo" | "barcode" | "description" | "extra" | "fiscal";
 
 export interface ProductField {
   id: string;

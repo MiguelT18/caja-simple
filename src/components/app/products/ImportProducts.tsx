@@ -38,7 +38,7 @@ function sampleRows(options: ImportOptions) {
         const i = key === "stock" ? 0 : (options.branches ?? []).findIndex((b) => `stock:${b.id}` === key);
         return e.stock[i % 4] ?? "";
       }
-      return e[key as "name" | "barcode" | "category" | "price" | "minStock"];
+      return e[key as "name" | "barcode" | "category" | "price" | "minStock"] ?? "";
     }),
   );
 }
@@ -74,14 +74,15 @@ export function ImportProducts({ businessId, branches }: { businessId: string; b
   // El código de barras y la categoría son opcionales: sin encabezado, solo se leen si se marcan.
   const [withBarcode, setWithBarcode, clearBarcode] = useStoredState(key("barcode"), false);
   const [withCategory, setWithCategory, clearCategory] = useStoredState(key("category"), false);
+  const [withFiscal, setWithFiscal, clearFiscal] = useStoredState(key("fiscal"), false);
 
   const chosen = branches.filter((b) => branchIds.includes(b.id));
   const perBranch = stockMode === "each" && chosen.length > 1;
   const chosenKey = chosen.map((b) => b.id).join();
   const options = useMemo<ImportOptions>(
-    () => ({ barcode: withBarcode, category: withCategory, branches: perBranch ? chosen : [] }),
+    () => ({ barcode: withBarcode, category: withCategory, branches: perBranch ? chosen : [], fiscal: withFiscal }),
     // `chosen` cambia con `chosenKey`: un arreglo nuevo en cada render no debe volver a leer las filas.
-    [withBarcode, withCategory, perBranch, chosenKey],
+    [withBarcode, withCategory, perBranch, chosenKey, withFiscal],
   );
   const columns = importColumns(options);
   const examples = sampleRows(options)[0];
@@ -122,6 +123,7 @@ export function ImportProducts({ businessId, branches }: { businessId: string; b
     clearStockMode();
     clearBarcode();
     clearCategory();
+    clearFiscal();
     setMessage("");
     setFileName("");
   }
@@ -158,10 +160,12 @@ export function ImportProducts({ businessId, branches }: { businessId: string; b
   function load(table: string[][], at: { row: number; col: number }) {
     const head = table[0]?.map((h) => h.trim().toLowerCase()) ?? [];
     const hasHeader = head.includes("nombre") || head.includes("producto");
-    if (hasHeader && head.some((h) => h.startsWith("código") || h.startsWith("codigo") || h === "barcode")) setWithBarcode(true);
+    const sin = (h: string) => /^c[oó]digo (de )?(producto )?sin$/.test(h);
+    if (hasHeader && head.some((h) => (h.startsWith("código") || h.startsWith("codigo") || h === "barcode") && !sin(h))) setWithBarcode(true);
     if (hasHeader && head.some((h) => h.startsWith("categor"))) setWithCategory(true);
+    if (hasHeader && head.some((h) => sin(h) || h.startsWith("actividad") || h.startsWith("unidad"))) setWithFiscal(true);
     // Con encabezado, cada columna va a la suya (también las opcionales, que se acaban de marcar); sin él, por posición.
-    const all = importColumns({ barcode: true, category: true, branches: options.branches });
+    const all = importColumns({ barcode: true, category: true, branches: options.branches, fiscal: true });
     const incoming = cellsToGrid(table, hasHeader ? all : columns, hasHeader ? 0 : at.col);
     setMessage("");
     setGrid((g) => {
@@ -339,6 +343,10 @@ export function ImportProducts({ businessId, branches }: { businessId: string; b
             <label className="inline-flex min-h-11 items-center gap-2 sm:min-h-0">
               <input type="checkbox" className="size-5" checked={withCategory} onChange={(e) => setWithCategory(e.target.checked)} />
               Categoría
+            </label>
+            <label className="inline-flex min-h-11 items-center gap-2 sm:min-h-0">
+              <input type="checkbox" className="size-5" checked={withFiscal} onChange={(e) => setWithFiscal(e.target.checked)} />
+              Datos para factura
             </label>
           </div>
 

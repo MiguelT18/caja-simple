@@ -48,6 +48,10 @@ export interface ProductRow {
   /** Stock inicial de cada sucursal (id → cantidad), cuando la planilla trae una columna por sucursal. */
   stockByBranch?: Record<string, number>;
   minStock?: number;
+  /** Datos del SIN para facturar («actividad», «código SIN», «unidad»). */
+  sinActivityCode?: string;
+  sinProductCode?: string;
+  sinUnitCode?: number;
 }
 
 export interface ImportOptions {
@@ -57,12 +61,14 @@ export interface ImportOptions {
   category?: boolean;
   /** Con dos o más, una columna de stock por sucursal («stock Centro», «stock Sur») en lugar de una sola. */
   branches?: { id: string; name: string }[];
+  /** ¿Trae los datos para facturar (actividad, código SIN, unidad)? Van al final. (por omisión, no) */
+  fiscal?: boolean;
 }
 
 type Column = { key: string; label: string };
 
 /** Columnas en el orden en que se leen sin encabezado; también son los encabezados de la plantilla. */
-export function importColumns({ barcode = true, category = true, branches = [] }: ImportOptions = {}): Column[] {
+export function importColumns({ barcode = true, category = true, branches = [], fiscal = false }: ImportOptions = {}): Column[] {
   const perBranch = branches.length > 1;
   return [
     { key: "name", label: "nombre" },
@@ -71,6 +77,13 @@ export function importColumns({ barcode = true, category = true, branches = [] }
     { key: "price", label: "precio" },
     ...(perBranch ? branches.map((b) => ({ key: `stock:${b.id}`, label: `stock ${b.name}` })) : [{ key: "stock", label: "stock" }]),
     { key: "minStock", label: "mínimo" },
+    ...(fiscal
+      ? [
+          { key: "sinActivity", label: "actividad" },
+          { key: "sinProduct", label: "código SIN" },
+          { key: "sinUnit", label: "unidad" },
+        ]
+      : []),
   ];
 }
 
@@ -103,6 +116,10 @@ const ALIASES: Record<string, string[]> = {
   price: ["precio", "precio de venta"],
   stock: ["stock", "cantidad"],
   minStock: ["minimo", "stock minimo"],
+  // Datos para facturar: columnas opcionales, al final (importColumns con `fiscal`).
+  sinActivity: ["actividad", "actividad economica"],
+  sinProduct: ["codigo sin", "codigo de producto sin", "codigo producto sin"],
+  sinUnit: ["unidad", "unidad de medida"],
 };
 
 /**
@@ -156,6 +173,13 @@ export function productsFromCsv(text: string, options: ImportOptions = {}): { ro
     const minStock = minText ? whole(minText) : undefined;
     if (Number.isNaN(minStock)) return fail(`el mínimo «${minText}» tiene que ser un número entero de 0 o más`);
     if (minStock !== undefined && stock === undefined && !Object.keys(stockByBranch).length) return fail("pusiste un mínimo pero no el stock");
+    const activity = get("sinActivity");
+    if (activity && !/^\d{1,10}$/.test(activity)) return fail(`la actividad «${activity}» lleva solo números`);
+    const sinProduct = get("sinProduct");
+    if (sinProduct && !/^\d{1,10}$/.test(sinProduct)) return fail(`el código SIN «${sinProduct}» lleva solo números`);
+    const unitText = get("sinUnit");
+    const unit = unitText ? whole(unitText) : undefined;
+    if (unit !== undefined && !(unit >= 1 && unit <= 32767)) return fail(`la unidad «${unitText}» tiene que ser su código del SIN (un número)`);
     rows.push({
       name,
       barcode: barcode || undefined,
@@ -164,6 +188,9 @@ export function productsFromCsv(text: string, options: ImportOptions = {}): { ro
       stock,
       stockByBranch: Object.keys(stockByBranch).length ? stockByBranch : undefined,
       minStock,
+      sinActivityCode: activity || undefined,
+      sinProductCode: sinProduct || undefined,
+      sinUnitCode: unit,
     });
   });
   return { rows, errors };

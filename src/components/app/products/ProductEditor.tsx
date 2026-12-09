@@ -93,6 +93,7 @@ export default function ProductEditor({
   limits,
   catalogHref,
   planHref,
+  invoicing = false,
 }: {
   businessId: string;
   kind: BusinessKind;
@@ -106,6 +107,8 @@ export default function ProductEditor({
   limits: Pick<PlanLimits, "stock" | "bulk">;
   catalogHref: string;
   planHref: string;
+  /** El negocio tiene NIT (Configuración › Facturación): muestra «Datos para factura». */
+  invoicing?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [mode, setMode] = useState<SaleMode>(() => (combo ? "combo" : saleMode(product, kind, config.defaultMode)));
@@ -245,6 +248,8 @@ export default function ProductEditor({
   const showBarcode = !isCombo && shows("barcode", Boolean(product?.barcode));
   const showDescription = shows("description", Boolean(product?.description));
   const showExtra = fields.length > 0 && shows("extra", Object.keys(product?.attributes ?? {}).length > 0);
+  const hasFiscal = Boolean(product?.sinActivityCode || product?.sinProductCode || product?.sinUnitCode);
+  const showFiscal = (invoicing || hasFiscal) && shows("fiscal", hasFiscal);
 
   // Dónde se vende: al crear, todas las sucursales (con casilla); al editar, donde ya se vende.
   const placing = creating && !isCombo && branches.length > 0;
@@ -716,6 +721,23 @@ export default function ProductEditor({
                 })}
               </div>
               {save.errors.attributes && <p className="field-error m-0">{save.errors.attributes}</p>}
+            </Section>
+          )}
+
+          {showFiscal && (
+            <Section dirty={dirtyIds} id="fiscal" title="Datos para factura" hint="Los códigos del SIN con los que facturas este producto. Los ves en el Portal Web del SIN, en sus catálogos.">
+              <input type="hidden" name="fiscal" value="true" />
+              <div className="grid min-w-0 gap-4 sm:grid-cols-3">
+                <Field id="product-sin-activity" label="Actividad económica" hint="Código de tu actividad." error={save.errors.sinActivityCode}>
+                  <input id="product-sin-activity" name="sinActivityCode" className="input num" inputMode="numeric" autoComplete="off" maxLength={10} defaultValue={product?.sinActivityCode} />
+                </Field>
+                <Field id="product-sin-product" label="Código de producto SIN" hint="Del catálogo de productos." error={save.errors.sinProductCode}>
+                  <input id="product-sin-product" name="sinProductCode" className="input num" inputMode="numeric" autoComplete="off" maxLength={10} defaultValue={product?.sinProductCode} />
+                </Field>
+                <Field id="product-sin-unit" label="Unidad de medida" hint="Su código en el SIN." error={save.errors.sinUnitCode}>
+                  <input id="product-sin-unit" name="sinUnitCode" className="input num" inputMode="numeric" autoComplete="off" maxLength={5} defaultValue={product?.sinUnitCode?.toString()} />
+                </Field>
+              </div>
             </Section>
           )}
 

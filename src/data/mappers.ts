@@ -99,6 +99,9 @@ export const toCatalogProduct = (
   image: p.image_path ? images.get(p.image_path) : undefined,
   components: p.components?.length ? p.components.map((c) => ({ productId: c.component_id, name: c.product?.name ?? "", qty: c.qty })) : undefined,
   attributes: (p.attributes ?? {}) as Record<string, string>,
+  sinActivityCode: p.sin_activity_code ?? undefined,
+  sinProductCode: p.sin_product_code ?? undefined,
+  sinUnitCode: p.sin_unit_code ?? undefined,
 });
 
 /** Embed de PostgREST con lo que incluye un combo (para el select de products). */
