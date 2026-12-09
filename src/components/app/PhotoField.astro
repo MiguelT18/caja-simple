@@ -2,7 +2,7 @@
 // Campo de foto con vista previa antes de guardar: manda `image` (archivo) y `removeImage`.
 // Lo usan el diálogo de sucursal (fachada, 16:9), Tu cuenta (perfil, redonda) y Configuración (logo, cuadrado).
 // Con foto, tocar la vista previa la muestra entera y en grande.
-import { ImagePlus, Store, UserRound, X } from "@lucide/astro";
+import { ImagePlus, Maximize2, Store, UserRound, X } from "@lucide/astro";
 
 interface Props {
   /** id del formulario que lo contiene (para los ids del campo y su error). */
@@ -32,6 +32,7 @@ const max = round || square ? 512 : 1280;
     <button type="button" class="photo-preview" aria-label={`Ver ${label.toLowerCase()} en grande`} disabled={!image} data-photo-zoom>
       <img src={image} alt="" hidden={!image} decoding="async" referrerpolicy="no-referrer" data-photo-preview data-fallback />
       <Placeholder size={28} stroke-width={1.5} aria-hidden="true" />
+      <span class="photo-zoom-hint" aria-hidden="true"><Maximize2 size={18} stroke-width={1.75} /></span>
     </button>
     <div class="photo-actions">
       <label class="btn btn-secondary photo-pick">
@@ -147,6 +148,47 @@ const max = round || square ? 512 : 1280;
 
   button.photo-preview:disabled {
     cursor: default;
+  }
+
+  /* Con foto, al pasar el cursor (o con el foco): la foto crece un poco y aparece el ícono de verla en grande. */
+  .photo-preview img,
+  .photo-zoom-hint {
+    transition:
+      transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 160ms ease-out;
+  }
+
+  .photo-zoom-hint {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+    color: var(--color-text);
+    opacity: 0;
+  }
+
+  .photo-preview:disabled .photo-zoom-hint {
+    display: none;
+  }
+
+  .photo-preview:not(:disabled):is(:hover, :focus-visible) img {
+    transform: scale(1.08);
+  }
+
+  .photo-preview:not(:disabled):is(:hover, :focus-visible) .photo-zoom-hint {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .photo-preview img,
+    .photo-zoom-hint {
+      transition-property: opacity;
+    }
+
+    .photo-preview:not(:disabled):is(:hover, :focus-visible) img {
+      transform: none;
+    }
   }
 
   .photo-preview img {
