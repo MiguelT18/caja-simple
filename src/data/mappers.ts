@@ -24,6 +24,11 @@ export const toBusiness = (b: Row<"businesses">): Business => ({
   referred: !!b.referred_by || undefined,
   // Una fila cacheada de antes de la columna no la trae: el formulario de siempre.
   productForm: (b.product_form ?? {}) as Business["productForm"],
+  invoicing: {
+    taxId: b.tax_id ?? undefined,
+    legalName: b.legal_name ?? undefined,
+    mode: (b.invoicing_mode ?? undefined) as Business["invoicing"]["mode"],
+  },
 });
 
 export const toBranch = (b: Row<"branches">): Branch => ({
@@ -33,6 +38,8 @@ export const toBranch = (b: Row<"branches">): Branch => ({
   name: b.name,
   address: b.address,
   imagePath: b.image_path ?? undefined,
+  sinBranchCode: b.sin_branch_code ?? undefined,
+  sinPosCode: b.sin_pos_code ?? undefined,
 });
 
 export const toShift = (s: Row<"shifts">): Shift => ({

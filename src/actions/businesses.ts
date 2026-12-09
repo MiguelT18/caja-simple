@@ -3,7 +3,7 @@ import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { brandKeys } from "@/data/brand";
 import { defaultShifts } from "@/data/session";
-import { check, confirmName, db, freeSlug, imageFile, kind, limit, name, removeBusinessPhotos, shiftList, shiftsFrom, slugify, storeImage, uuid, uploadLimit } from "./shared";
+import { check, confirmName, db, freeSlug, imageFile, kind, limit, name, optional, removeBusinessPhotos, shiftList, shiftsFrom, slugify, storeImage, uuid, uploadLimit } from "./shared";
 
 // Descripción del negocio (obligatoria), si aparece en Buscar (la casilla sin marcar no llega: queda en false) y su color.
 const profile = {
@@ -180,6 +180,40 @@ export const businesses = {
       const { data, error } = await sb.from("businesses").update({ name, kind, description, listed, color }).eq("id", id).select("id, image_path").single();
       check(error);
       await storeImage(sb, "businesses", id, data!, image, removeImage);
+      return { id };
+    },
+  }),
+
+  // Datos para facturar (Configuración › Facturación): los del negocio y los códigos del SIN de cada sucursal.
+  saveInvoicing: defineAction({
+    accept: "form",
+    input: z.object({
+      id: uuid,
+      taxId: optional.pipe(z.string().regex(/^[0-9]{5,15}$/, "El NIT lleva solo números, de 5 a 15 dígitos").optional()),
+      legalName: optional.pipe(z.string().max(120, "Máximo 120 caracteres").optional()),
+      mode: optional.pipe(z.enum(["portal_web", "computarizada_en_linea", "electronica_en_linea"], { error: "Elige una de las modalidades" }).optional()),
+      branchId: z.array(uuid).max(50).default([]),
+      sinBranchCode: z.array(z.string().trim()).default([]),
+      sinPosCode: z.array(z.string().trim()).default([]),
+    }),
+    handler: async ({ id, taxId, legalName, mode, branchId, sinBranchCode, sinPosCode }, context) => {
+      const code = (value: string | undefined, what: string) => {
+        if (!value) return null;
+        const n = Number(value);
+        if (!Number.isInteger(n) || n < 0 || n > 32767) throw new ActionError({ code: "BAD_REQUEST", message: `${what}: usa un número entero, 0 o más.` });
+        return n;
+      };
+      const branches = branchId.map((branch, i) => ({
+        id: branch,
+        sin_branch_code: code(sinBranchCode[i], "Código de sucursal"),
+        sin_pos_code: code(sinPosCode[i], "Punto de venta"),
+      }));
+      const sb = db(context);
+      check((await sb.from("businesses").update({ tax_id: taxId ?? null, legal_name: legalName ?? null, invoicing_mode: mode ?? null }).eq("id", id).select("id").single()).error);
+      // RLS: solo las sucursales de su negocio. Pocas por negocio: una por una.
+      for (const { id: branch, ...codes } of branches) {
+        check((await sb.from("branches").update(codes).eq("id", branch).eq("business_id", id).select("id").single()).error);
+      }
       return { id };
     },
   }),

@@ -38,6 +38,18 @@ export interface Business {
   referred?: boolean;
   /** Cómo se arma la página de producto en este negocio (tipo por defecto, secciones ocultas, campos propios). */
   productForm: ProductFormConfig;
+  /** Datos fiscales para facturar (ver docs/modelo-de-datos.md › Facturación). */
+  invoicing: BusinessInvoicing;
+}
+
+/** Modalidades de facturación en línea del SIN. */
+export type InvoicingMode = "portal_web" | "computarizada_en_linea" | "electronica_en_linea";
+
+export interface BusinessInvoicing {
+  /** NIT, solo dígitos. */
+  taxId?: string;
+  legalName?: string;
+  mode?: InvoicingMode;
 }
 
 export type BusinessKind = "tienda" | "ropa" | "restaurante";
@@ -50,6 +62,9 @@ export interface Branch {
   address: string;
   /** Ruta de la foto de fachada en el bucket branch-images; la URL firmada sale de businessContext. */
   imagePath?: string;
+  /** Códigos del SIN para facturar: sucursal (0 = casa matriz) y punto de venta. */
+  sinBranchCode?: number;
+  sinPosCode?: number;
 }
 
 export type ShiftTone = "morning" | "afternoon" | "night";

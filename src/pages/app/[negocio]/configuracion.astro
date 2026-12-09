@@ -1,5 +1,5 @@
 ---
-import { ArrowRight, ChevronRight, CircleCheck, CircleMinus, Gem, MapPin, Pencil, Plus, Shirt, Store, Trash, TriangleAlert, Users, UtensilsCrossed, Clock } from "@lucide/astro";
+import { ArrowRight, ChevronRight, CircleCheck, CircleMinus, Gem, MapPin, ReceiptText, Pencil, Plus, Shirt, Store, Trash, TriangleAlert, Users, UtensilsCrossed, Clock } from "@lucide/astro";
 import Avatar from "@/components/Avatar.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import BranchDialogs from "@/components/app/BranchDialogs.astro";
@@ -41,6 +41,7 @@ const stockUse = { label: "Control de stock", value: limits.stock ? "Incluido" :
 const history = { label: "Historial a la vista", value: limits.historyDays === null ? "Completo" : `Últimos ${limits.historyDays} días`, ok: limits.historyDays === null };
 const sections = [
   { id: "negocio", label: "Negocio", icon: Store },
+  { id: "facturacion", label: "Facturación", icon: ReceiptText },
   { id: "sucursales", label: "Sucursales", icon: MapPin },
   { id: "plan", label: "Plan", icon: Gem },
   { id: "eliminar", label: "Eliminar", icon: TriangleAlert },
@@ -51,6 +52,13 @@ const logo = (await businessImages(Astro.locals, [business])).get(business.id);
 const kindIcons = { tienda: Store, ropa: Shirt, restaurante: UtensilsCrossed };
 const kindChoices = businessKinds.map((k) => ({ ...k, keywords: k.hint }));
 const catalogLabels = JSON.stringify(Object.fromEntries(businessKinds.map((k) => [k.value, catalogLabel(k.value)])));
+// Modalidades en línea del SIN; vacía = todavía no factura.
+const invoicingModes = [
+  { value: "", label: "Todavía no facturo", selected: !business.invoicing.mode },
+  { value: "portal_web", label: "Portal web en línea" },
+  { value: "computarizada_en_linea", label: "Computarizada en línea" },
+  { value: "electronica_en_linea", label: "Electrónica en línea" },
+].map((o) => ({ ...o, selected: o.selected || o.value === business.invoicing.mode }));
 const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equipo";
 ---
 
@@ -150,6 +158,42 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
             <span class="slug">{base}</span>
             <span class="field-hint">No cambia al renombrar, así tus enlaces siguen funcionando.</span>
           </div>
+          <p class="notice notice-error" role="alert" data-form-notice></p>
+          <div class="form-actions">
+            <span class="change-status" data-change-status>Sin cambios</span>
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="facturacion" class="section" tabindex="-1" aria-labelledby="invoicing-title">
+        <header class="section-head">
+          <h2 id="invoicing-title">Facturación</h2>
+          <p>Tus datos ante el SIN. Caja Simple no emite facturas: con estos datos te arma lo que copias en el Portal Web del SIN.</p>
+        </header>
+        <form id="invoicing-form" class="surface" data-action="saveInvoicing" data-reload data-track-changes data-success="Datos de facturación guardados." novalidate>
+          <input type="hidden" name="id" value={business.id} />
+          <div class="field-row-2">
+            <FormInput form="invoicing-form" name="taxId" label="NIT" hint="Solo números." value={business.invoicing.taxId} inputmode="numeric" maxlength={15} autocomplete="off" />
+            <FormInput form="invoicing-form" name="mode" label="Modalidad" hint="La que te asignó el SIN." options={invoicingModes} />
+          </div>
+          <FormInput form="invoicing-form" name="legalName" label="Razón social" hint="Como figura en tu NIT." value={business.invoicing.legalName} maxlength={120} autocomplete="off" />
+          <fieldset class="sin-branches">
+            <legend class="field-label">Códigos del SIN por sucursal</legend>
+            <p class="field-hint">Los que te dio el SIN al registrar cada sucursal (0 es la casa matriz) y su punto de venta.</p>
+            {
+              branchSummary.map(({ branch }) => (
+                <div class="sin-branch">
+                  <input type="hidden" name="branchId" value={branch.id} />
+                  <span class="sin-branch-name">{branch.name}</span>
+                  <div class="field-row-2">
+                    <FormInput form={`invoicing-${branch.id}`} name="sinBranchCode" label="Código de sucursal" value={branch.sinBranchCode?.toString()} inputmode="numeric" maxlength={5} autocomplete="off" />
+                    <FormInput form={`invoicing-${branch.id}`} name="sinPosCode" label="Punto de venta" value={branch.sinPosCode?.toString()} inputmode="numeric" maxlength={5} autocomplete="off" />
+                  </div>
+                </div>
+              ))
+            }
+          </fieldset>
           <p class="notice notice-error" role="alert" data-form-notice></p>
           <div class="form-actions">
             <span class="change-status" data-change-status>Sin cambios</span>
@@ -1149,5 +1193,25 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
 
   .danger-zone .field-hint {
     margin: 0;
+  }
+
+  .sin-branches {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sin-branch {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .sin-branch-name {
+    font-weight: var(--font-bold);
   }
 </style>
