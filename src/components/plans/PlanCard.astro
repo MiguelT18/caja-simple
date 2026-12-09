@@ -92,15 +92,6 @@ const rest = collapseAfter ? plan.features.slice(collapseAfter) : [];
     --plan-soft: var(--color-plan-fuerte-soft);
   }
 
-  /* Franja del color del plan. */
-  .plan-card::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 0.3125rem;
-    background: var(--plan);
-  }
-
   .featured,
   .picked {
     border-color: var(--plan);
