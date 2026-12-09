@@ -7,7 +7,7 @@ export * from "./branch"; // página de sucursal y barra del turno
 export * from "./business"; // páginas del negocio
 export { exportMyData } from "./account"; // descargar tus datos
 export { byPeriod, expensesByCategory, isLowStock, sum, totalsBy } from "./cash"; // cuentas puras
-export { branchImages, businessImages, headerBackdrop, closesBetween, CLOSES_PAGE_SIZE, movements, openOrders, orderLabels, receiptUrls, saleLines, stockDeliveries, stockMoves, stockRequests } from "./shared";
+export { branchImages, businessImages, headerBackdrop, closesBetween, CLOSES_PAGE_SIZE, movements, openOrders, orderLabels, receiptUrls, saleInvoices, saleLines, stockDeliveries, stockMoves, stockRequests } from "./shared";
 export { currentQuote, founderPromo, ownedBusinesses, type FounderPromo, paymentDetails, planCharges, referralClaimable, referralInvite, referralPerks, trialOffer } from "./billing"; // cobro de planes
 export { affiliateSummary, commissionsByPeriod, type Commission } from "./affiliate"; // programa de afiliados
 export { branchOvertime, OVERTIME_STATUSES, type Overtime } from "./overtime"; // horas extra de la sucursal

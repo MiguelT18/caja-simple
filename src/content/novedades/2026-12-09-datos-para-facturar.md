@@ -1,8 +1,8 @@
 ---
-title: Tus datos para facturar
+title: Datos para facturar en el Portal del SIN
 date: "2026-12-09"
-summary: "Nuevo: tu NIT y los códigos del SIN en Configuración, y los datos para factura de cada producto en el catálogo."
-para: dueña
+summary: "Anota quién pide factura al vender y copia sus datos en el Portal del SIN desde Ventas."
+para: todos
 version: "0.8.0"
 tipo: nuevo
 ---
@@ -11,4 +11,6 @@ Si facturas, ahora guardas tus datos ante el SIN en **Configuración › Factura
 
 En cada producto del catálogo aparece **Datos para factura**: la actividad económica, el código de producto del SIN y la unidad de medida. También los puedes cargar al importar productos (columnas «actividad», «código SIN» y «unidad»). La sección aparece cuando el negocio tiene NIT, y se oculta en «Personalizar».
 
-Caja Simple no emite facturas: sigues facturando en el Portal Web del SIN. Estos datos son el primer paso para que la app te arme lo que copias ahí.
+Al cobrar en Vender, marca **Pide factura** y escribe el NIT o CI y el nombre del cliente (funciona también sin conexión). La venta queda **Por facturar** en Ventas. Ahí, en su detalle, **Datos para facturar** te muestra todo lo que pide el Portal Web del SIN, con un botón para copiar cada dato: tu NIT y razón social, la sucursal y el punto de venta, el cliente y cada producto con sus códigos, cantidad, precio y descuento. Al terminar en el Portal, escribe el número de la factura y márcala como **facturada**. El filtro «Por facturar» te deja ver solo las que faltan.
+
+Caja Simple no emite facturas: sigues facturando en el Portal Web del SIN, que es gratis.

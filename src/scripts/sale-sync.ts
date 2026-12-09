@@ -7,9 +7,9 @@ export const OFFLINE_EVENT = "caja:sin-red";
 export const reportOffline = () => window.dispatchEvent(new Event(OFFLINE_EVENT));
 
 /** Envía una venta. Sin respuesta del servidor es «offline» (queda en la cola); un rechazo trae su mensaje. */
-export async function sendSale({ saleId, branchId, shiftId, payment, items, at }: QueuedSale): Promise<SendResult> {
+export async function sendSale({ saleId, branchId, shiftId, payment, items, at, invoice }: QueuedSale): Promise<SendResult> {
   try {
-    const { error } = await actions.registerSale({ saleId, branchId, shiftId, payment, items, soldAt: new Date(at).toISOString() });
+    const { error } = await actions.registerSale({ saleId, branchId, shiftId, payment, items, soldAt: new Date(at).toISOString(), invoice });
     return error ? { error: error.message } : "ok";
   } catch {
     reportOffline();

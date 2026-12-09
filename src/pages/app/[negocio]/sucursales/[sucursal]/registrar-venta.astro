@@ -315,6 +315,29 @@ const colorOf = (categoryId?: string) => {
           <p class="change-result num" aria-live="polite" data-change-result></p>
         </div>
 
+        {
+          // Factura (solo si el negocio tiene NIT): a nombre de quién va. Caja Simple no la emite: queda en Ventas
+          // «Por facturar» con los datos para copiar en el Portal del SIN.
+          business.invoicing?.taxId && (
+            <div class="invoice" data-invoice hidden>
+              <label class="invoice-toggle">
+                <input type="checkbox" data-invoice-toggle aria-controls="invoice-fields" aria-expanded="false" />
+                Pide factura
+              </label>
+              <div class="invoice-fields" id="invoice-fields" hidden data-invoice-fields>
+                <div class="field">
+                  <label class="field-label" for="invoice-tax-id">NIT o CI</label>
+                  <input id="invoice-tax-id" class="input num" inputmode="numeric" maxlength="20" autocomplete="off" data-invoice-tax-id />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="invoice-name">Nombre o razón social</label>
+                  <input id="invoice-name" class="input" maxlength="120" autocomplete="off" data-invoice-name />
+                </div>
+              </div>
+            </div>
+          )
+        }
+
         <!-- Guarda el carro con nombre para cobrarlo después (mesa, cliente); no descuenta stock hasta cobrar. -->
         <button type="button" class="btn btn-secondary btn-block" data-save-order hidden>
           <NotebookPen size={18} stroke-width={1.75} />
@@ -450,6 +473,27 @@ const colorOf = (categoryId?: string) => {
   const receiptPreview = $<HTMLImageElement>("[data-receipt-preview]");
   const receiptText = $("[data-receipt-text]");
   const receiptClear = $<HTMLButtonElement>("[data-receipt-clear]");
+  // Factura: el bloque solo existe si el negocio tiene NIT.
+  const invoiceBox = document.querySelector<HTMLElement>("[data-invoice]");
+  const invoiceToggle = document.querySelector<HTMLInputElement>("[data-invoice-toggle]");
+  const invoiceFields = document.querySelector<HTMLElement>("[data-invoice-fields]");
+  const invoiceTaxId = document.querySelector<HTMLInputElement>("[data-invoice-tax-id]");
+  const invoiceName = document.querySelector<HTMLInputElement>("[data-invoice-name]");
+  invoiceToggle?.addEventListener("change", () => {
+    invoiceFields!.hidden = !invoiceToggle.checked;
+    invoiceToggle.setAttribute("aria-expanded", String(invoiceToggle.checked));
+    if (invoiceToggle.checked) invoiceTaxId!.focus();
+  });
+  /** A nombre de quién va la factura; undefined si no la pide. */
+  const invoiceData = () => (invoiceToggle?.checked ? { taxId: invoiceTaxId!.value.trim(), name: invoiceName!.value.trim() } : undefined);
+  function clearInvoice() {
+    if (!invoiceToggle) return;
+    invoiceToggle.checked = false;
+    invoiceToggle.setAttribute("aria-expanded", "false");
+    invoiceFields!.hidden = true;
+    invoiceTaxId!.value = "";
+    invoiceName!.value = "";
+  }
   // La imagen elegida (ya achicada); se sube recién cuando la venta quedó registrada.
   let receipt: File | null = null;
   let receiptUrl = "";
@@ -569,6 +613,8 @@ const colorOf = (categoryId?: string) => {
     chargeVerb.textContent = asOrder() ? "Guardar pedido" : "Cobrar";
     change.hidden = cart.size === 0 || payment() !== "efectivo";
     receiptBox.hidden = cart.size === 0 || payment() === "efectivo" || asOrder();
+    // La factura va con la venta nueva (un pedido se factura al cobrarlo: aquí no).
+    if (invoiceBox) invoiceBox.hidden = cart.size === 0 || asOrder() || current !== null;
     const value = paid.value === "" ? null : Number(paid.value);
     changeResult.replaceChildren();
     changeResult.classList.remove("short");
@@ -833,6 +879,16 @@ const colorOf = (categoryId?: string) => {
       receiptInput.focus();
       return;
     }
+    const invoice = current ? undefined : invoiceData();
+    if (invoice && (!/^[0-9A-Za-z-]{1,20}$/.test(invoice.taxId) || !invoice.name)) {
+      const field = invoice.taxId && /^[0-9A-Za-z-]{1,20}$/.test(invoice.taxId) ? invoiceName! : invoiceTaxId!;
+      notice.textContent = field === invoiceName ? "Escribe el nombre o la razón social para la factura." : "Escribe el NIT o CI para la factura: números (y letras, si el CI las tiene), sin espacios.";
+      setOpen(true);
+      field.setAttribute("aria-invalid", "true");
+      field.addEventListener("input", () => field.removeAttribute("aria-invalid"), { once: true });
+      field.focus();
+      return;
+    }
     // aria-disabled (no disabled): el foco se queda en «Cobrar» mientras guarda.
     setBusy(confirm, true, "Guardando venta…");
     clear.disabled = true;
@@ -863,7 +919,7 @@ const colorOf = (categoryId?: string) => {
       return search.focus();
     }
 
-    const entry: QueuedSale = { ...sale, branchId: confirm.dataset.branch!, total: totalValue, at: Date.now() };
+    const entry: QueuedSale = { ...sale, branchId: confirm.dataset.branch!, total: totalValue, at: Date.now(), ...(invoice && { invoice }) };
     const result = navigator.onLine ? await send(entry) : "offline";
     setBusy(confirm, false);
     clear.disabled = false;
@@ -878,6 +934,7 @@ const colorOf = (categoryId?: string) => {
     // Sin recargar: el stock de las cards baja aquí mismo y el carro queda listo para la siguiente venta.
     takeStock(entry.items);
     cart.clear();
+    clearInvoice();
     render();
     showQueue();
     // La caja del turno (barra de abajo) suma la venta; sin conexión se actualiza al enviarse.
@@ -2461,5 +2518,30 @@ const colorOf = (categoryId?: string) => {
     .cart-toggle :global(.cart-chevron) {
       transition: none;
     }
+  }
+
+  /* Factura: la casilla y, al marcarla, el NIT o CI y el nombre. */
+  .invoice {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .invoice[hidden],
+  .invoice-fields[hidden] {
+    display: none;
+  }
+
+  .invoice-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    font-weight: var(--font-semibold);
+    cursor: pointer;
+  }
+
+  .invoice-fields {
+    display: grid;
+    gap: 0.75rem;
   }
 </style>

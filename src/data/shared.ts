@@ -5,7 +5,7 @@ import type { Supabase } from "@/lib/supabase";
 import { fail } from "./mappers";
 import type { Membership } from "./session";
 import { cents, shiftCash } from "./cash";
-import type { Branch, Business, ClosedShift, Deposit, Expense, Order, Withdrawal, Recorder, Sale, SaleLine, StockDelivery, StockMove, StockRequest } from "./types";
+import type { Branch, Business, ClosedShift, Deposit, Expense, Order, Withdrawal, Recorder, Sale, SaleInvoice, SaleLine, StockDelivery, StockMove, StockRequest } from "./types";
 
 /** Nombres de quienes registraron movimientos. RLS solo deja ver a quien comparte negocio. */
 export async function recorders(sb: Supabase, ids: (string | null)[]) {
@@ -157,15 +157,44 @@ export async function closesOf(sb: Supabase, branchIds: string[], date: string) 
 export async function saleLines(sb: Supabase, branchId: string, from: string, to: string) {
   const { data, error } = await sb
     .from("sale_items")
-    .select("sale_id, qty, unit_price, discount, products(name), promotions(name), sales!inner(branch_id, business_date)")
+    .select("sale_id, qty, unit_price, discount, products(name, sin_activity_code, sin_product_code, sin_unit_code), promotions(name), sales!inner(branch_id, business_date)")
     .eq("sales.branch_id", branchId)
     .gte("sales.business_date", from)
     .lte("sales.business_date", to);
   fail(error);
   const map = new Map<string, SaleLine[]>();
   for (const i of data ?? [])
-    map.set(i.sale_id, [...(map.get(i.sale_id) ?? []), { name: i.products?.name ?? "Producto quitado", qty: i.qty, price: Number(i.unit_price), discount: Number(i.discount), promo: i.promotions?.name ?? null }]);
+    map.set(i.sale_id, [
+      ...(map.get(i.sale_id) ?? []),
+      {
+        name: i.products?.name ?? "Producto quitado",
+        qty: i.qty,
+        price: Number(i.unit_price),
+        discount: Number(i.discount),
+        promo: i.promotions?.name ?? null,
+        sinActivityCode: i.products?.sin_activity_code ?? undefined,
+        sinProductCode: i.products?.sin_product_code ?? undefined,
+        sinUnitCode: i.products?.sin_unit_code ?? undefined,
+      },
+    ]);
   return map;
+}
+
+/** A nombre de quién va la factura de cada venta de la sucursal entre `from` y `to` (las que la pidieron), por id de venta. */
+export async function saleInvoices(sb: Supabase, branchId: string, from: string, to: string) {
+  const { data, error } = await sb
+    .from("sale_invoices")
+    .select("sale_id, customer_tax_id, customer_name, status, invoice_number, sales!inner(branch_id, business_date)")
+    .eq("sales.branch_id", branchId)
+    .gte("sales.business_date", from)
+    .lte("sales.business_date", to);
+  fail(error);
+  return new Map(
+    (data ?? []).map((r): [string, SaleInvoice] => [
+      r.sale_id,
+      { taxId: r.customer_tax_id, name: r.customer_name, status: r.status as SaleInvoice["status"], number: r.invoice_number ?? undefined },
+    ]),
+  );
 }
 
 export const CLOSES_PAGE_SIZE = 10;

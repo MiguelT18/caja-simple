@@ -201,6 +201,19 @@ export interface SaleLine {
   /** Lo que descontó la promoción en la línea (Bs); el monto es qty * price - discount. */
   discount: number;
   promo: string | null;
+  /** Datos del SIN del producto, para la factura (ver CatalogProduct). */
+  sinActivityCode?: string;
+  sinProductCode?: string;
+  sinUnitCode?: number;
+}
+
+/** A nombre de quién va la factura de una venta y si ya se hizo en el Portal del SIN (sale_invoices). */
+export interface SaleInvoice {
+  taxId: string;
+  name: string;
+  status: "por_facturar" | "facturada";
+  /** Número de la factura en el Portal, cuando ya se facturó. */
+  number?: string;
 }
 
 export interface ClosedShift {

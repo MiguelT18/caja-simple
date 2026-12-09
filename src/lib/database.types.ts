@@ -1067,6 +1067,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"sale_invoices": {
+                  Row: {
+                    "created_at": string,"customer_name": string,"customer_tax_id": string,"invoice_number": string | null,"marked_at": string | null,"marked_by": string | null,"sale_id": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"customer_name": string,"customer_tax_id": string,"invoice_number"?: string | null,"marked_at"?: string | null,"marked_by"?: string | null,"sale_id": string,"status"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"customer_name"?: string,"customer_tax_id"?: string,"invoice_number"?: string | null,"marked_at"?: string | null,"marked_by"?: string | null,"sale_id"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sale_invoices_marked_by_fkey"
+      columns: ["marked_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sale_invoices_sale_id_fkey"
+      columns: ["sale_id"]
+isOneToOne: true
+      referencedRelation: "sale_totals"
+      referencedColumns: ["sale_id"]
+    },{
+      foreignKeyName: "sale_invoices_sale_id_fkey"
+      columns: ["sale_id"]
+isOneToOne: true
+      referencedRelation: "sales"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sale_items": {
                   Row: {
                     "components": Json | null,"discount": number,"id": string,"product_id": string,"promotion_id": string | null,"qty": number,"sale_id": string,"unit_price": number
@@ -1547,6 +1579,9 @@ isOneToOne: false
 "has_password":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"mark_invoiced":
+{ Args: { "p_number": string,"p_sale": string }; Returns: undefined
+                           },
 "pay_pending_expense":
 { Args: { "p_amount": number,"p_payment": string,"p_pending": string,"p_shift"?: string }; Returns: undefined
                            },
@@ -1574,7 +1609,7 @@ isOneToOne: false
 { Args: { "p_id": string,"p_order": string,"p_shift": string }; Returns: undefined
                            },
 "register_sale":
-{ Args: { "p_branch": string,"p_items": Json,"p_payment": Database["public"]['Enums']["payment_method"],"p_sale": string,"p_shift": string,"p_sold_at"?: string }; Returns: string
+{ Args: { "p_branch": string,"p_invoice"?: Json,"p_items": Json,"p_payment": Database["public"]['Enums']["payment_method"],"p_sale": string,"p_shift": string,"p_sold_at"?: string }; Returns: string
                            },
 "request_extra_shift":
 { Args: { "p_reason"?: string,"p_shift": string }; Returns: string
