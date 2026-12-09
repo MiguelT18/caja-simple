@@ -329,6 +329,9 @@ export type Notification = {
       kind: "extra_shift_request";
       requestId: string;
       pending: boolean;
+      /** Hasta cuándo se responde; después vence (`expired`). */
+      expiresAt: string;
+      expired: boolean;
       data: { person: string; branch: string; shift: string; start: string; end: string; at: string; reason: string | null };
     }
   | { kind: "extra_shift_answer"; data: { accepted: boolean; person: string; branch: string; shift: string } }

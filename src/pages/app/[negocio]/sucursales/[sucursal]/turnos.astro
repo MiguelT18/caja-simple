@@ -215,7 +215,10 @@ const daysLabel = (weekdays: number[] | null) =>
                   {ctx.extraPending.has(shift.id) ? (
                     <p class="status chip-neutral">
                       <Hourglass size={16} stroke-width={2} />
-                      <span>Pediste abrirlo fuera de horario. Te avisamos cuando quien administra el negocio responda.</span>
+                      <span>
+                        Pediste abrirlo fuera de horario. Te avisamos cuando quien administra el negocio responda. Si no responde hasta las{" "}
+                        <span class="num">{ctx.extraPending.get(shift.id)}</span>, el pedido vence y puedes volver a pedirlo.
+                      </span>
                     </p>
                   ) : (
                     <form
@@ -230,7 +233,7 @@ const daysLabel = (weekdays: number[] | null) =>
                         form={`extra-ask-${shift.id}`}
                         name="reason"
                         label="¿Necesitas abrirlo ahora? Motivo (opcional)"
-                        hint="Cuenta como horas extra: quien administra el negocio recibe un aviso y decide."
+                        hint="Cuenta como horas extra: quien administra el negocio recibe un aviso y tiene 2 horas para decidir."
                         maxlength={200}
                       />
                       <button type="submit" class="btn btn-secondary">

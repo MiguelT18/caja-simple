@@ -145,7 +145,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
       data.wait.extraPending ? (
         <p class="reopen-wait">
           <Hourglass size={16} stroke-width={1.75} aria-hidden="true" />
-          <span>Pediste abrir el turno {data.wait.shiftName.toLowerCase()} fuera de horario. Esperando respuesta.</span>
+          <span>Pediste abrir el turno {data.wait.shiftName.toLowerCase()} fuera de horario. Esperando respuesta hasta las <span class="num">{data.wait.extraPending}</span>.</span>
         </p>
       ) : (
         <div class="wait">
@@ -203,7 +203,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
     <Modal
       id="bar-extra-shift"
       title={`¿Pedir abrir el turno ${data.wait.shiftName.toLowerCase()} fuera de horario?`}
-      description={`Puedes abrirlo de ${data.wait.from} a ${data.wait.until}. Fuera de ese horario cuenta como horas extra: a quien administra el negocio le llega un aviso y decide. Si acepta, lo abres con tu conteo de caja.`}
+      description={`Puedes abrirlo de ${data.wait.from} a ${data.wait.until}. Fuera de ese horario cuenta como horas extra: a quien administra el negocio le llega un aviso y tiene 2 horas para decidir. Si acepta, lo abres con tu conteo de caja.`}
       action="requestExtraShift"
       reload
       success="Listo: le avisamos a quien administra el negocio."

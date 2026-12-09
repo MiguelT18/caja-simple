@@ -89,7 +89,7 @@ const { notice: n, bell = false } = Astro.props;
         </form>
       </div>
     ) : (
-      <p class="notice-done">Ya respondiste este pedido.</p>
+      <p class="notice-done">{n.expired ? "Venció sin respuesta." : "Ya respondiste este pedido."}</p>
     ))}
   {n.kind === "stock_delivery" &&
     (n.pending ? (

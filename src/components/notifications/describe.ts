@@ -2,7 +2,7 @@
 // Al agregar un tipo de aviso: su caso aquí y su categoría en src/lib/notifications.ts.
 import { AlarmClock, ArrowLeftRight, CalendarClock, CircleCheck, CircleX, ClipboardCheck, Clock, Crown, HandCoins, Hourglass, Lightbulb, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, Repeat, RotateCcw, Sparkles, Tags, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet } from "@lucide/astro";
 import type { Notification } from "@/data/types";
-import { shortDate, today } from "@/lib/dates";
+import { clock, shortDate, today } from "@/lib/dates";
 import { formatBs } from "@/lib/format";
 
 // «de hoy», «de ayer» o la fecha del turno.
@@ -48,7 +48,13 @@ export function describe(n: Notification): { icon: typeof AlarmClock; title: str
       return {
         icon: Clock,
         title: `${n.data.person} pide abrir el turno ${n.data.shift.toLowerCase()} fuera de horario`,
-        detail: [`${n.data.branch} · a las ${n.data.at} (horario ${n.data.start} a ${n.data.end})`, n.data.reason && `«${n.data.reason}»`].filter(Boolean).join(" · "),
+        detail: [
+          `${n.data.branch} · a las ${n.data.at} (horario ${n.data.start} a ${n.data.end})`,
+          n.data.reason && `«${n.data.reason}»`,
+          n.pending && `Responde hasta las ${clock(n.expiresAt)}`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         tone: n.pending ? "warning" : undefined,
       };
     case "extra_shift_answer":

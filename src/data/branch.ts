@@ -1,6 +1,6 @@
 // Datos de una página de sucursal y de su barra del turno.
 import { businessVersion, cached } from "@/lib/cache";
-import { addDays, DEFAULT_MARGINS, inShiftWindow, lastWeek, minutesUntilOpen, openFrom, openUntil, today } from "@/lib/dates";
+import { addDays, clock, DEFAULT_MARGINS, inShiftWindow, lastWeek, minutesUntilOpen, openFrom, openUntil, today } from "@/lib/dates";
 import { closedReason, shiftDate, type BranchHours, type Closure } from "@/lib/schedule";
 import { cents, comboStock, shiftCash, sum, totalsBy } from "./cash";
 import { COMBO_PARTS, EMPLOYEE_COLUMNS, fail, toCatalogProduct, toEmployee, toShift } from "./mappers";
@@ -62,10 +62,10 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
     headerBackdrop(locals, m, branch),
     // Pedidos de reapertura sin responder (RLS: los propios, o todos si es la dueña).
     sb.from("reopen_requests").select("close_id").eq("branch_id", branch.id).eq("status", "pendiente"),
-    // Mis pedidos de horas extra sin usar: esperando respuesta o aceptados (sirven 12 horas, como en private.check_shift_schedule).
+    // Mis pedidos de horas extra sin usar: esperando respuesta (hasta expires_at) o aceptados (sirven 12 horas, como en private.check_shift_schedule).
     sb
       .from("extra_shift_requests")
-      .select("shift_id, status, decided_at")
+      .select("shift_id, status, decided_at, expires_at")
       .eq("branch_id", branch.id)
       .eq("requested_by", locals.userId!)
       .in("status", ["pendiente", "aceptada"])
@@ -77,8 +77,10 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
   const reopenPending = new Set((reopenRows.data ?? []).map((r) => r.close_id));
   fail(extraRows.error);
   const extra = extraRows.data ?? [];
-  /** Turnos con un pedido de horas extra mío esperando a la dueña. */
-  const extraPending = new Set(extra.filter((r) => r.status === "pendiente").map((r) => r.shift_id));
+  /** Turnos con un pedido de horas extra mío esperando a la dueña → hora en que vence («14:05»). */
+  const extraPending = new Map(
+    extra.filter((r) => r.status === "pendiente" && Date.parse(r.expires_at) > Date.now()).map((r) => [r.shift_id, clock(r.expires_at)]),
+  );
   /** Turnos que la dueña me dejó abrir fuera de horario. */
   const extraAccepted = new Set(
     extra.filter((r) => r.status === "aceptada" && r.decided_at && Date.now() - Date.parse(r.decided_at) < 12 * 60 * 60 * 1000).map((r) => r.shift_id),
@@ -256,7 +258,7 @@ export function shiftBarData(ctx: NonNullable<Awaited<ReturnType<typeof branchCo
         branchName: ctx.branch.name, image, shiftsHref: href("turnos"),
         wait: next && {
           shiftId: next.id, shiftName: next.name, from: openFrom(next, ctx.margins), until: openUntil(next, ctx.margins),
-          extraPending: ctx.extraPending.has(next.id),
+          extraPending: ctx.extraPending.get(next.id),
         },
       };
     }
