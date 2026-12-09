@@ -1,7 +1,8 @@
 ---
 // Campo de foto con vista previa antes de guardar: manda `image` (archivo) y `removeImage`.
 // Lo usan el diálogo de sucursal (fachada, 16:9), Tu cuenta (perfil, redonda) y Configuración (logo, cuadrado).
-import { ImagePlus, Store, UserRound } from "@lucide/astro";
+// Con foto, tocar la vista previa la muestra entera y en grande.
+import { ImagePlus, Store, UserRound, X } from "@lucide/astro";
 
 interface Props {
   /** id del formulario que lo contiene (para los ids del campo y su error). */
@@ -28,10 +29,10 @@ const max = round || square ? 512 : 1280;
 <div class:list={["field", { round, square, cover }]} data-photo-field data-form={form} data-max={max}>
   <span class="field-label" id={`${id}-label`}>{label}</span>
   <div class="photo-row">
-    <div class="photo-preview">
+    <button type="button" class="photo-preview" aria-label={`Ver ${label.toLowerCase()} en grande`} disabled={!image} data-photo-zoom>
       <img src={image} alt="" hidden={!image} decoding="async" referrerpolicy="no-referrer" data-photo-preview data-fallback />
       <Placeholder size={28} stroke-width={1.5} aria-hidden="true" />
-    </div>
+    </button>
     <div class="photo-actions">
       <label class="btn btn-secondary photo-pick">
         <ImagePlus size={18} stroke-width={1.75} />
@@ -59,6 +60,13 @@ const max = round || square ? 512 : 1280;
   </div>
   <p class="field-hint" id={`${id}-hint`}>Opcional · JPG, PNG o WebP. La achicamos al subirla</p>
   <p class="field-error" id={`${id}-error`}></p>
+  <!-- Fuera de data-open-dialog/data-close-dialog: está dentro de un formulario y esos botones miran su borrador. -->
+  <dialog class="modal photo-view" aria-label={label} data-photo-view>
+    <img alt={label} referrerpolicy="no-referrer" data-photo-full />
+    <button type="button" class="icon-btn photo-view-close" aria-label="Cerrar" data-photo-close>
+      <X size={20} stroke-width={1.75} />
+    </button>
+  </dialog>
 </div>
 
 <script>
@@ -73,12 +81,24 @@ const max = round || square ? 512 : 1280;
       const preview = field.querySelector<HTMLImageElement>("[data-photo-preview]")!;
       const remove = field.querySelector<HTMLInputElement>("[data-photo-remove]");
       const original = preview.getAttribute("src");
+      const zoom = field.querySelector<HTMLButtonElement>("[data-photo-zoom]")!;
+      const view = field.querySelector<HTMLDialogElement>("[data-photo-view]")!;
       let objectUrl: string | undefined;
 
       const show = (src: string | null) => {
         if (src) preview.src = src;
         preview.hidden = !src;
+        zoom.disabled = !src;
       };
+
+      // En grande, la que se ve ahora (la guardada o la recién elegida). Se cierra con la X, Esc o tocando el fondo.
+      zoom.addEventListener("click", () => {
+        view.querySelector<HTMLImageElement>("[data-photo-full]")!.src = preview.src;
+        view.showModal();
+      });
+      view.addEventListener("click", (event) => {
+        if (event.target === view || (event.target as Element).closest("[data-photo-close]")) view.close();
+      });
 
       const submit = document.getElementById(field.dataset.form!)?.querySelector<HTMLButtonElement>("button[type=submit]");
 
@@ -117,6 +137,16 @@ const max = round || square ? 512 : 1280;
     border-radius: 0.75rem;
     background: var(--color-surface-muted);
     color: var(--color-text-subtle);
+  }
+
+  button.photo-preview {
+    padding: 0;
+    font: inherit;
+    cursor: zoom-in;
+  }
+
+  button.photo-preview:disabled {
+    cursor: default;
   }
 
   .photo-preview img {
@@ -166,6 +196,28 @@ const max = round || square ? 512 : 1280;
   .cover .photo-preview:has(img:not([hidden])) {
     border-color: transparent;
     box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.45);
+  }
+
+  /* En grande: la foto entera, sin recortar, del tamaño que entre en la pantalla. */
+  .photo-view {
+    width: fit-content;
+    max-width: calc(100vw - 2rem);
+    overflow: hidden;
+  }
+
+  .photo-view img {
+    display: block;
+    max-width: min(48rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 4rem);
+    min-width: 12rem;
+    object-fit: contain;
+  }
+
+  .photo-view-close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    background: var(--color-surface);
   }
 
   .photo-actions {
