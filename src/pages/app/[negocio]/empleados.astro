@@ -50,15 +50,15 @@ const rows = employees.map((e) => {
 
 <Layout title={`Equipo · ${business.name}`} context={{ membership: ctx.membership }}>
   <PageHeader {...ctx.backdrop} title="Equipo" live description={`${plural(employees.length, "persona", "personas")} en las sucursales de ${business.name}. Entran gratis, siempre.`}>
-    {/* La dueña no vende ni abre turnos como dueña: para hacerlo, se agrega a una sucursal (entra activa, sin invitación). */}
-    {!ctx.membership.employee && (
+    {/* La dueña no vende ni abre turnos como dueña: para hacerlo, se agrega a una sucursal (entra activa, sin invitación). En Libreta opera sin agregarse. */}
+    {!ctx.membership.employee && business.plan !== "Gratis" && (
       <button type="button" class="btn btn-secondary" data-open-dialog="work-here"><BadgeCheck size={18} stroke-width={2} />Trabajar tú</button>
     )}
     <button type="button" class="btn btn-primary" data-open-dialog="invite"><UserPlus size={18} stroke-width={2} />Invitar al equipo</button>
   </PageHeader>
 
   {
-    !ctx.membership.employee && (
+    !ctx.membership.employee && business.plan !== "Gratis" && (
       <Modal
         id="work-here"
         title="Trabajar tú en una sucursal"

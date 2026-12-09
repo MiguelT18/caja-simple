@@ -23,7 +23,7 @@ const { branch, closedNow, closures, currentShift, employees, hours, lastCount, 
 const isOwner = role === "dueño";
 // Los turnos de quien trabaja aquí: solo esos puede abrir (la base lo exige, private.check_shift_schedule). La dueña sin
 // ficha en esta sucursal no abre, no cierra ni reabre turnos (ctx.works).
-const myShiftIds = ctx.works ? (ctx.membership.employee?.shiftIds ?? []) : [];
+const { myShiftIds, ownerRuns } = ctx;
 const range = parseRange(Astro.url.searchParams, today);
 const askedPage = Math.min(Math.max(Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1, 1), 1000);
 const { closes: history, total: historyTotal, page: historyPage } = await closesBetween(Astro.locals.supabase, branch.id, range.from, range.to, askedPage);
@@ -87,7 +87,8 @@ const daysLabel = (weekdays: number[] | null) =>
         const onSchedule = ctx.canOpenNow(shift);
         const schedule = `${openFrom(shift, ctx.margins)} a ${openUntil(shift, ctx.margins)}`;
         // Días hábiles (horario semanal, días del turno y cierres): ese día solo con horas extra aceptadas.
-        const closed = ctx.extraAccepted.has(shift.id) ? null : closedNow(shift);
+        // En Libreta la dueña abre sin horario ni días hábiles (private.owner_runs_cash).
+        const closed = ownerRuns || ctx.extraAccepted.has(shift.id) ? null : closedNow(shift);
         return (
           <article class:list={["card shift", { live: t.close.status === "en-curso" }]} aria-labelledby={`shift-${shift.id}-title`} data-shift-id={shift.id}>
             <header class="shift-head">
@@ -125,7 +126,9 @@ const daysLabel = (weekdays: number[] | null) =>
             <div class="shift-body">
               <div>
                 <h4 class="label">A cargo</h4>
-                {staff.length === 0 ? (
+                {staff.length === 0 && ownerRuns ? (
+                  <p class="muted">Tú: en el plan Libreta abres la caja a cualquier hora.</p>
+                ) : staff.length === 0 ? (
                   <p class="muted">
                     Nadie asignado.
                     {isOwner && (

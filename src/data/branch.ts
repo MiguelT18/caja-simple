@@ -89,7 +89,9 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
   const me = m.employee;
   const margins = { early: me?.openEarlyMin ?? DEFAULT_MARGINS.early, late: me?.openLateMin ?? DEFAULT_MARGINS.late };
   /** ¿Puedo abrir este turno ahora? Dentro de mi margen o con horas extra aceptadas. La base decide igual. */
-  const canOpenNow = (s: { id: string; start: string; end: string }) => extraAccepted.has(s.id) || inShiftWindow(s, margins);
+  // Libreta (plan Gratis): sin empleados, la dueña opera la caja sin horario (private.owner_runs_cash).
+  const ownerRuns = m.role === "dueño" && m.business.plan === "Gratis";
+  const canOpenNow = (s: { id: string; start: string; end: string }) => ownerRuns || extraAccepted.has(s.id) || inShiftWindow(s, margins);
   fail(soldItems.error);
   const shiftRows = { data: rows.shifts };
   const staffRows = { data: rows.staff };
@@ -190,15 +192,20 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
   // El turno abierto es el que se usa al registrar una venta o un gasto.
   const openClose = closes.find((c) => c.status === "en-curso");
   const currentShift = openClose ? shiftById(openClose.shift_id) : undefined;
-  const works = m.employee?.branchId === branch.id;
+  const works = ownerRuns || m.employee?.branchId === branch.id;
+  /** Los turnos que puedo abrir: los míos o, en Libreta, la dueña cualquiera de la sucursal. */
+  const myShiftIds = ownerRuns ? shifts.map((s) => s.id) : works ? (m.employee?.shiftIds ?? []) : [];
   // Vende solo en su turno: uno de los suyos o el que abrió ella (la base lo exige, require_open_shift).
   const canSell = !!openClose && works && (openClose.opened_by === locals.userId || (m.employee?.shiftIds ?? []).includes(openClose.shift_id));
 
   return {
     ...m,
     membership: m,
-    /** ¿Opera la caja aquí? Solo con ficha activa en esta sucursal: la dueña, si se agregó como empleada (la base decide igual). */
+    /** ¿Opera la caja aquí? Con ficha activa en esta sucursal, o la dueña en Libreta (la base decide igual). */
     works,
+    /** La dueña en Libreta: abre la caja a cualquier hora, en cualquier turno. */
+    ownerRuns,
+    myShiftIds,
     /** ¿Vende en el turno abierto? Es suyo (asignado o lo abrió); si es de otra persona, no. */
     canSell,
     backdrop,
@@ -248,8 +255,7 @@ export function shiftBarData(ctx: NonNullable<Awaited<ReturnType<typeof branchCo
     // está en su horario: se abre o, si ya se cerró hoy, pide reabrirlo (la dueña decide). Fuera de horario, desde cuándo.
     // La base decide igual (horario y turno propio): su error sale en un toast.
     if (!ctx.works) return { branchName: ctx.branch.name, image, shiftsHref: href("turnos"), readonly: true };
-    const mine = ctx.membership.employee?.shiftIds ?? [];
-    const candidates = ctx.shifts.filter((s) => mine.includes(s.id) && !ctx.closedNow(s));
+    const candidates = ctx.shifts.filter((s) => ctx.myShiftIds.includes(s.id) && (ctx.ownerRuns || !ctx.closedNow(s)));
     const now = candidates.find((s) => ctx.canOpenNow(s));
     if (!now) {
       // El próximo en abrirse; fuera de horario se puede pedir abrirlo como horas extra (la dueña decide).
