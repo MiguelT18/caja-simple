@@ -1,5 +1,5 @@
 // Datos de las páginas del negocio (solo la dueña): resumen por sucursal, catálogo y equipo.
-import { businessVersion, cached } from "@/lib/cache";
+import { businessVersion, cached, getMany, setMany } from "@/lib/cache";
 import { addDays, today } from "@/lib/dates";
 import { cashStatus, comboStock, isLowStock, shiftCash, sum } from "./cash";
 import { COMBO_PARTS, EMPLOYEE_COLUMNS, fail, toCatalogProduct, toEmployee, toShift } from "./mappers";
@@ -124,7 +124,10 @@ export async function businessContext(locals: App.Locals, businessSlug: string) 
 }
 
 /** Para el checklist de inicio: ¿alguna vez se abrió un turno o se vendió en el negocio? */
-export async function firstSteps(locals: App.Locals, branchIds: string[]) {
+export async function firstSteps(locals: App.Locals, businessId: string, branchIds: string[]) {
+  // Una vez que se abrió un turno y se vendió, ya no vuelve atrás: se guarda sin vencimiento y no se consulta más.
+  const key = `fs:${businessId}`;
+  if ((await getMany([key]))[0]) return { opened: true, sold: true };
   const sb = locals.supabase;
   const [opened, sold] = await Promise.all([
     sb.from("shift_closes").select("id").in("branch_id", branchIds).limit(1),
@@ -132,5 +135,7 @@ export async function firstSteps(locals: App.Locals, branchIds: string[]) {
   ]);
   fail(opened.error);
   fail(sold.error);
-  return { opened: (opened.data?.length ?? 0) > 0, sold: (sold.data?.length ?? 0) > 0 };
+  const steps = { opened: (opened.data?.length ?? 0) > 0, sold: (sold.data?.length ?? 0) > 0 };
+  if (steps.opened && steps.sold) await setMany([[key, "si"]], 365 * 24 * 60 * 60);
+  return steps;
 }

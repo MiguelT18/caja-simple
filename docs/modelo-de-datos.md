@@ -160,10 +160,20 @@ Caja Simple **no emite facturas**. Una factura por venta (las líneas son los pr
 Es opcional: sin `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`, o si Redis falla, todo se lee de Supabase (`src/lib/cache.ts`).
 
 - **Qué se guarda** (solo filas crudas, TTL de 10 min): `s:<persona>` (perfil, negocios con sucursales, fichas de empleado), `b:<persona>:<negocio>` (turnos, productos, categorías, equipo) y `br:<persona>:<sucursal>` (turnos, equipo, categorías). La clave lleva a la persona porque RLS decide qué filas ve cada quien. `img:<bucket>:<ruta>` guarda URLs firmadas hasta 10 min antes de que venzan (un día; los comprobantes, una hora).
+- **Además, por tiempo o sin vuelta atrás** (decidido con mediciones; ver «Rendimiento» abajo):
+  - `promo:founder:<0|1>` (5 min): cupos del precio fundador sin negocio. Con negocio (página Plan) va fresca.
+  - `name:<persona>` (1 día, «nombre\tapellido»): quién registró cada movimiento. `updateProfile` y `deleteAccount` la borran (`forget`).
+  - `fs:<negocio>` (sin vencer): el checklist de inicio ya completo; nunca vuelve atrás.
+  - `st:<persona>:<negocio>:<desde>:<hasta>`: `business_stats`. 60 s si el rango llega a ayer u hoy; 1 día si es más viejo.
 - **Qué nunca se guarda:** ventas, gastos, cierres, inventario/stock y avisos.
 - **Invalidación por versiones:** cada entrada guarda las versiones de `v:u:<persona>` y `v:b:<negocio>` de las que depende; si cambiaron, se vuelve a leer. El middleware sube la versión de la persona y de todo negocio que veía antes y ve después de cada Action, salvo las de `LIVE_ACTIONS`. Así lo que hace la dueña llega a su equipo sin esperar el TTL. `respondInvitation` sube además la del negocio que invitó.
 - Lo que cambie fuera de las Actions (panel de Supabase, triggers sobre datos guardados) se ve al vencer el TTL. La excepción es el plan: el trigger `businesses_bump_cache` sube `v:b:<negocio>` por el REST de Upstash (`pg_net`) cada vez que cambian `plan` o `plan_until`. La URL y el token están en Vault (`upstash_url`, `upstash_token`); si faltan, se espera al TTL.
 - **Límite de intentos** (`rateLimit`, claves `rl:`, ventana fija): Supabase Auth ve la IP de Vercel y no la de la persona, así que el límite va aquí. Entrar: 10 por IP cada 5 min y 10 por correo cada 15 min. Crear cuenta: 5 por IP por hora. Código de 2FA (`/api/auth/verify`, `verifyTotp`, `disableTotp`): 5 por persona cada 5 min, con un solo cupo compartido. `searchPeople`: 30 por minuto. Sin Redis deja pasar todo.
+
+## Rendimiento
+
+- **Medir:** cada respuesta trae `Server-Timing` (tramos `auth`, `session`, `page`, `db`, `redis`, `storage`, `auth-api` con su cantidad de llamadas, y `total`), y el middleware escribe una línea `{"level":"info","source":"timing",route,total,…}` por petición para sacar p95/p99 por ruta en el log drain (`src/lib/timing.ts`). Lo que piden los componentes después del primer byte (Sidebar) no entra. Línea base local: `node scripts/perf/pages.mjs 30` con `astro dev` y Supabase local.
+- **Base:** `pg_stat_statements` en producción (solo lectura). Al 11 dic 2026, `private.shift_reminders()` (cron cada minuto) era el 56 % del tiempo total; desde `20261211225931` solo recorre los turnos que avisan en ese minuto, y `cron-history-cleanup` borra cada día `cron.job_run_details` de más de 7 días.
 
 ## En vivo (Realtime)
 
@@ -177,7 +187,7 @@ El resumen del negocio (`/app/[negocio]`) y el de cada sucursal (`/app/[negocio]
 - **Reutilizable:** `<LiveStatus topic names regions branch? />` en cualquier página de la dueña, marcando sus regiones con `data-region`. Un aviso que llega durante una actualización la repite al terminar.
 - **Avisos (la campana):** cada aviso nuevo se anuncia en el canal privado de su destinataria, `persona:<id>` (`20261121190539_inbox_live.sql`: trigger `notifications_broadcast` → `private.broadcast_notification`, que manda solo `{ kind }`; la política «Avisos en vivo: tu bandeja» deja escuchar solo el propio canal, con `mfa_ok()`). `NotificationBell.astro` abre una sola conexión por sesión (`watchLive` con `whileHidden`): vuelve a pedir la región `bell` y las de la página que tocan según el tipo (stock → Inventario; turnos y reaperturas → Turnos y la barra del turno; invitaciones y pedidos para unirse → Empleados). Por cada aviso nuevo sale un toast con «Ver», y el título de la pestaña lleva los sin leer: «(3) Turnos». Con la bandeja abierta no la cambia; la actualiza al cerrarla.
 - **Lo que se está usando no se toca:** una actualización en vivo (`refreshRegions(…, { keepFocus: true })`) salta la región que tiene un menú o un diálogo abierto, un formulario con cambios (`form[data-dirty]`) o el foco en un campo. Se actualiza con el próximo aviso.
-- **Caché:** lo que se refresca (ventas, gastos, cierres, movimientos, `business_stats`) nunca sale de Redis, así que las `LIVE_ACTIONS` no necesitan invalidar nada para que el resumen en vivo sea correcto.
+- **Caché:** lo que se refresca (ventas, gastos, cierres, movimientos) nunca sale de Redis; `business_stats` sale de Redis hasta 60 s con el rango de hoy, así que las `LIVE_ACTIONS` no necesitan invalidar nada para que el resumen en vivo sea correcto.
 
 ## Tu cuenta (`/app/cuenta`)
 

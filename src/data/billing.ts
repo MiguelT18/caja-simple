@@ -1,6 +1,7 @@
 // Cobro de planes (docs/planes-de-suscripcion.md): tipo de cambio del día, tasa de impuestos, datos de pago y los
 // cobros de un negocio. Nada va a la caché: el tipo de cambio cambia cada día y un cobro es dinero.
 import type { Supabase } from "@/lib/supabase";
+import { cached } from "@/lib/cache";
 import { today } from "@/lib/dates";
 import type { Quote } from "./plans";
 import { fail } from "./mappers";
@@ -35,8 +36,14 @@ export interface FounderPromo {
  * cupos son los de un referido (billing_settings.referral_founder_slots).
  */
 export async function founderPromo(sb: Supabase, businessId?: string, referred = false): Promise<FounderPromo | null> {
-  const { data, error } = await sb.rpc("founder_promo", { ...(businessId && { p_business: businessId }), p_referred: referred });
-  fail(error);
+  const load = async () => {
+    const { data, error } = await sb.rpc("founder_promo", { ...(businessId && { p_business: businessId }), p_referred: referred });
+    fail(error);
+    return data;
+  };
+  // Sin negocio es la misma para todos (cupos y descuento): 5 minutos en Redis, porque la barra sale en casi cada página y
+  // los cupos solo se mueven con un pago. Con negocio (página Plan) va fresca: trae su propio período de fundador.
+  const data = businessId ? await load() : await cached(`promo:founder:${referred ? 1 : 0}`, 300, load, () => []);
   const row = data?.[0];
   if (!row) return null;
   const until = row.founder_until && row.founder_until >= today() ? row.founder_until : null;

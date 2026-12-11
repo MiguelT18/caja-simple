@@ -33,6 +33,7 @@ import {
   businessStats,
   daysSince,
   firstSteps,
+  membership,
   hourSpan,
   peakHour,
   statsPeriods,
@@ -47,33 +48,35 @@ import { formatBs, paymentLabel, plural } from "@/lib/format";
 import { ago } from "@/scripts/live-core";
 import { clock, longDate, today } from "@/lib/dates";
 
-const ctx = await businessContext(Astro.locals, Astro.params.negocio!);
-if (!ctx) return Astro.rewrite("/404");
-const { business, branchSummary, salesTotal, expensesTotal } = ctx;
-const balance = salesTotal - expensesTotal;
-const salesCount = branchSummary.reduce((n, b) => n + b.salesCount, 0);
-const rows = branchSummary.map((b) => ({ label: b.branch.name, sales: b.sales, expenses: b.expenses }));
-const steps = await firstSteps(Astro.locals, branchSummary.map((b) => b.branch.id));
+const m = membership(Astro.locals, Astro.params.negocio!);
+if (!m || m.role !== "dueño") return Astro.rewrite("/404");
 
 // Estadísticas del período elegido (?periodo=). Más vendidos y sucursales para todos; lo demás desde el plan Caja.
-const limits = planLimits[business.plan];
+const limits = planLimits[m.business.plan];
 const insightsAllowed = limits.reports;
 const periods = statsPeriods(limits.historyDays);
 const range = statsRange(Astro.url.searchParams.get("periodo"), today(), limits.historyDays);
-// Si la consulta falla, el resto del Resumen se sigue viendo.
-const [loaded, ai] = await Promise.all([
-  businessStats(Astro.locals.supabase, business.id, range).catch((e) => {
+// Todo sale del negocio de la sesión, así que va a la par. Si las estadísticas fallan, el resto del Resumen se sigue viendo.
+const [ctx, steps, loaded, ai] = await Promise.all([
+  businessContext(Astro.locals, Astro.params.negocio!),
+  firstSteps(Astro.locals, m.business.id, m.branches.map((b) => b.id)),
+  businessStats(Astro.locals.supabase, m.business.id, range, Astro.locals.userId!).catch((e) => {
     console.error(JSON.stringify({ level: "error", source: "business-stats", message: String(e) }));
     return null;
   }),
   // Ideas con IA de hoy y cuántas quedan: null si no corresponde (solo Caja Fuerte) o si falla la consulta.
   limits.ai
-    ? aiIdeas(Astro.locals.supabase, business.id, range.period, today()).catch((e) => {
+    ? aiIdeas(Astro.locals.supabase, m.business.id, range.period, today()).catch((e) => {
         console.error(JSON.stringify({ level: "error", source: "ai-ideas", message: String(e) }));
         return null;
       })
     : null,
 ]);
+if (!ctx) return Astro.rewrite("/404");
+const { business, branchSummary, salesTotal, expensesTotal } = ctx;
+const balance = salesTotal - expensesTotal;
+const salesCount = branchSummary.reduce((n, b) => n + b.salesCount, 0);
+const rows = branchSummary.map((b) => ({ label: b.branch.name, sales: b.sales, expenses: b.expenses }));
 const stats = loaded?.stats;
 const statsTotal = stats ? stats.branches.reduce((n, b) => n + b.revenue, 0) : 0;
 const statsSales = stats ? stats.branches.reduce((n, b) => n + b.sales, 0) : 0;

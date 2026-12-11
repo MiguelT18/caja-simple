@@ -9,6 +9,8 @@ const redis = UPSTASH_REDIS_REST_URL && UPSTASH_REDIS_REST_TOKEN ? new Redis({ u
 /** Claves de versión: subirlas invalida toda entrada que dependa de ellas. */
 export const userVersion = (userId: string) => `v:u:${userId}`;
 export const businessVersion = (businessId: string) => `v:b:${businessId}`;
+/** Nombre de quien registró un movimiento (data/shared.ts › recorders); actions/account.ts la borra. */
+export const recorderKey = (personId: string) => `name:${personId}`;
 
 const versionsOf = async (keys: string[]) => (keys.length ? (await redis!.mget<(number | null)[]>(...keys)).map((v) => Number(v ?? 0)) : []);
 
@@ -78,6 +80,16 @@ export async function getMany(keys: string[]): Promise<(string | null)[]> {
   } catch (error) {
     console.error("cache mget", error);
     return keys.map(() => null);
+  }
+}
+
+/** Borra claves simples (un nombre que cambió). */
+export async function forget(...keys: string[]) {
+  if (!redis || keys.length === 0) return;
+  try {
+    await redis.del(...keys);
+  } catch (error) {
+    console.error("cache del", error);
   }
 }
 

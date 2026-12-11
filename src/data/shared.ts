@@ -1,5 +1,5 @@
 // Consultas que usan tanto la página de sucursal como la del negocio.
-import { getMany, setMany } from "@/lib/cache";
+import { getMany, recorderKey, setMany } from "@/lib/cache";
 import { clock } from "@/lib/dates";
 import type { Supabase } from "@/lib/supabase";
 import { fail } from "./mappers";
@@ -7,14 +7,28 @@ import type { Membership } from "./session";
 import { cents, shiftCash } from "./cash";
 import type { Branch, Business, ClosedShift, Deposit, Expense, Order, Withdrawal, Recorder, Sale, SaleInvoice, SaleLine, StockDelivery, StockMove, StockRequest } from "./types";
 
-/** Nombres de quienes registraron movimientos. RLS solo deja ver a quien comparte negocio. */
+/**
+ * Nombres de quienes registraron movimientos. RLS solo deja ver a quien comparte negocio; los ids salen de filas que RLS
+ * ya dejó leer. Casi no cambian: van a Redis un día (`name:<id>`, «nombre\tapellido»; texto plano para que Upstash no lo
+ * convierta en JSON). Cambiar el nombre o borrar la cuenta borra la clave (actions/account.ts).
+ */
 export async function recorders(sb: Supabase, ids: (string | null)[]) {
   const unique = [...new Set(ids.filter((id): id is string => !!id))];
   const map = new Map<string, Recorder>();
   if (unique.length === 0) return map;
-  const { data, error } = await sb.from("profiles").select("id, first_name, last_name").in("id", unique);
+  const hits = await getMany(unique.map(recorderKey));
+  unique.forEach((id, i) => {
+    const hit = hits[i];
+    if (typeof hit !== "string") return;
+    const [firstName, lastName = ""] = hit.split("\t");
+    map.set(id, { firstName, lastName });
+  });
+  const missing = unique.filter((id) => !map.has(id));
+  if (missing.length === 0) return map;
+  const { data, error } = await sb.from("profiles").select("id, first_name, last_name").in("id", missing);
   fail(error);
   for (const p of data ?? []) map.set(p.id, { firstName: p.first_name, lastName: p.last_name });
+  await setMany((data ?? []).map((p) => [recorderKey(p.id), `${p.first_name}\t${p.last_name}`]), 24 * 60 * 60);
   return map;
 }
 export const unknownRecorder: Recorder = { firstName: "—", lastName: "" };

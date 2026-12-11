@@ -9,26 +9,32 @@ import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import RangeFilter from "@/components/app/RangeFilter.astro";
 import Layout from "@/layouts/Layout.astro";
-import { branchContext, branchOvertime, businessHref, closesBetween, CLOSES_PAGE_SIZE, OVERTIME_STATUSES, shiftBarData, fullName } from "@/data/queries";
+import { branchContext, branchOvertime, businessHref, closesBetween, CLOSES_PAGE_SIZE, membership, OVERTIME_STATUSES, shiftBarData, fullName } from "@/data/queries";
 import { ArrowLeft, ArrowRight } from "@lucide/astro";
 import { pageList } from "@/components/app/Pager";
 import { differenceLabel, formatBs, hoursLabel, overnight, shiftHours } from "@/lib/format";
-import { addDays, longDate, openFrom, openUntil, parseRange, shortDate, stamp } from "@/lib/dates";
+import { addDays, longDate, openFrom, openUntil, parseRange, shortDate, stamp, today as todayIn } from "@/lib/dates";
 import { closedReason, DAY_NAMES, isoDow } from "@/lib/schedule";
 
 const { negocio, sucursal } = Astro.params;
-const ctx = await branchContext(Astro.locals, negocio!, sucursal!);
+const branchId = membership(Astro.locals, negocio!)?.branches.find((b) => b.slug === sucursal)?.id;
+if (!branchId) return Astro.rewrite("/404");
+const range = parseRange(Astro.url.searchParams, todayIn());
+const askedPage = Math.min(Math.max(Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1, 1), 1000);
+// El historial y las horas extra solo necesitan el id de la sucursal (de la sesión): van a la par del contexto.
+const [ctx, closesPage, overtime] = await Promise.all([
+  branchContext(Astro.locals, negocio!, sucursal!),
+  closesBetween(Astro.locals.supabase, branchId, range.from, range.to, askedPage),
+  // Horas extra (fuera del horario del turno): la dueña las decide; la empleada ve las suyas.
+  branchOvertime(Astro.locals.supabase, branchId),
+]);
 if (!ctx) return Astro.rewrite("/404");
 const { branch, closedNow, closures, currentShift, employees, hours, lastCount, reopenPending, role, shiftById, shiftTotals, shifts, today } = ctx;
 const isOwner = role === "dueño";
 // Los turnos de quien trabaja aquí: solo esos puede abrir (la base lo exige, private.check_shift_schedule). La dueña sin
 // ficha en esta sucursal no abre, no cierra ni reabre turnos (ctx.works).
 const { myShiftIds, ownerRuns } = ctx;
-const range = parseRange(Astro.url.searchParams, today);
-const askedPage = Math.min(Math.max(Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1, 1), 1000);
-const { closes: history, total: historyTotal, page: historyPage } = await closesBetween(Astro.locals.supabase, branch.id, range.from, range.to, askedPage);
-// Horas extra (fuera del horario del turno): la dueña las decide; la empleada ve las suyas.
-const overtime = await branchOvertime(Astro.locals.supabase, branch.id);
+const { closes: history, total: historyTotal, page: historyPage } = closesPage;
 const overtimeStatus = (s: string) => OVERTIME_STATUSES.find((o) => o.value === s)?.label ?? "Pendiente";
 const historyPages = Math.max(Math.ceil(historyTotal / CLOSES_PAGE_SIZE), 1);
 const historyFirst = (historyPage - 1) * CLOSES_PAGE_SIZE + 1;

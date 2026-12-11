@@ -42,21 +42,28 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
         closures: closures.data ?? [],
       };
     });
+  // Desde el día del turno abierto si es más viejo que la semana: su esperado se calcula con sus movimientos.
+  const recent = closesOf(sb, [branch.id], day).then(async (closes) => {
+    const openDates = closes.filter((c) => c.status === "en-curso").map((c) => c.business_date);
+    const from = [week[0], ...openDates].sort()[0];
+    return [closes, await movements(sb, [branch.id], from), from] as const;
+  });
+  // El rango por defecto de Ventas es la misma semana: si coincide, se reutilizan esos movimientos en vez de pedirlos dos veces.
+  const sameWeek = range?.from === week[0] && range?.to === day;
   const [rows, inventory, [closes, moves], soldItems, history, previous, backdrop, reopenRows, extraRows] = await Promise.all([
     cached(`br:${locals.userId}:${branch.id}`, 600, slow, () => [businessVersion(m.business.id)]),
     sb.from("inventory").select(`price, stock, min_stock, products(*, categories(name), ${COMBO_PARTS})`).eq("branch_id", branch.id),
-    // Desde el día del turno abierto si es más viejo que la semana: su esperado se calcula con sus movimientos.
-    closesOf(sb, [branch.id], day).then(async (closes) => {
-      const openDates = closes.filter((c) => c.status === "en-curso").map((c) => c.business_date);
-      const from = [week[0], ...openDates].sort()[0];
-      return [closes, await movements(sb, [branch.id], from)] as const;
-    }),
+    recent,
     sb
       .from("sale_items")
       .select("qty, unit_price, discount, products(categories(name)), sales!inner(branch_id, business_date)")
       .eq("sales.branch_id", branch.id)
       .eq("sales.business_date", day),
-    range ? movements(sb, [branch.id], range.from, range.to) : undefined,
+    !range
+      ? undefined
+      : sameWeek
+        ? recent.then(([, moves, from]) => (from === week[0] ? moves : movements(sb, [branch.id], range.from, range.to)))
+        : movements(sb, [branch.id], range.from, range.to),
     lastCount(sb, branch.id),
     // Foto del encabezado (PageHeader): junto con lo demás, sin sumar una vuelta a la base.
     headerBackdrop(locals, m, branch),

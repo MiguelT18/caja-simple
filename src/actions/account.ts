@@ -3,7 +3,7 @@ import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "astro:env/server";
-import { bump, businessVersion } from "@/lib/cache";
+import { bump, businessVersion, forget, recorderKey } from "@/lib/cache";
 import { notifyTeam } from "@/lib/mail";
 import { check, confirmName, db, extension, imageFile, limit, name, removeBusinessPhotos, totpCode, uuid, verifyCode, uploadLimit } from "./shared";
 
@@ -39,6 +39,7 @@ export const account = {
       }
 
       check((await sb.from("profiles").update({ first_name: firstName, last_name: lastName, avatar_url: avatarUrl }).eq("id", userId)).error);
+      await forget(recorderKey(userId));
       if (oldPath && avatarUrl !== profile!.avatar_url) await bucket.remove([oldPath]);
       return { ok: true };
     },
@@ -164,6 +165,7 @@ export const account = {
       if (avatars?.length) await sb.storage.from("avatars").remove(avatars.map((f) => `${user.id}/${f.name}`));
 
       check((await sb.rpc("delete_my_account")).error);
+      await forget(recorderKey(user.id));
       await sb.auth.signOut({ scope: "local" });
       return { ok: true };
     },
