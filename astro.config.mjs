@@ -26,8 +26,14 @@ const localDatabaseOnly = {
         );
       }
       // La caché de .env es la de producción: con la base local, la sesión de una cuenta local quedaría guardada allá.
-      if (env.UPSTASH_REDIS_REST_URL && env.ALLOW_PROD_DB !== '1') {
-        throw new Error('astro dev usaría el Redis de PRODUCCIÓN: deja UPSTASH_REDIS_REST_URL= y UPSTASH_REDIS_REST_TOKEN= vacías en .env.development.local.');
+      // Un Redis aparte para desarrollo sí se permite.
+      const redisHost = (/** @type {string | undefined} */ url) =>(url ?? '').trim().replace(/\/+$/, '').toLowerCase();
+      const prodRedis = existsSync('.env') ? redisHost(parseEnv(readFileSync('.env', 'utf8')).UPSTASH_REDIS_REST_URL) : '';
+      if (prodRedis && redisHost(env.UPSTASH_REDIS_REST_URL) === prodRedis && env.ALLOW_PROD_DB !== '1') {
+        throw new Error(
+          'astro dev usaría el Redis de PRODUCCIÓN: en .env.development.local deja UPSTASH_REDIS_REST_URL= y ' +
+            'UPSTASH_REDIS_REST_TOKEN= vacías, o pon las de una base de desarrollo.',
+        );
       }
     },
   },
