@@ -1,5 +1,5 @@
 ---
-import { BriefcaseBusiness, GripVertical, ListChevronsDownUp, ListChevronsUpDown, Store } from "@lucide/astro";
+import { BriefcaseBusiness, GripVertical, ListChevronsDownUp, ListChevronsUpDown, Lock, Store } from "@lucide/astro";
 import type { Branch, User } from "../data/types";
 import { NAV_ORDER_COOKIE, SHIFT_MODE_COOKIE, appNav, applyNavOrder } from "../data/navigation";
 import { branchColor, branchHref, branchImages, branchSections, businessHref, entryHref, founderPromo, myAffiliate, myBusinesses, myNews, type Membership } from "../data/queries";
@@ -137,7 +137,7 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
                   {title}
                 </p>
                 <ul aria-labelledby={`nav-section-${turno ? "t" : "c"}${index}`} class="nav-sortable" data-nav-section={key}>
-                  {items.map(({ id, label, href, icon: Icon }, i) => (
+                  {items.map(({ id, label, href, icon: Icon, locked }, i) => (
                     <li data-nav-id={id}>
                       <a
                         href={href}
@@ -149,6 +149,12 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
                         <Icon size={18} stroke-width={1.75} />
                         {label}
                         {id === "novedades" && hasNews && <span class="chip chip-live nav-new" data-news-dot>Nuevo</span>}
+                        {locked && (
+                          <>
+                            <Lock class="nav-lock" size={14} stroke-width={1.75} aria-hidden="true" />
+                            <span class="sr-only">(plan Caja)</span>
+                          </>
+                        )}
                         <GripVertical class="nav-grip" size={16} stroke-width={1.75} aria-hidden="true" />
                       </a>
                     </li>
@@ -544,6 +550,10 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
   /* Agarradera de arrastre: aparece al pasar el mouse; en táctil se arrastra manteniendo presionado. */
   .nav-new {
     margin-left: auto;
+  }
+
+  .nav-link :global(.nav-lock) {
+    color: var(--color-text-muted);
   }
 
   .nav-new + :global(.nav-grip) {

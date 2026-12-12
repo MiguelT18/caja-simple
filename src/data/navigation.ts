@@ -61,8 +61,8 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
       items: [
         { id: "resumen", label: "Resumen del negocio", href: base, icon: ChartColumn },
         { id: "catalogo", label: catalogLabel(m.business.kind), href: `${base}/catalogo`, icon: Package },
-        // Las promociones son de los planes pagos: en Gratis (o con el plan vencido) no aparecen.
-        ...(planLimits[m.business.plan].promotions ? [{ id: "promociones", label: "Promociones", href: `${base}/promociones`, icon: BadgePercent }] : []),
+        // Las promociones son de los planes pagos: en Gratis (o con el plan vencido) se ven con candado y la página, bloqueada.
+        { id: "promociones", label: "Promociones", href: `${base}/promociones`, icon: BadgePercent, locked: !planLimits[m.business.plan].promotions },
         { id: "empleados", label: "Equipo", href: `${base}/empleados`, icon: Users },
         { id: "whatsapp", label: "WhatsApp", href: `${base}/whatsapp`, icon: MessageCircle },
         { id: "configuracion", label: "Configuración", href: `${base}/configuracion`, icon: Settings },

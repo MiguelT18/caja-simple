@@ -16,6 +16,7 @@ import { DETAIL_TRANSITION, ProductDetail } from "./ProductDetail";
 import { ProductTable } from "./ProductTable";
 import { CategoryManager } from "./CategoryManager";
 import { ImportProducts } from "./ImportProducts";
+import { PaidPreview, type PaidFeature } from "./PaidPreview";
 import { InventoryForm } from "./InventoryForm";
 import { AddToBranch } from "./AddToBranch";
 import { safeAction } from "./form";
@@ -67,16 +68,14 @@ interface Props {
 
 const OPEN: Pick<PlanLimits, "products" | "stock" | "bulk"> = { products: null, stock: true, bulk: true };
 
-/** Botón de algo que es de un plan pago: lleva a la página del plan, con un candado que lo dice (no solo el color). */
-function PaidOnly({ href, icon: Icon, children }: { href: string; icon: typeof Plus; children: React.ReactNode }) {
+/** Botón de algo que es de un plan pago: muestra cómo es, con un candado que lo dice (no solo el color). */
+function PaidOnly({ onClick, icon: Icon, children }: { onClick: () => void; icon: typeof Plus; children: React.ReactNode }) {
   return (
-    <Button asChild variant="outline" className="h-11 max-sm:flex-1">
-      <a href={href} title="Disponible en el plan Caja">
-        <Icon />
-        {children}
-        <Lock className="text-muted-foreground" aria-hidden="true" />
-        <span className="sr-only">(plan Caja)</span>
-      </a>
+    <Button type="button" variant="outline" className="h-11 max-sm:flex-1" title="Disponible en el plan Caja" onClick={onClick}>
+      <Icon />
+      {children}
+      <Lock className="text-muted-foreground" aria-hidden="true" />
+      <span className="sr-only">(plan Caja)</span>
     </Button>
   );
 }
@@ -107,6 +106,7 @@ export default function ProductCatalog({
   const [error, setError] = useState("");
   // En la sucursal se edita el precio y el stock en un diálogo; en el negocio, el producto en su propia página.
   const [editing, setEditing] = useState<Product | null>(null);
+  const [preview, setPreview] = useState<PaidFeature | null>(null);
   const edit = (product: Item) => {
     if (mode === "branch") return setEditing(product as Product);
     void navigate(`${catalogHref}/${product.id}`);
@@ -262,14 +262,14 @@ export default function ProductCatalog({
                     </a>
                   </Button>
                 ) : (
-                  <PaidOnly href={planHref} icon={Layers}>
+                  <PaidOnly onClick={() => setPreview("combo")} icon={Layers}>
                     Armar combo
                   </PaidOnly>
                 ))}
               {limits.bulk ? (
                 <ImportProducts businessId={businessId} branches={branches} />
               ) : (
-                <PaidOnly href={planHref} icon={Upload}>
+                <PaidOnly onClick={() => setPreview("import")} icon={Upload}>
                   Importar
                 </PaidOnly>
               )}
@@ -498,6 +498,7 @@ export default function ProductCatalog({
       {editing && mode === "branch" && (
         <InventoryForm businessId={businessId} branchId={branchId!} product={editing} stockLocked={!limits.stock} planHref={planHref} onClose={() => setEditing(null)} />
       )}
+      {preview && <PaidPreview feature={preview} planHref={planHref} onClose={() => setPreview(null)} />}
     </div>
   );
 }

@@ -43,6 +43,8 @@ import {
   weekdayRange,
   type AiIdea,
 } from "@/data/queries";
+import LockedPreview from "@/components/app/LockedPreview.astro";
+import { sampleIdeas, sampleInsights } from "@/data/plan-preview";
 import { planLimits } from "@/data/plans";
 import { formatBs, paymentLabel, plural } from "@/lib/format";
 import { ago } from "@/scripts/live-core";
@@ -122,7 +124,12 @@ function aiLink(idea: AiIdea): { href: string; label: string } | undefined {
         : { href: catalogHref, label: "Ir al catálogo" };
   }
 }
-const aiShown = ai?.ideas?.length ? ai : null;
+// Sin el plan, la tendencia y las ideas se ven bloqueadas con datos de ejemplo (nunca con los del negocio).
+const insight = insightsAllowed
+  ? { total: statsTotal, change, peakHour: peak?.hour, bestDay: week?.best.dow, worstDay: week?.worst.dow, quiet: stats?.quiet ?? [] }
+  : sampleInsights(today());
+const aiShown = !limits.ai ? { ideas: sampleIdeas, steps: [] as string[], createdAt: null } : ai?.ideas?.length ? ai : null;
+const planHref = `${businessHref(m.business)}/plan`;
 const ticket = (revenue: number, sales: number) => (sales ? revenue / sales : 0);
 const workBranch = branchSummary.find((b) => b.branch.id === ctx.membership.employee?.branchId)?.branch;
 // Con menos ventas que esto, un «más vendido» o una hora pico no dicen nada: se pide más datos en vez de mostrar cifras.
@@ -382,22 +389,28 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
             }
           </div>
 
-          {
-            !insightsAllowed ? (
-              <p class="notice stats-upsell">
-                La tendencia, tu hora pico y los productos que no se mueven son del plan Caja; las ideas con IA para vender más, de Caja Fuerte.{" "}
-                <a href={`${businessHref(business)}/plan`}>Ver los planes</a>
-              </p>
-            ) : (
-              <>
+        </>
+      )
+    }
+
+    {
+      stats && (!insightsAllowed || statsSales >= MIN_SALES) && (
+        <LockedPreview
+          locked={!insightsAllowed}
+          plan="Negocio"
+          heading="h3"
+          title="Tu tendencia y tu ritmo"
+          benefit="Cuánto vendes frente al período anterior, tu hora pico, tu mejor día y los productos que no se mueven."
+          href={planHref}
+        >
                 <div class="stats-grid">
                   <section class="card stat-card" aria-labelledby="trend-title">
                     <h3 id="trend-title" class="card-title">Ventas {range.period === "todo" ? "desde el inicio" : `de los últimos ${periodLabel}`}</h3>
-                    <p class="big num amount-income">{formatBs(statsTotal, "+")}</p>
-                    {change !== null ? (
-                      <p class:list={["trend", change < 0 ? "trend-down" : "trend-up"]}>
-                        {change < 0 ? <TrendingDown size={18} stroke-width={1.75} /> : <TrendingUp size={18} stroke-width={1.75} />}
-                        {change === 0 ? "Igual" : `${Math.abs(change)} % ${change < 0 ? "menos" : "más"}`} que en los {range.days} días anteriores
+                    <p class="big num amount-income">{formatBs(insight.total, "+")}</p>
+                    {insight.change !== null ? (
+                      <p class:list={["trend", insight.change < 0 ? "trend-down" : "trend-up"]}>
+                        {insight.change < 0 ? <TrendingDown size={18} stroke-width={1.75} /> : <TrendingUp size={18} stroke-width={1.75} />}
+                        {insight.change === 0 ? "Igual" : `${Math.abs(insight.change)} % ${insight.change < 0 ? "menos" : "más"}`} que en los {range.days} días anteriores
                       </p>
                     ) : (
                       <p class="stat-note">{range.period === "todo" ? "Todo lo vendido desde tu primera venta." : "Sin ventas en el período anterior para comparar."}</p>
@@ -408,26 +421,26 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                     <dl class="rhythm">
                       <div>
                         <dt>Hora pico</dt>
-                        <dd>{peak ? hourSpan(peak.hour) : "—"}</dd>
+                        <dd>{insight.peakHour === undefined ? "—" : hourSpan(insight.peakHour)}</dd>
                       </div>
                       <div>
                         <dt>Mejor día</dt>
-                        <dd>{week ? weekdayName(week.best.dow) : "—"}</dd>
+                        <dd>{insight.bestDay ? weekdayName(insight.bestDay) : "—"}</dd>
                       </div>
                       <div>
                         <dt>Día más flojo</dt>
-                        <dd>{week ? weekdayName(week.worst.dow) : "—"}</dd>
+                        <dd>{insight.worstDay ? weekdayName(insight.worstDay) : "—"}</dd>
                       </div>
                     </dl>
                   </section>
                 </div>
 
-                {stats.quiet.length > 0 && (
+                {insight.quiet.length > 0 && (
                   <section class="card stat-card" aria-labelledby="quiet-title">
                     <h3 id="quiet-title" class="card-title">Productos que no se mueven</h3>
                     <p class="stat-note">Tienen stock y no se venden hace más de 30 días.</p>
                     <ul class="quiet" role="list">
-                      {stats.quiet.map((q) => (
+                      {insight.quiet.map((q) => (
                         <li>
                           <PackageX size={18} stroke-width={1.75} aria-hidden="true" />
                           <span class="rank-name">{q.name}</span>
@@ -440,11 +453,25 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                   </section>
                 )}
 
+        </LockedPreview>
+      )
+    }
+
+    {
+      stats && (!limits.ai || statsSales >= MIN_SALES) && (
+        <LockedPreview
+          locked={!limits.ai}
+          plan="Pro"
+          heading="h3"
+          title="Ideas con IA para vender más"
+          benefit="La IA revisa tus ventas y gastos y te propone combos, promociones y qué reponer."
+          href={planHref}
+        >
                 <section aria-labelledby="ideas-title" class="ideas-block">
                   <div class="ideas-head">
                     <div class="ideas-heading">
                       <h3 id="ideas-title" class="ideas-title">Ideas para vender más</h3>
-                      {aiShown && (
+                      {limits.ai && aiShown && (
                         <span class="ai-tag">
                           <Sparkles size={14} stroke-width={1.75} aria-hidden="true" />
                           Con IA · hoy a las {clock(aiShown.createdAt!)}
@@ -465,7 +492,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                     )}
                   </div>
 
-                  {aiShown && (
+                  {limits.ai && aiShown && (
                     <details class="ideas-how">
                       <summary>
                         Cómo lo pensó la IA
@@ -485,6 +512,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                   )}
 
                   {/* Mientras piensa: los pasos de la IA llegan en vivo (canal privado «ideas:<uid>», ver el script). */}
+                  {limits.ai && (
                   <div class="card ideas-live" data-ideas-live={`ideas:${Astro.locals.userId}`}>
                     <p class="ideas-live-title">
                       <Sparkles size={18} stroke-width={1.75} aria-hidden="true" />
@@ -495,6 +523,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                     </ol>
                     <p class="stat-note">Puede tardar hasta un minuto.</p>
                   </div>
+                  )}
 
                   {aiShown ? (
                     <>
@@ -558,11 +587,6 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                         })}
                       </ul>
                     </>
-                  ) : !limits.ai ? (
-                    <p class="notice">
-                      Las ideas con IA para vender más son del plan Caja Fuerte.{" "}
-                      <a href={`${businessHref(business)}/plan`}>Ver los planes</a>
-                    </p>
                   ) : (
                     ai && (
                       <form class="card ideas-invite" data-action="generateIdeas" data-refresh="stats" data-success="Listo: tus ideas están al día.">
@@ -614,10 +638,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                     ))}
                   </div>
                 </section>
-              </>
-            )
-          }
-        </>
+        </LockedPreview>
       )
     }
   </section>
@@ -793,6 +814,18 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
   /* --- Cómo va tu negocio --- */
   .stats {
     display: grid;
+    gap: 1rem;
+  }
+
+  /* Vista bloqueada: el mismo ritmo que el resto de la sección. */
+  .stats :global(.locked) {
+    margin: 0;
+  }
+
+  .stats :global(.locked-content) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     gap: 1rem;
   }
 
@@ -1041,10 +1074,6 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
     color: var(--color-warning);
   }
 
-  .stats-upsell a {
-    color: inherit;
-    font-weight: var(--font-semibold);
-  }
 
   .ideas-block {
     display: grid;

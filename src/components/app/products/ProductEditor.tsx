@@ -11,6 +11,7 @@ import { colorOf, saleMode } from "./catalog";
 import { Field, FilePicker, MoneyInput, safeAction, useActionForm } from "./form";
 import { ProductCard } from "./ProductCard";
 import { ComboFields } from "./ComboFields";
+import { PaidPreview } from "./PaidPreview";
 import { SelectMenu } from "../SelectMenu";
 import { ScanBarcode } from "./ScanBarcode";
 import { MODES, ProductFormSettings } from "./ProductFormSettings";
@@ -201,6 +202,7 @@ export default function ProductEditor({
 
   // Foto: se achica al elegirla y se revisa antes de subir (el servidor rechazaría un archivo inválido).
   const [preview, setPreview] = useState(product?.image);
+  const [previewCombo, setPreviewCombo] = useState(false);
   const [removeImage, setRemoveImage] = useState(false);
   const [photoName, setPhotoName] = useState("");
   const [fileError, setFileError] = useState("");
@@ -374,11 +376,11 @@ export default function ProductEditor({
                     const segment = "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-center font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none";
                     if (m.value === "combo" && !limits.bulk) {
                       return (
-                        <a key={m.value} href={planHref} className={cn(segment, "text-[var(--color-text-muted)] no-underline hover:text-[var(--color-text)]")} aria-label="Combo: del plan Caja. Ver planes">
+                        <button key={m.value} type="button" onClick={() => setPreviewCombo(true)} className={cn(segment, "cursor-pointer text-[var(--color-text-muted)] hover:text-[var(--color-text)]")} aria-label="Combo: del plan Caja. Ver cómo es">
                           <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                           {m.label}
                           <Lock className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        </a>
+                        </button>
                       );
                     }
                     return (
@@ -810,6 +812,7 @@ export default function ProductEditor({
           </Button>
         </div>
       </div>
+      {previewCombo && <PaidPreview feature="combo" planHref={planHref!} onClose={() => setPreviewCombo(false)} />}
     </form>
   );
 }

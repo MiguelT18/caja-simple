@@ -1,0 +1,49 @@
+---
+// Algo que es de un plan pago: se ve cómo es, pero no se usa. Con `locked={false}` solo pinta el contenido, así
+// la página tiene un solo marcado para lo real y para la vista previa. Con `locked`, el contenido tiene que ser de
+// ejemplo (src/data/plan-preview.ts), nunca datos de pago. Estilos .locked-* en styles/global.css (los comparte
+// PaidPreview.tsx).
+import { Lock } from "@lucide/astro";
+import { planLabel, type PlanName } from "@/data/plans";
+
+interface Props {
+  locked: boolean;
+  /** El plan más barato que lo incluye. */
+  plan: Exclude<PlanName, "Gratis">;
+  title: string;
+  benefit: string;
+  /** La página Plan del negocio. */
+  href: string;
+  heading?: "h2" | "h3";
+}
+
+const { locked, plan, title, benefit, href, heading: Heading = "h2" } = Astro.props;
+---
+
+{
+  locked ? (
+    <section class:list={["locked", plan === "Pro" ? "tone-fuerte" : "tone-caja"]}>
+      <div class="locked-head">
+        <span class="locked-icon" aria-hidden="true">
+          <Lock size={22} stroke-width={1.75} />
+        </span>
+        <div class="locked-text">
+          <p class="locked-plan">Disponible en el plan {planLabel[plan]}</p>
+          <Heading class="locked-title">{title}</Heading>
+          <p class="locked-benefit">{benefit}</p>
+        </div>
+        <a href={href} class="btn btn-primary">
+          Ver el plan {planLabel[plan]}
+        </a>
+      </div>
+      <p class="locked-sample">
+        <span class="chip chip-neutral">Ejemplo</span> Así se ve, con datos inventados.
+      </p>
+      <div class="locked-content" inert aria-hidden="true">
+        <slot />
+      </div>
+    </section>
+  ) : (
+    <slot />
+  )
+}
