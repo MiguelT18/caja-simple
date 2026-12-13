@@ -5,7 +5,8 @@ import LiveStatus from "@/components/app/LiveStatus.astro";
 import TabEditor from "@/components/app/TabEditor";
 import PageHeader from "@/components/PageHeader.astro";
 import Layout from "@/layouts/Layout.astro";
-import { branchContext, branchHref, branchTeam, floor, fullName, tabById, tabMenu } from "@/data/queries";
+import { planLimits } from "@/data/plans";
+import { branchContext, branchHref, branchTeam, floor, fullName, payQrUrl, promotionsToday, tabById, tabDiscount, tabMenu } from "@/data/queries";
 
 const { negocio, sucursal, cuenta } = Astro.params;
 const ctx = await branchContext(Astro.locals, negocio!, sucursal!);
@@ -15,6 +16,14 @@ const mapHref = branchHref(business, branch, "mesas");
 const sb = Astro.locals.supabase;
 const [tab, menu, map, team] = await Promise.all([tabById(sb, branch.id, cuenta!), tabMenu(sb, branch.id, today), floor(sb, branch.id), branchTeam(Astro.locals, ctx.membership, branch.id)]);
 if (!tab) return Astro.redirect(mapHref);
+// Cobra quien tiene el turno de caja abierto; anula la caja o quien administra (la base decide igual).
+const shiftId = ctx.canSell ? ctx.currentShift?.id : undefined;
+const canVoid = ctx.works || ctx.role === "dueño";
+const [payQr, promos] = await Promise.all([
+  payQrUrl(sb, business.id),
+  planLimits[business.plan].promotions ? promotionsToday(sb, business.id, branch.id, today) : ({} as Awaited<ReturnType<typeof promotionsToday>>),
+]);
+const money = { canVoid, shiftId, payQr, invoicing: !!business.invoicing?.taxId, discount: tabDiscount(tab.items, promos) };
 const open = tab.status === "abierta" || tab.status === "por_cobrar";
 const waiter = team.find((p) => p.personId === tab.waiterId);
 const extra = map.tables.filter((t) => tab.extraTables.includes(t.id)).map((t) => t.name);
@@ -29,6 +38,12 @@ const description = [waiter && `Atiende ${fullName(waiter)}`, extra.length && `C
 
   <LiveStatus topic={`sucursal:${branch.id}`} names={{ [branch.id]: branch.name }} regions={["tab", "page-description"]} />
 
+  {ctx.works && !shiftId && open && (
+    <p class="notice pay-hint">
+      Para cobrar necesitas tu turno de caja abierto. <a href={branchHref(business, branch, "turnos")}>Ir a Turnos</a>
+    </p>
+  )}
+
   <div data-region="tab">
     {open ? (
       <TabEditor
@@ -39,6 +54,7 @@ const description = [waiter && `Atiende ${fullName(waiter)}`, extra.length && `C
         freeTables={map.tables.filter((t) => !t.tab).map((t) => ({ id: t.id, name: t.name }))}
         otherTabs={map.tabs.filter((t) => t.id !== tab.id).map((t) => ({ id: t.id, label: t.label }))}
         mapHref={mapHref}
+        money={money}
       />
     ) : (
       <div class="empty-state">
@@ -50,6 +66,17 @@ const description = [waiter && `Atiende ${fullName(waiter)}`, extra.length && `C
 </Layout>
 
 <style>
+  .pay-hint {
+    margin-bottom: 1rem;
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  .pay-hint a {
+    color: inherit;
+    font-weight: var(--font-bold);
+  }
+
   .back {
     display: inline-flex;
     align-items: center;

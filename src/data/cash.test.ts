@@ -41,6 +41,10 @@ describe("shiftCash", () => {
     const withDeposits = { ...moves, deposits: [dep(50, "adelanto"), dep(20, "adelanto", "qr"), dep(-30, "aplicado"), dep(40, "adelanto", "efectivo", "2026-11-02")] };
     expect(shiftCash([close({})], withDeposits, "s1", "2026-11-03")).toMatchObject({ deposits: 20, expected: 150.3 });
   });
+  it("de un pago combinado, al cajón entra solo la parte en efectivo", () => {
+    const mixed = { ...moves, sales: [...moves.sales, sale({ total: 40, payment: "qr", cashPart: 15 })] };
+    expect(shiftCash([close({})], mixed, "s1", "2026-11-03").expected).toBe(145.3);
+  });
   it("sin cierre, todo en 0", () => {
     expect(shiftCash([], moves, "s3", "2026-11-03").expected).toBe(0);
   });

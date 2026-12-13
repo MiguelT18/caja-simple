@@ -1,6 +1,6 @@
 ---
 // Mapa de mesas de un restaurante: qué está libre, ocupado, por cobrar o llamando, y las cuentas sin mesa.
-import { BellRing, Hand, Plus, Receipt, Settings, ShoppingBag, Users } from "@lucide/astro";
+import { Ban, BellRing, Hand, Plus, QrCode, Receipt, Settings, ShoppingBag, Users } from "@lucide/astro";
 import LiveStatus from "@/components/app/LiveStatus.astro";
 import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
@@ -17,6 +17,10 @@ const { branch, business, role } = ctx;
 const isOwner = role === "dueño";
 const href = (rest: string) => branchHref(business, branch, `mesas/${rest}`);
 const { tables, tabs } = await floor(Astro.locals.supabase, branch.id);
+// La caja (y quien administra): lo que hay que cobrar y las anulaciones por decidir, arriba.
+const seesCash = isOwner || ctx.works;
+const toCharge = seesCash ? tabs.filter((t) => t.status === "por_cobrar").sort((a, b) => Number(b.claimsPaid) - Number(a.claimsPaid)) : [];
+const voids = seesCash ? tabs.filter((t) => t.items.some((i) => i.voidRequested)) : [];
 const counter = tabs.filter((t) => !t.tableId && t.extraTables.length === 0);
 const open = tabs.reduce((s, t) => s + t.total, 0);
 const summary = tabs.length ? `${plural(tabs.length, "cuenta abierta", "cuentas abiertas")} · ${formatBs(open)}` : "Sin cuentas abiertas.";
@@ -33,6 +37,34 @@ const since = (t: Tab) => Date.parse(t.openedAt);
   <LiveStatus topic={`sucursal:${branch.id}`} names={{ [branch.id]: branch.name }} regions={["floor", "page-description"]} />
 
   <div data-region="floor">
+    {(toCharge.length > 0 || voids.length > 0) && (
+      <section class="cash" aria-labelledby="cash-title">
+        <h2 id="cash-title">Caja</h2>
+        <ul role="list">
+          {voids.map((t) => (
+            <li>
+              <a class="card" href={href(t.id)}>
+                <span class="tile-name">{t.label}</span>
+                <span class="chip chip-warning"><Ban size={14} stroke-width={1.75} />{plural(t.items.filter((i) => i.voidRequested).length, "anulación por aprobar", "anulaciones por aprobar")}</span>
+              </a>
+            </li>
+          ))}
+          {toCharge.map((t) => (
+            <li>
+              <a class="card" href={href(t.id)}>
+                <span class="tile-name">{t.label}</span>
+                {t.claimsPaid ? (
+                  <span class="chip chip-warning"><QrCode size={14} stroke-width={1.75} />Avisó pago por QR</span>
+                ) : (
+                  <span class="chip chip-info"><Receipt size={14} stroke-width={1.75} />Por cobrar</span>
+                )}
+                <span class="tile-total num">{formatBs(t.total)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     {tables.length > 0 ? (
       <ul class="floor" role="list">
         {tables.map((t) => (
@@ -204,10 +236,48 @@ const since = (t: Tab) => Date.parse(t.openedAt);
     gap: 0.25rem;
   }
 
+  .cash {
+    margin-bottom: 2rem;
+  }
+
+  .cash ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cash a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    min-height: 3.5rem;
+    padding: 0.75rem 0.875rem;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .cash a:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .cash .tile-total {
+    margin-left: auto;
+  }
+
+  .cash .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
   .counter {
     margin-top: 2rem;
   }
 
+  .cash h2,
   .counter h2 {
     margin: 0 0 0.75rem;
     font-size: var(--text-2xl);

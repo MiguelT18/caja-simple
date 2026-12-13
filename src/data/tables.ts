@@ -1,4 +1,5 @@
 // Mesas y cocina de un restaurante (docs/modelo-de-datos.md › Mesas y cocina). Nunca va a la caché.
+import { bestDiscount, type Promo } from "@/lib/promos";
 import type { Supabase } from "@/lib/supabase";
 import { fail } from "./mappers";
 
@@ -64,6 +65,7 @@ export function itemState(item: { voidedAt: string | null; deliveredAt: string |
 
 export interface TabItem {
   id: string;
+  productId: string | null;
   name: string;
   qty: number;
   price: number;
@@ -91,7 +93,7 @@ export interface Tab {
 }
 
 const TAB_COLUMNS =
-  "id, label, status, table_id, waiter_id, created_at, claims_paid_at, order_tables(table_id), order_items(id, name, qty, unit_price, note, delivered_at, voided_at, void_requested_at, void_reason, order_tickets(sent_at), order_tasks(status))";
+  "id, label, status, table_id, waiter_id, created_at, claims_paid_at, order_tables(table_id), order_items(id, product_id, name, qty, unit_price, note, delivered_at, voided_at, void_requested_at, void_reason, order_tickets(sent_at), order_tasks(status))";
 
 // El tipo generado no sigue las relaciones de más de un nivel: se describe lo que trae TAB_COLUMNS.
 interface TabRow {
@@ -105,6 +107,7 @@ interface TabRow {
   order_tables: { table_id: string }[];
   order_items: {
     id: string;
+    product_id: string | null;
     name: string;
     qty: number;
     unit_price: number;
@@ -122,6 +125,7 @@ export function toTab(o: TabRow): Tab {
   const items = o.order_items
     .map((i): TabItem => ({
       id: i.id,
+      productId: i.product_id,
       name: i.name,
       qty: i.qty,
       price: Number(i.unit_price),
@@ -146,6 +150,31 @@ export function toTab(o: TabRow): Tab {
     total: Math.round(live.reduce((s, i) => s + i.qty * i.price, 0) * 100) / 100,
     ready: live.filter((i) => i.state === "listo").reduce((s, i) => s + i.qty, 0),
   };
+}
+
+/**
+ * Lo que descuentan hoy las promociones en la cuenta: la base cobra así (una línea por plato y precio), y la
+ * precuenta y el vuelto tienen que decir lo mismo.
+ */
+export function tabDiscount(items: TabItem[], promos: Record<string, Promo[]>) {
+  const lines = new Map<string, { productId: string; qty: number; price: number }>();
+  for (const i of items) {
+    if (i.state === "anulado" || !i.productId) continue;
+    const key = `${i.productId}:${i.price}`;
+    const line = lines.get(key) ?? { productId: i.productId, qty: 0, price: i.price };
+    lines.set(key, { ...line, qty: line.qty + i.qty });
+  }
+  const total = [...lines.values()].reduce((s, l) => s + (bestDiscount(promos[l.productId] ?? [], l.qty, l.price)?.discount ?? 0), 0);
+  return Math.round(total * 100) / 100;
+}
+
+/** El QR de cobro del negocio (enlace firmado), o undefined si no lo subió. */
+export async function payQrUrl(sb: Supabase, businessId: string) {
+  const { data, error } = await sb.from("businesses").select("pay_qr_path").eq("id", businessId).single();
+  fail(error);
+  if (!data!.pay_qr_path) return undefined;
+  const signed = await sb.storage.from("branch-images").createSignedUrl(data!.pay_qr_path, 3600);
+  return signed.data?.signedUrl;
 }
 
 export interface FloorTable {

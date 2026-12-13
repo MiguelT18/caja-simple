@@ -116,6 +116,7 @@ export async function movements(sb: Supabase, branchIds: string[], from: string,
     total: s.voided_at ? 0 : Number(s.total ?? 0),
     voided: s.voided_at ? Number(s.total ?? 0) : null,
     payment: s.payment_method ?? "efectivo",
+    cashPart: s.voided_at ? 0 : Number(s.cash_part ?? 0),
     receiptPath: s.receipt_path ?? null,
   }));
   const expenseList: Expense[] = (expenses.data ?? []).map((g) => ({

@@ -2,14 +2,15 @@
 // equipo (localStorage), así no se pierde al salir ni sin conexión; reintentar el envío no duplica la comanda.
 import { actions } from "astro:actions";
 import { navigate } from "astro:transitions/client";
-import { ArrowRightLeft, Ban, BellRing, Check, ChefHat, CircleDashed, Combine, Minus, Plus, Receipt, Search, Send, SquarePlus, StickyNote, X } from "lucide-react";
+import { ArrowRightLeft, Ban, BellRing, Check, ChefHat, CircleDashed, Combine, Minus, Plus, Receipt, Search, Wallet, Send, SquarePlus, StickyNote, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatBs, plural } from "@/lib/format";
-import type { ItemState, MenuDish, Tab } from "@/data/tables";
+import type { ItemState, MenuDish, Tab, TabItem } from "@/data/tables";
 import { refreshRegions } from "@/scripts/refresh";
 import { confirmDialog, flashToast, toast } from "@/scripts/dialogs";
 import { AppDialog } from "./AppDialog";
+import { BillDialog, ChargeDialog, VoidDialog, type Money } from "./TabBill";
 import { safeAction } from "./products/form";
 
 interface Line {
@@ -35,6 +36,7 @@ interface Props {
   otherTabs: { id: string; label: string }[];
   /** La página del mapa de mesas. */
   mapHref: string;
+  money: Money;
 }
 
 const STATES: Record<ItemState, { label: string; chip: string; Icon: typeof Check }> = {
@@ -71,13 +73,16 @@ function useDraft(orderId: string) {
 
 type Picker = "mover" | "sumar" | "juntar";
 
-export default function TabEditor({ tab, dishes, favorites, freeTables, otherTabs, mapHref }: Props) {
+export default function TabEditor({ tab, dishes, favorites, freeTables, otherTabs, mapHref, money }: Props) {
   const { draft, update, reset } = useDraft(tab.id);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(favorites.length ? "favoritos" : "todo");
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState<Picker>();
+  const [dialog, setDialog] = useState<"precuenta" | "cobrar" | "anular">();
+  /** El plato que se está anulando. */
+  const [voiding, setVoiding] = useState<TabItem>();
 
   const lines = draft?.lines ?? [];
   const dishOf = (id: string) => dishes.find((d) => d.id === id);
@@ -132,7 +137,24 @@ export default function TabEditor({ tab, dishes, favorites, freeTables, otherTab
 
   async function askBill() {
     if (count && !(await confirmDialog(`Hay ${plural(count, "plato anotado", "platos anotados")} sin enviar: no entran en la cuenta.`, { title: "¿Pedir la cuenta igual?", confirmLabel: "Pedir la cuenta" }))) return;
-    await run(() => actions.requestBill({ orderId: tab.id }), "La cuenta quedó por cobrar.");
+    if (await run(() => actions.requestBill({ orderId: tab.id }))) setDialog("precuenta");
+  }
+
+  async function voidItem(item: TabItem, reason: string, qty: number) {
+    setVoiding(undefined);
+    if (money.canVoid) await run(() => actions.voidItem({ itemId: item.id, qty, reason }), "Plato anulado.");
+    else await run(() => actions.requestVoid({ itemId: item.id, reason }), "Anulación pedida: la aprueba la caja.");
+  }
+
+  async function voidTab(reason?: string) {
+    setDialog(undefined);
+    setBusy(true);
+    const { error } = await safeAction(() => actions.voidTab({ orderId: tab.id, reason }));
+    setBusy(false);
+    if (error) return toast(error.message, "error");
+    localStorage.removeItem(`comanda:${tab.id}`);
+    flashToast(reason ? "Cuenta anulada." : "Cuenta cerrada sin consumo.");
+    await navigate(mapHref);
   }
 
   async function pick(target: { id: string; name: string }) {
@@ -161,12 +183,21 @@ export default function TabEditor({ tab, dishes, favorites, freeTables, otherTab
     juntar: { title: "Juntar con otra cuenta", options: otherTabs.map((t) => ({ id: t.id, name: t.label })), empty: "No hay otras cuentas abiertas." },
   };
 
+  const empty = tab.items.every((i) => i.state === "anulado");
+  const canCharge = !!money.shiftId && !empty;
+
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap gap-2 pointer-coarse:[&>button]:min-h-11">
-        <Button type="button" variant="outline" onClick={askBill} disabled={busy || !tab.items.some((i) => i.state !== "anulado")}>
+        {canCharge && (
+          <Button type="button" onClick={() => setDialog("cobrar")} disabled={busy}>
+            <Wallet />
+            Cobrar <span className="num">{formatBs(tab.total - money.discount)}</span>
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={askBill} disabled={busy || empty}>
           <Receipt />
-          {tab.status === "por_cobrar" ? "Por cobrar" : "Pedir la cuenta"}
+          {tab.status === "por_cobrar" ? "Ver la precuenta" : "Pedir la cuenta"}
         </Button>
         {tab.tableId && (
           <>
@@ -184,6 +215,20 @@ export default function TabEditor({ tab, dishes, favorites, freeTables, otherTab
           <Combine />
           Juntar
         </Button>
+        {(empty || money.canVoid) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={async () => {
+              if (!empty) return setDialog("anular");
+              if (await confirmDialog("No tiene nada pedido: la mesa queda libre.", { title: "¿Cerrar la cuenta?", confirmLabel: "Cerrar cuenta" })) await voidTab();
+            }}
+          >
+            <Ban />
+            {empty ? "Cerrar sin consumo" : "Anular cuenta"}
+          </Button>
+        )}
       </div>
 
       {tab.items.length > 0 && (
@@ -203,23 +248,49 @@ export default function TabEditor({ tab, dishes, favorites, freeTables, otherTab
             {tab.items.map((i) => {
               const state = STATES[i.state];
               return (
-                <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2">
-                  <span className="num w-8 shrink-0 font-bold">{i.qty}×</span>
-                  <span className="min-w-0 flex-1">
-                    <span className={i.state === "anulado" ? "line-through" : ""}>{i.name}</span>
-                    {i.note && <span className="text-muted-foreground block text-sm">{i.note}</span>}
-                    {i.voidReason && <span className="text-muted-foreground block text-sm">Anulado: {i.voidReason}</span>}
+                <li key={i.id} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-1 px-2 py-2">
+                  <span className="num font-bold">{i.qty}×</span>
+                  <span className="flex min-w-0 items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className={i.state === "anulado" ? "line-through" : ""}>{i.name}</span>
+                      {i.note && <span className="text-muted-foreground block text-sm">{i.note}</span>}
+                      {i.voidReason && (
+                        <span className="text-muted-foreground block text-sm">
+                          {i.voidRequested ? "Piden anular" : "Anulado"}: {i.voidReason}
+                        </span>
+                      )}
+                    </span>
+                    <span className="num shrink-0 text-sm">{formatBs(i.qty * i.price)}</span>
                   </span>
-                  <span className="num text-sm">{formatBs(i.qty * i.price)}</span>
-                  <span className={`chip ${state.chip} inline-flex items-center gap-1`}>
-                    <state.Icon size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {state.label}
+                  <span className="col-start-2 flex flex-wrap items-center gap-2">
+                    <span className={`chip ${state.chip} inline-flex items-center gap-1`}>
+                      <state.Icon size={14} strokeWidth={1.75} aria-hidden="true" />
+                      {state.label}
+                    </span>
+                    <span className="ml-auto flex flex-wrap justify-end gap-2 pointer-coarse:[&>button]:min-h-11">
+                      {i.state === "listo" && (
+                        <Button type="button" size="sm" onClick={() => run(() => actions.deliverItems({ orderId: tab.id, itemId: i.id }))} disabled={busy}>
+                          Entregar
+                        </Button>
+                      )}
+                      {i.state !== "anulado" && !i.voidRequested && (
+                        <Button type="button" size="sm" variant="ghost" aria-label={`${money.canVoid ? "Anular" : "Pedir anulación de"} ${i.name}`} onClick={() => setVoiding(i)} disabled={busy}>
+                          <Ban />
+                          {money.canVoid ? "Anular" : "Pedir anulación"}
+                        </Button>
+                      )}
+                      {i.voidRequested && money.canVoid && (
+                        <>
+                          <Button type="button" size="sm" variant="outline" onClick={() => run(() => actions.rejectVoid({ itemId: i.id }), "Anulación rechazada.")} disabled={busy}>
+                            Rechazar
+                          </Button>
+                          <Button type="button" size="sm" variant="destructive" onClick={() => run(() => actions.voidItem({ itemId: i.id }), "Plato anulado.")} disabled={busy}>
+                            Aprobar anulación
+                          </Button>
+                        </>
+                      )}
+                    </span>
                   </span>
-                  {i.state === "listo" && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => run(() => actions.deliverItems({ orderId: tab.id, itemId: i.id }))} disabled={busy}>
-                      Entregar
-                    </Button>
-                  )}
                 </li>
               );
             })}
@@ -336,6 +407,30 @@ export default function TabEditor({ tab, dishes, favorites, freeTables, otherTab
             </Button>
           </div>
         </div>
+      )}
+
+      {dialog === "precuenta" && (
+        <BillDialog
+          tab={tab}
+          money={money}
+          onCharge={canCharge ? () => setDialog("cobrar") : undefined}
+          onClaim={() => run(() => actions.claimPaid({ orderId: tab.id }), "Caja avisada.")}
+          onClose={() => setDialog(undefined)}
+        />
+      )}
+      {dialog === "cobrar" && <ChargeDialog tab={tab} money={money} mapHref={mapHref} onClose={() => setDialog(undefined)} />}
+      {dialog === "anular" && (
+        <VoidDialog title={`Anular ${tab.label}`} description="No se cobra. Lo ya preparado queda como merma." confirmLabel="Anular cuenta" onConfirm={(reason) => voidTab(reason)} onClose={() => setDialog(undefined)} />
+      )}
+      {voiding && (
+        <VoidDialog
+          title={`${money.canVoid ? "Anular" : "Pedir anulación"}: ${voiding.name}`}
+          description={money.canVoid ? "La cocina lo ve tachado." : "La aprueba la caja o quien administra."}
+          confirmLabel={money.canVoid ? "Anular" : "Pedir anulación"}
+          maxQty={money.canVoid ? voiding.qty : 1}
+          onConfirm={(reason, qty) => voidItem(voiding, reason, qty)}
+          onClose={() => setVoiding(undefined)}
+        />
       )}
 
       {picker && (

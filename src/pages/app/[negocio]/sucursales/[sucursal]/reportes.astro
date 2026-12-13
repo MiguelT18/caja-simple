@@ -45,7 +45,13 @@ const [moves, lines] = sample
 const salesTotal = sum(moves.sales.map((s) => s.total));
 const expensesTotal = sum(moves.expenses.map((g) => g.amount));
 const live = moves.sales.filter((s) => s.voided === null);
-const byPayment = totalsBy(live.map((s): [string, number] => [paymentLabel[s.payment], s.total]));
+// Un pago combinado cuenta cada parte en su medio.
+const byPayment = totalsBy(
+  live.flatMap((s): [string, number][] => [
+    [paymentLabel[s.payment], s.total - (s.cashPart ?? 0)],
+    ...(s.cashPart ? [[paymentLabel.efectivo, s.cashPart] as [string, number]] : []),
+  ]),
+);
 
 const monthFormat = new Intl.DateTimeFormat("es-BO", { month: "short", year: "numeric", timeZone: "UTC" });
 const periodLabel = (date: string) =>

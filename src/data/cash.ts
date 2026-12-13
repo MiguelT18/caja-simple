@@ -52,7 +52,7 @@ export function shiftCash(
   const shiftSales = moves.sales.filter((s) => s.shiftId === shiftId && s.date === date);
   const sales = sum(shiftSales.map((s) => s.total));
   // Al cajón solo entra el efectivo: QR y transferencia no se cuentan en el arqueo.
-  const cash = sum(shiftSales.filter((s) => s.payment === "efectivo").map((s) => s.total));
+  const cash = sum(shiftSales.map((s) => (s.payment === "efectivo" ? s.total : (s.cashPart ?? 0))));
   const expenses = sum(moves.expenses.filter((g) => g.shiftId === shiftId && g.date === date).map((g) => g.amount));
   // Los retiros de la dueña salen del cajón, pero no son gastos.
   const withdrawals = sum(moves.withdrawals.filter((w) => w.shiftId === shiftId && w.date === date).map((w) => w.amount));

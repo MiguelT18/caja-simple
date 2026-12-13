@@ -65,6 +65,12 @@ export function notificationHref(n: Notification, memberships: Membership[]): st
       return inBranch("gastos");
     case "sale_voided":
       return inBranch("ventas");
+    case "dish_ready":
+    case "void_request":
+      // La cuenta de la mesa; si ya se cobró, su página lo dice.
+      return inBranch(n.data.order_id ? `mesas/${n.data.order_id}` : "mesas");
+    case "table_call":
+      return inBranch("mesas");
     case "category_request":
     case "category_answer":
     case "fixed_change_request":

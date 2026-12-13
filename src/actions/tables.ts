@@ -2,6 +2,7 @@
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { renderSVG } from "uqr";
+import { payment, saleInvoice } from "./sales";
 import { check, count, db, extension, imageFile, name, uploadLimit, uuid } from "./shared";
 
 const orderId = z.object({ orderId: uuid });
@@ -56,6 +57,37 @@ export const tables = {
   mergeTabs: defineAction({
     input: orderId.extend({ intoId: uuid }),
     handler: async ({ orderId, intoId }, context) => run(db(context).rpc("merge_tabs", { p_from: orderId, p_into: intoId })),
+  }),
+
+  /**
+   * Cobra la cuenta en el turno abierto y la convierte en venta. `saleId` lo pone quien envía: reintentar no cobra dos
+   * veces. `cashPart`: con QR o transferencia, lo que además se pagó en efectivo.
+   */
+  chargeTab: defineAction({
+    input: z.object({ orderId: uuid, saleId: uuid, shiftId: uuid, payment, cashPart: z.number().positive().max(9_999_999).optional(), invoice: saleInvoice.optional() }),
+    handler: async ({ orderId, saleId, shiftId, payment, cashPart, invoice }, context) =>
+      run(db(context).rpc("charge_tab", { p_order: orderId, p_sale: saleId, p_shift: shiftId, p_payment: payment, p_cash_part: cashPart, p_invoice: invoice })),
+  }),
+
+  /** Quien atiende avisa que el cliente pagó con el QR: la caja lo confirma al cobrar. */
+  claimPaid: defineAction({ input: orderId, handler: async ({ orderId }, context) => run(db(context).rpc("claim_paid", { p_order: orderId })) }),
+
+  /** Quien atiende pide anular un plato enviado; lo decide la caja o quien administra. */
+  requestVoid: defineAction({
+    input: z.object({ itemId: uuid, reason: name(120, "Elige el motivo") }),
+    handler: async ({ itemId, reason }, context) => run(db(context).rpc("request_void", { p_item: itemId, p_reason: reason })),
+  }),
+
+  voidItem: defineAction({
+    input: z.object({ itemId: uuid, qty: z.number().int().min(1).max(99).optional(), reason: name(120, "Elige el motivo").optional() }),
+    handler: async ({ itemId, qty, reason }, context) => run(db(context).rpc("void_item", { p_item: itemId, p_qty: qty, p_reason: reason })),
+  }),
+
+  rejectVoid: defineAction({ input: z.object({ itemId: uuid }), handler: async ({ itemId }, context) => run(db(context).rpc("reject_void", { p_item: itemId })) }),
+
+  voidTab: defineAction({
+    input: z.object({ orderId: uuid, reason: name(120, "Elige el motivo").optional() }),
+    handler: async ({ orderId, reason }, context) => run(db(context).rpc("void_tab", { p_order: orderId, p_reason: reason })),
   }),
 
   /** Agrega mesas numeradas a continuación de la mayor («Mesa 8», «Mesa 9»…). */

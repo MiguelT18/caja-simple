@@ -193,6 +193,8 @@ export interface Sale {
   /** Lo que se anuló (el total original), o null. */
   voided: number | null;
   payment: PaymentMethod;
+  /** Pago combinado: lo que además se pagó en efectivo en una venta por QR o transferencia. */
+  cashPart?: number;
   /** Comprobante del pago por QR o transferencia (ruta en el bucket sale-receipts), o null. */
   receiptPath: string | null;
 }
