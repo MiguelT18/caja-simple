@@ -24,19 +24,22 @@ export interface Dish {
 
 /** Lo que se configura en «Mesas y cocina» de una sucursal. */
 export async function salonSetup(sb: Supabase, businessId: string, branchId: string) {
-  const [tables, stations, products, branch, business] = await Promise.all([
+  const [tables, stations, products, branch, business, devices] = await Promise.all([
     sb.from("dining_tables").select("id, name, active").eq("branch_id", branchId).order("sort").order("created_at"),
     sb.from("stations").select("id, name").eq("business_id", businessId).order("sort").order("created_at"),
     sb.from("products").select("id, name, station_id, categories(name), components:product_components!product_components_combo_id_business_id_fkey(component_id)").eq("business_id", businessId).order("name"),
     sb.from("branches").select("kitchen_alert_min").eq("id", branchId).single(),
     sb.from("businesses").select("pay_qr_path").eq("id", businessId).single(),
+    // Vinculadas: ya usaron su código (pair_expires_at queda vacío) y no se quitaron.
+    sb.from("station_devices").select("id, station_id, last_seen_at").eq("branch_id", branchId).is("revoked_at", null).is("pair_expires_at", null).order("created_at"),
   ]);
-  for (const r of [tables, stations, products, branch, business]) fail(r.error);
+  for (const r of [tables, stations, products, branch, business, devices]) fail(r.error);
   const payQrPath = business.data!.pay_qr_path;
   const signed = payQrPath ? await sb.storage.from("branch-images").createSignedUrl(payQrPath, 3600) : undefined;
   return {
     tables: (tables.data ?? []) as DiningTable[],
     stations: (stations.data ?? []) as Station[],
+    screens: (devices.data ?? []).map((d) => ({ id: d.id, stationId: d.station_id, seenAt: d.last_seen_at })),
     // Un combo se reparte solo entre las estaciones de sus productos: no se le asigna una.
     dishes: (products.data ?? [])
       .filter((p) => !p.components?.length)

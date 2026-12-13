@@ -9,6 +9,7 @@ import { payables } from "./payables";
 import { products } from "./products";
 import { promotions } from "./promotions";
 import { sales } from "./sales";
+import { screen } from "./screen";
 import { shifts } from "./shifts";
 import { stats } from "./stats";
 import { tables } from "./tables";
@@ -27,5 +28,6 @@ export const server = {
     ...account,
     ...whatsapp,
     ...stats,
-    ...tables
+    ...tables,
+    ...screen
 };

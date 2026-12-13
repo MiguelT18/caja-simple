@@ -81,6 +81,9 @@ const LIVE_ACTIONS = new Set([
   "moveTab",
   "addTabTable",
   "mergeTabs",
+  // La pantalla de cocina: cambia solo sus platos.
+  "screenTask",
+  "pairScreen",
 ]);
 
 /** Acciones tras las que la persona puede dejar de ver un negocio: para invalidarlo hay que leer sus negocios antes. */

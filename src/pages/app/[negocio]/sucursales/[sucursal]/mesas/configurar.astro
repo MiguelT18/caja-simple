@@ -1,12 +1,13 @@
 ---
 // Mesas y cocina de una sucursal de restaurante: mesas, estaciones, qué prepara cada una y el QR de cobro.
-import { Pencil, Plus, QrCode, Trash, UtensilsCrossed } from "@lucide/astro";
+import { MonitorSmartphone, Pencil, Plus, QrCode, Trash, Unlink, UtensilsCrossed } from "@lucide/astro";
 import FormInput from "@/components/app/FormInput.astro";
 import LockedPreview from "@/components/app/LockedPreview.astro";
 import Modal from "@/components/app/Modal.astro";
 import PhotoField from "@/components/app/PhotoField.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import Layout from "@/layouts/Layout.astro";
+import { stamp } from "@/lib/dates";
 import { branchContext, businessHref, entryHref, salonSetup, shiftBarData } from "@/data/queries";
 
 const { negocio, sucursal } = Astro.params;
@@ -19,6 +20,7 @@ const setup = locked
   ? {
       tables: ["Mesa 1", "Mesa 2", "Mesa 3", "Mesa 4", "Mesa 5", "Mesa 6"].map((name, i) => ({ id: String(i), name, active: true })),
       stations: [{ id: "parrilla", name: "Parrilla" }, { id: "cocina", name: "Cocina" }],
+      screens: [],
       dishes: [
         { id: "a", name: "Pacú a la parrilla", category: "Platos", stationId: "parrilla" },
         { id: "b", name: "Porción de mote", category: "Guarniciones", stationId: "cocina" },
@@ -120,6 +122,23 @@ const suggestions = ["Parrilla", "Cocina"].filter((n) => !stations.some((s) => s
               <button type="button" class="icon-btn" data-open-dialog={`station-${s.id}`} aria-label={`Editar ${s.name}`}>
                 <Pencil size={18} stroke-width={1.75} />
               </button>
+              <ul class="screens" role="list">
+                {setup.screens.filter((d) => d.stationId === s.id).map((d) => (
+                  <li>
+                    <MonitorSmartphone size={16} stroke-width={1.75} aria-hidden="true" />
+                    <span>Pantalla vinculada{d.seenAt && ` · vista ${stamp(d.seenAt)}`}</span>
+                    <form data-action="revokeStationDevice" data-success="Pantalla desvinculada." data-confirm="¿Desvincular esa pantalla? Deja de mostrar pedidos." data-confirm-label="Desvincular" data-danger>
+                      <input type="hidden" name="id" value={d.id} />
+                      <button type="submit" class="btn btn-ghost-danger"><Unlink size={16} stroke-width={1.75} />Desvincular</button>
+                    </form>
+                  </li>
+                ))}
+                <li>
+                  <button type="button" class="btn btn-secondary" data-pair={s.id} data-branch={branch.id} data-name={s.name}>
+                    <MonitorSmartphone size={18} stroke-width={1.75} />Vincular pantalla
+                  </button>
+                </li>
+              </ul>
               {!locked && (
                 <Modal id={`station-${s.id}`} title={s.name} action="saveStation" submitLabel="Guardar" hidden={{ id: s.id, businessId: business.id }}>
                   <FormInput form={`station-${s.id}-form`} name="name" label="Nombre" value={s.name} required maxlength={30} autocomplete="off" />
@@ -218,6 +237,20 @@ const suggestions = ["Parrilla", "Cocina"].filter((n) => !stations.some((s) => s
     </section>
   </LockedPreview>
 
+  <dialog id="pair-dialog" class="modal" aria-labelledby="pair-title">
+    <div class="modal-form">
+      <header class="modal-head">
+        <h2 id="pair-title">Vincular pantalla</h2>
+        <p>En el celular o la tablet de la cocina, escanea el QR o entra a <strong>{Astro.url.host}/pantalla/vincular</strong> y escribe el código. Vale 10 minutos y sirve una sola vez.</p>
+      </header>
+      <div class="pair-qr" data-pair-qr></div>
+      <p class="pair-code num" data-pair-code></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" data-close-dialog>Listo</button>
+      </div>
+    </div>
+  </dialog>
+
   {!locked && (
     <>
       <Modal id="add-tables" title="Agregar mesas" description="Se numeran a continuación de las que ya hay. Después puedes cambiarles el nombre." action="addTables" submitLabel="Agregar" hidden={{ businessId: business.id, branchId: branch.id }}>
@@ -231,6 +264,30 @@ const suggestions = ["Parrilla", "Cocina"].filter((n) => !stations.some((s) => s
 </Layout>
 
 <script>
+  import { actions } from "astro:actions";
+  import { toast } from "@/scripts/dialogs";
+  import { refreshRegions } from "@/scripts/refresh";
+
+  // «Vincular pantalla»: pide un código nuevo y lo muestra con su QR. Al cerrar, se ve la pantalla ya vinculada.
+  document.addEventListener("click", async (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>("[data-pair]");
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    const form = new FormData();
+    form.set("stationId", button.dataset.pair!);
+    form.set("branchId", button.dataset.branch!);
+    const { data, error } = await actions.createStationCode(form);
+    button.disabled = false;
+    if (error) return toast(error.message, "error");
+    const dialog = document.getElementById("pair-dialog") as HTMLDialogElement;
+    dialog.querySelector("h2")!.textContent = `Pantalla de ${button.dataset.name}`;
+    // El QR lo dibuja el servidor (uqr): es SVG propio, no contenido de nadie.
+    dialog.querySelector("[data-pair-qr]")!.innerHTML = data.qr;
+    dialog.querySelector("[data-pair-code]")!.textContent = `${data.code.slice(0, 5)} ${data.code.slice(5)}`;
+    dialog.showModal();
+    dialog.addEventListener("close", () => void refreshRegions(["stations"]), { once: true });
+  });
+
   // «Todo a Parrilla»: marca esa estación en los platos de la categoría. Delegado: el formulario se cambia tras guardar.
   document.addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLElement>("[data-assign-all]");
@@ -326,6 +383,7 @@ const suggestions = ["Parrilla", "Cocina"].filter((n) => !stations.some((s) => s
 
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     padding: 0.25rem 0.5rem;
@@ -350,6 +408,46 @@ const suggestions = ["Parrilla", "Cocina"].filter((n) => !stations.some((s) => s
   .row-meta {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .screens {
+    display: grid;
+    flex-basis: 100%;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0 0 0.5rem;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
+  .screens li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* El QR siempre sobre blanco: las cámaras no leen uno invertido. */
+  .pair-qr {
+    justify-self: center;
+    width: min(16rem, 100%);
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    background: var(--color-qr-paper);
+  }
+
+  .pair-qr :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .pair-code {
+    margin: 0;
+    text-align: center;
+    font-size: var(--text-3xl);
+    font-weight: var(--font-extrabold);
+    letter-spacing: 0.08em;
   }
 
   .quick {

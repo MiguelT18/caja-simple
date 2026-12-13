@@ -1,6 +1,7 @@
 // Mesas y cocina: lo que configura quien es titular. RLS y los triggers de la base deciden (plan pago, mesa ocupada).
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
+import { renderSVG } from "uqr";
 import { check, count, db, extension, imageFile, name, uploadLimit, uuid } from "./shared";
 
 const orderId = z.object({ orderId: uuid });
@@ -110,6 +111,27 @@ export const tables = {
     input: z.object({ id: uuid }),
     handler: async ({ id }, context) => {
       check((await db(context).from("stations").delete().eq("id", id)).error);
+      return { ok: true };
+    },
+  }),
+
+  /** Un código de un solo uso para vincular una pantalla a una estación de esta sucursal, con su QR. */
+  createStationCode: defineAction({
+    accept: "form",
+    input: z.object({ stationId: uuid, branchId: uuid }),
+    handler: async ({ stationId, branchId }, context) => {
+      const { data, error } = await db(context).rpc("create_station_code", { p_station: stationId, p_branch: branchId });
+      check(error);
+      const url = new URL(`/pantalla/vincular?c=${data}`, context.url).href;
+      return { code: data!, url, qr: renderSVG(url) };
+    },
+  }),
+
+  revokeStationDevice: defineAction({
+    accept: "form",
+    input: z.object({ id: uuid }),
+    handler: async ({ id }, context) => {
+      check((await db(context).rpc("revoke_station_device", { p_device: id })).error);
       return { ok: true };
     },
   }),

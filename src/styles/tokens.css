@@ -7,6 +7,8 @@
 	/* Neutros cálidos */
 	--color-bg: light-dark(#faf8f5, #171310);
 	--color-surface: light-dark(#ffffff, #211c18);
+	/* Fondo de un QR: blanco en los dos temas, para que la cámara lo lea. */
+	--color-qr-paper: #ffffff;
 	--color-surface-muted: light-dark(#f3efe9, #2b2520);
 	--color-border: light-dark(#e7e1d8, #3a322b);
 	--color-border-strong: light-dark(#d3cabd, #4d433a);
