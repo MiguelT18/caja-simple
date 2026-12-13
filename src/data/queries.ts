@@ -21,3 +21,4 @@ export { businessPromotions, promotionsToday, type Promotion } from "./promotion
 export { myNews, NEWS_SEEN_COOKIE } from "./news"; // novedades de la app
 export { INBOX_PAGE_SIZE, inboxCounts, inboxPage, type InboxFilters } from "./inbox"; // Bandeja de avisos
 export { whatsappState, type WaConversation, type WhatsappState } from "./whatsapp"; // asistente de WhatsApp
+export { salonSetup, type DiningTable, type Dish, type Station } from "./tables"; // mesas y cocina

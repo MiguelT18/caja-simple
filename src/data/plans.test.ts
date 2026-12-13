@@ -41,6 +41,10 @@ describe("planLimits coincide con la base", () => {
     expect(latest("private.employee_cap")).toMatch(/when 'Gratis' then 0 when 'Pro' then null else 3/);
     expect([planLimits.Gratis.employees, planLimits.Negocio.employees, planLimits.Pro.employees]).toEqual([0, 3, null]);
   });
+  it("meseros aparte: Libreta 0, Caja 5, Caja Fuerte sin tope", () => {
+    expect(latest("private.waiter_cap")).toMatch(/when 'Gratis' then 0 when 'Pro' then null else 5/);
+    expect([planLimits.Gratis.waiters, planLimits.Negocio.waiters, planLimits.Pro.waiters]).toEqual([0, 5, null]);
+  });
   it("ideas con IA solo en Caja Fuerte", () => {
     expect(latest("public.ai_ideas_quota")).toMatch(/effective_plan\(p_business\) <> 'Pro'/);
     expect([planLimits.Gratis.ai, planLimits.Negocio.ai, planLimits.Pro.ai]).toEqual([false, false, true]);

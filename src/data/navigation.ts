@@ -1,4 +1,4 @@
-import { CalendarCheck, ClipboardList, Megaphone, MessageCircle, BadgePercent, Gem, CalendarClock, HandCoins, BriefcaseBusiness, Search, ChartColumn, ChartLine, Clock, LayoutDashboard, Package, Receipt, ShoppingCart, Users, Wallet, Boxes, Settings, UserRound, LifeBuoy, Inbox } from "@lucide/astro";
+import { CalendarCheck, ClipboardList, Megaphone, MessageCircle, BadgePercent, Gem, CalendarClock, HandCoins, BriefcaseBusiness, Search, ChartColumn, ChartLine, Clock, LayoutDashboard, Package, Receipt, ShoppingCart, Users, Wallet, Boxes, Settings, UserRound, LifeBuoy, Inbox, UtensilsCrossed } from "@lucide/astro";
 import { catalogLabel } from "./kinds";
 import { planLimits } from "./plans";
 import type { Branch } from "./types";
@@ -33,6 +33,8 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
         // Vende quien trabaja en la sucursal; la dueña, solo si se agregó como empleada ahí.
         ...(m.role !== "dueño" || m.employee?.branchId === branch.id ? [{ id: "vender", label: "Vender", href: href("registrar-venta"), icon: ShoppingCart }] : []),
         ...(m.role === "dueño" ? [{ id: "resumen", label: "Resumen", href: href(), icon: LayoutDashboard }] : []),
+        // Mesas y comandas: restaurantes.
+        ...(m.business.kind === "restaurante" && m.role === "dueño" ? [{ id: "mesas", label: "Mesas", href: href("mesas"), icon: UtensilsCrossed }] : []),
         { id: "ventas", label: "Ventas", href: href("ventas"), icon: Receipt },
         { id: "gastos", label: "Gastos", href: href("gastos"), icon: Wallet },
         { id: "inventario", label: "Inventario", href: href("inventario"), icon: Boxes },

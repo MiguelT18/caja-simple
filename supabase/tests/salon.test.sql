@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(29);
+select plan(30);
 
 -- Datos -----------------------------------------------------------------------------------------------------------
 
@@ -120,6 +120,8 @@ update public.inventory set price = 99 where product_id = '30000000-0000-4000-a0
 set local role authenticated;
 select throws_ok($$ update public.shift_closes set status = 'cerrado', counted = 100 where status = 'en-curso' and branch_id = (select branch from ids) $$,
   'P0001', null, 'El último turno del día no se cierra con cuentas abiertas');
+select throws_ok($$ select public.charge_order('50000000-0000-4000-a000-000000000001', '70000000-0000-4000-a000-000000000009',
+  (select shift from ids), 'efectivo', '[]'::jsonb) $$, null, null, 'Una cuenta de mesa no se cobra como encargo');
 select lives_ok($$ select public.charge_tab('50000000-0000-4000-a000-000000000001', '70000000-0000-4000-a000-000000000001',
   (select shift from ids), 'qr', 20) $$, 'La caja cobra con pago combinado, aunque el stock no alcance');
 select is(public.charge_tab('50000000-0000-4000-a000-000000000001', '70000000-0000-4000-a000-000000000001', (select shift from ids), 'qr', 20),

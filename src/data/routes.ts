@@ -12,7 +12,7 @@ export const entryHref = (m: Membership) =>
 /** Secciones de sucursal que ve cada rol ("" es el resumen de la sucursal). */
 export const branchSections = (role: Role) =>
   role === "dueño"
-    ? ["", "registrar-venta", "ventas", "gastos", "inventario", "turnos", "reportes", "pedidos", "por-pagar"]
+    ? ["", "registrar-venta", "mesas", "ventas", "gastos", "inventario", "turnos", "reportes", "pedidos", "por-pagar"]
     : ["registrar-venta", "ventas", "gastos", "inventario", "turnos", "equipo", "pedidos", "por-pagar"];
 
 /** Color de una sucursal: el mismo que en «Sucursales» (por su orden en el negocio). */

@@ -347,6 +347,8 @@ export async function openOrders(sb: Supabase, branchId: string): Promise<Order[
     .from("orders")
     .select("id, label, items, phone, due_on, delivery, order_deposits(amount, to_owner)")
     .eq("branch_id", branchId)
+    // Las cuentas de mesa (kind «cuenta») viven en Mesas, no entre los pedidos.
+    .eq("kind", "encargo")
     .is("sale_id", null)
     .order("created_at");
   fail(error);

@@ -5,6 +5,8 @@
 --   empleada@ejemplo.test  empleada de Ejemplo Centro, turno Mañana
 --   gratis@ejemplo.test    dueña de «Ejemplo Gratis» (plan Libreta, ya usó su prueba)
 --   nueva@ejemplo.test     sin negocio: su primer negocio nace en Gratis y puede activar la prueba de 30 días
+--   caja@ejemplo.test      cajera de «Ejemplo Parrilla» (restaurante de duena@; plan Caja)
+--   mesero@ejemplo.test    mesero de «Ejemplo Parrilla»: atiende mesas, no maneja dinero
 --
 -- Los negocios se crean con create_business como cada dueña (los mismos triggers que la app). El historial de la
 -- última semana se inserta con los triggers apagados (session_replication_role = replica): la base no deja abrir
@@ -191,3 +193,77 @@ begin
 end;
 $$;
 set session_replication_role = origin;
+
+-- Restaurante: mesas, estaciones de cocina, una cajera y un mesero ---------------------------------------------------
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+  created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change
+)
+select
+  '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
+  extensions.crypt('ejemplo123', extensions.gen_salt('bf')), now(),
+  '{"provider": "email", "providers": ["email"]}'::jsonb, jsonb_build_object('first_name', u.first_name, 'last_name', 'Ejemplo'),
+  now(), now(), '', '', '', ''
+from (values
+  ('00000000-0000-4000-a000-000000000005'::uuid, 'caja@ejemplo.test', 'Cajera'),
+  ('00000000-0000-4000-a000-000000000006'::uuid, 'mesero@ejemplo.test', 'Mesero')
+) as u (id, email, first_name);
+
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+select gen_random_uuid(), u.id, u.id::text, jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true), 'email', now(), now(), now()
+from auth.users u where u.email in ('caja@ejemplo.test', 'mesero@ejemplo.test');
+
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-a000-000000000001", "role": "authenticated", "aal": "aal1"}', false);
+select public.create_business(
+  p_name => 'Ejemplo Parrilla', p_slug => 'ejemplo-parrilla',
+  p_branch_name => 'Ejemplo Patio', p_branch_slug => 'ejemplo-patio', p_branch_address => 'Calle Ejemplo 7',
+  p_shifts => '[{"name": "Todo el día", "start": "00:00", "end": "23:59", "tone": "afternoon"}]',
+  p_kind => 'restaurante', p_description => 'Restaurante de ejemplo con mesas y cocina.', p_listed => false
+);
+reset role;
+select set_config('request.jwt.claims', '', false);
+update public.businesses set plan = 'Negocio', plan_until = private.today() + 30, trial = false where slug = 'ejemplo-parrilla';
+
+do $$
+declare
+  v_business uuid := (select id from public.businesses where slug = 'ejemplo-parrilla');
+  v_branch uuid;
+  v_shift uuid;
+  v_grill uuid;
+  v_kitchen uuid;
+  v_cat uuid;
+  v_id uuid;
+  r record;
+begin
+  select br.id into v_branch from public.branches br where br.business_id = v_business;
+  select s.id into v_shift from public.shifts s where s.branch_id = v_branch limit 1;
+  insert into public.stations (business_id, name, sort) values (v_business, 'Parrilla', 1) returning id into v_grill;
+  insert into public.stations (business_id, name, sort) values (v_business, 'Cocina', 2) returning id into v_kitchen;
+  insert into public.dining_tables (business_id, branch_id, name, sort)
+  select v_business, v_branch, 'Mesa ' || n, n from generate_series(1, 10) n;
+
+  for r in
+    select * from (values
+      ('Platos', 'Pacú a la parrilla', 55.00, 'grill'), ('Platos', 'Pollo a la parrilla', 35.00, 'grill'),
+      ('Guarniciones', 'Papas fritas', 10.00, 'kitchen'), ('Guarniciones', 'Mote', 8.00, 'kitchen'),
+      ('Bebidas', 'Gaseosa 2 L', 15.00, null), ('Bebidas', 'Refresco de la casa', 8.00, null)
+    ) as p (category, name, price, station)
+  loop
+    select id into v_cat from public.categories where business_id = v_business and name = r.category;
+    if v_cat is null then
+      insert into public.categories (business_id, name) values (v_business, r.category) returning id into v_cat;
+    end if;
+    insert into public.products (business_id, category_id, name, station_id)
+    values (v_business, v_cat, r.name, case r.station when 'grill' then v_grill when 'kitchen' then v_kitchen end)
+    returning id into v_id;
+    insert into public.inventory (business_id, branch_id, product_id, price, stock, min_stock)
+    values (v_business, v_branch, v_id, r.price, null, null);
+  end loop;
+
+  insert into public.employees (business_id, branch_id, email, job_title, person_id, shift_ids, status, handles_cash) values
+    (v_business, v_branch, 'caja@ejemplo.test', 'Cajera', '00000000-0000-4000-a000-000000000005', array[v_shift], 'activo', true),
+    (v_business, v_branch, 'mesero@ejemplo.test', 'Mesero', '00000000-0000-4000-a000-000000000006', array[v_shift], 'activo', false);
+  update public.employees set status = 'activo' where business_id = v_business;
+end;
+$$;

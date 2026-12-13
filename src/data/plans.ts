@@ -27,6 +27,8 @@ export interface PlanLimits {
   promotions: boolean;
   /** Personas en el equipo (la dueña no cuenta). */
   employees: number | null;
+  /** Meseros (equipo que atiende mesas y no maneja dinero), aparte de `employees`. */
+  waiters: number | null;
   /** Ideas con IA en el Resumen. */
   ai: boolean;
 }
@@ -35,9 +37,9 @@ export interface PlanLimits {
 // free_plan_limits, promotions, planes_libreta_caja_fuerte; bulk de importar, en la Action importProducts): esto solo lo
 // muestra y tiene que coincidir. Las sucursales de más se cobran como extras en los planes pagos.
 export const planLimits: Record<PlanName, PlanLimits> = {
-  Gratis: { branches: 1, historyDays: 90, reports: false, products: 150, stock: true, bulk: false, promotions: false, employees: 0, ai: false },
-  Negocio: { branches: null, historyDays: null, reports: true, products: null, stock: true, bulk: true, promotions: true, employees: 3, ai: false },
-  Pro: { branches: null, historyDays: null, reports: true, products: null, stock: true, bulk: true, promotions: true, employees: null, ai: true },
+  Gratis: { branches: 1, historyDays: 90, reports: false, products: 150, stock: true, bulk: false, promotions: false, employees: 0, waiters: 0, ai: false },
+  Negocio: { branches: null, historyDays: null, reports: true, products: null, stock: true, bulk: true, promotions: true, employees: 3, waiters: 5, ai: false },
+  Pro: { branches: null, historyDays: null, reports: true, products: null, stock: true, bulk: true, promotions: true, employees: null, waiters: null, ai: true },
 };
 
 /** Días que dura la prueba del plan Caja: una vez por persona, la activa la dueña en la página Plan (public.start_trial). */

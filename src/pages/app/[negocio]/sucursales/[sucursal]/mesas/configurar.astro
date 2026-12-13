@@ -1,0 +1,467 @@
+---
+// Mesas y cocina de una sucursal de restaurante: mesas, estaciones, qué prepara cada una y el QR de cobro.
+import { Pencil, Plus, QrCode, Trash, UtensilsCrossed } from "@lucide/astro";
+import FormInput from "@/components/app/FormInput.astro";
+import LockedPreview from "@/components/app/LockedPreview.astro";
+import Modal from "@/components/app/Modal.astro";
+import PhotoField from "@/components/app/PhotoField.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import Layout from "@/layouts/Layout.astro";
+import { branchContext, businessHref, entryHref, salonSetup, shiftBarData } from "@/data/queries";
+
+const { negocio, sucursal } = Astro.params;
+const ctx = await branchContext(Astro.locals, negocio!, sucursal!);
+if (!ctx || ctx.business.kind !== "restaurante") return Astro.rewrite("/404");
+if (ctx.role !== "dueño") return Astro.redirect(entryHref(ctx.membership));
+const { branch, business } = ctx;
+const locked = business.plan === "Gratis";
+const setup = locked
+  ? {
+      tables: ["Mesa 1", "Mesa 2", "Mesa 3", "Mesa 4", "Mesa 5", "Mesa 6"].map((name, i) => ({ id: String(i), name, active: true })),
+      stations: [{ id: "parrilla", name: "Parrilla" }, { id: "cocina", name: "Cocina" }],
+      dishes: [
+        { id: "a", name: "Pacú a la parrilla", category: "Platos", stationId: "parrilla" },
+        { id: "b", name: "Porción de mote", category: "Guarniciones", stationId: "cocina" },
+      ],
+      combos: 0,
+      alertMin: 15,
+      payQr: undefined,
+    }
+  : await salonSetup(Astro.locals.supabase, business.id, branch.id);
+const { tables, stations, dishes } = setup;
+const categories = [...new Set(dishes.map((d) => d.category))].sort((a, b) => a.localeCompare(b, "es"));
+const dishCount = (stationId: string) => dishes.filter((d) => d.stationId === stationId).length;
+const suggestions = ["Parrilla", "Cocina"].filter((n) => !stations.some((s) => s.name.toLowerCase() === n.toLowerCase()));
+---
+
+<Layout title={`Mesas y cocina · ${branch.name}`} context={{ membership: ctx.membership, branch, shift: shiftBarData(ctx) }}>
+  <PageHeader {...ctx.backdrop} title="Mesas y cocina" description={`Las mesas de ${branch.name} y a dónde llega cada comanda.`}>
+    {!locked && (
+      <button type="button" class="btn btn-primary" data-open-dialog="add-tables"><Plus size={18} stroke-width={2} />Agregar mesas</button>
+    )}
+  </PageHeader>
+
+  <LockedPreview
+    locked={locked}
+    plan="Negocio"
+    title="Mesas y comandas a cocina"
+    benefit="Quien atiende anota en su celular, la parrilla lo ve al momento y la caja cobra la mesa sin papeles."
+    href={`${businessHref(business)}/plan`}
+  >
+    <section class="block" aria-labelledby="tables-title" data-region="tables">
+      <h2 id="tables-title">Mesas</h2>
+      {tables.length === 0 ? (
+        <p class="empty-state">Todavía no hay mesas. Agrégalas para abrir cuentas desde el mapa.</p>
+      ) : (
+        <ul class="tables" role="list">
+          {tables.map((t) => (
+            <li>
+              <button type="button" class:list={["card table-tile", { off: !t.active }]} data-open-dialog={`table-${t.id}`}>
+                <span class="table-name">{t.name}</span>
+                <span class="table-state">
+                  <Pencil size={14} stroke-width={1.75} />
+                  {t.active ? "Editar" : "Fuera de servicio"}
+                </span>
+              </button>
+              {!locked && (
+                <Modal id={`table-${t.id}`} title={t.name} action="saveTable" submitLabel="Guardar" hidden={{ id: t.id }}>
+                  <FormInput form={`table-${t.id}-form`} name="name" label="Nombre" value={t.name} required maxlength={30} autocomplete="off" />
+                  <label class="check">
+                    <input type="checkbox" name="active" checked={t.active} />
+                    <span>En servicio (sale en el mapa de mesas)</span>
+                  </label>
+                  <form
+                    slot="after"
+                    class="delete-row"
+                    data-action="deleteTable"
+                    data-confirm={`¿Borrar ${t.name}? Las cuentas ya cobradas se quedan.`}
+                    data-confirm-label="Borrar mesa"
+                    data-danger
+                  >
+                    <input type="hidden" name="id" value={t.id} />
+                    <button type="submit" class="btn btn-ghost-danger"><Trash size={16} stroke-width={1.75} />Borrar {t.name}</button>
+                  </form>
+                </Modal>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="block" aria-labelledby="stations-title" data-region="stations">
+      <div class="block-head">
+        <h2 id="stations-title">Estaciones</h2>
+        <button type="button" class="btn btn-secondary" data-open-dialog="add-station"><Plus size={18} stroke-width={2} />Agregar estación</button>
+      </div>
+      <p class="block-hint">Cada lugar que prepara, con su pantalla: la parrilla, la cocina, la barra. Sirven para todas las sucursales.</p>
+      {stations.length === 0 ? (
+        <div class="empty-state">
+          <p>Sin estaciones, la comanda no llega a ninguna pantalla: el plato se anota y se cobra igual.</p>
+          <div class="quick">
+            {suggestions.map((name) => (
+              <form data-action="saveStation" data-success={`Creamos la estación ${name}.`}>
+                <input type="hidden" name="businessId" value={business.id} />
+                <input type="hidden" name="name" value={name} />
+                <button type="submit" class="btn btn-secondary">Crear «{name}»</button>
+              </form>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <ul class="card rows" role="list">
+          {stations.map((s) => (
+            <li class="row">
+              <span class="row-icon" aria-hidden="true"><UtensilsCrossed size={20} stroke-width={1.75} /></span>
+              <span class="row-text">
+                <span class="row-name">{s.name}</span>
+                <span class="row-meta">{dishCount(s.id) === 1 ? "1 plato" : `${dishCount(s.id)} platos`}</span>
+              </span>
+              <button type="button" class="icon-btn" data-open-dialog={`station-${s.id}`} aria-label={`Editar ${s.name}`}>
+                <Pencil size={18} stroke-width={1.75} />
+              </button>
+              {!locked && (
+                <Modal id={`station-${s.id}`} title={s.name} action="saveStation" submitLabel="Guardar" hidden={{ id: s.id, businessId: business.id }}>
+                  <FormInput form={`station-${s.id}-form`} name="name" label="Nombre" value={s.name} required maxlength={30} autocomplete="off" />
+                  <form
+                    slot="after"
+                    class="delete-row"
+                    data-action="deleteStation"
+                    data-confirm={`¿Borrar ${s.name}? Sus platos quedan sin estación y sus pantallas se desvinculan.`}
+                    data-confirm-label="Borrar estación"
+                    data-danger
+                  >
+                    <input type="hidden" name="id" value={s.id} />
+                    <button type="submit" class="btn btn-ghost-danger"><Trash size={16} stroke-width={1.75} />Borrar estación</button>
+                  </form>
+                </Modal>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="block" aria-labelledby="dishes-title" data-region="dishes">
+      <h2 id="dishes-title">Qué prepara cada estación</h2>
+      {stations.length === 0 || dishes.length === 0 ? (
+        <p class="block-hint">{stations.length === 0 ? "Primero crea una estación." : "Primero agrega platos al menú."}</p>
+      ) : (
+        <form class="assign" data-action="assignStations" data-track-changes data-success="Listo: las comandas nuevas van a su estación.">
+          <p class="block-hint">
+            Lo que queda en «Ninguna» (una gaseosa) lo sirve quien atiende.
+            {setup.combos > 0 && " Los combos se reparten solos según sus platos."}
+          </p>
+          {categories.map((category, c) => (
+            <fieldset class="card category">
+              <legend>{category}</legend>
+              <div class="all" role="group" aria-label={`Toda la categoría ${category}`}>
+                <span aria-hidden="true">Todo a</span>
+                {stations.map((s) => (
+                  <button type="button" class="btn btn-secondary btn-small" data-assign-all={s.id}>{s.name}</button>
+                ))}
+              </div>
+              {dishes.filter((d) => d.category === category).map((d, i) => (
+                <div class="dish" role="radiogroup" aria-labelledby={`dish-${c}-${i}`}>
+                  <span class="dish-name" id={`dish-${c}-${i}`}>{d.name}</span>
+                  <span class="choices">
+                    {[{ id: "ninguna", name: "Ninguna" }, ...stations].map((s) => (
+                      <label class="check">
+                        <input type="radio" name={`station-${d.id}`} value={s.id} checked={(d.stationId ?? "ninguna") === s.id} />
+                        <span>{s.name}</span>
+                      </label>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </fieldset>
+          ))}
+          <p class="notice notice-error" role="alert" data-form-notice></p>
+          <div class="save-row">
+            <span class="block-hint" data-change-status>Sin cambios</span>
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+          </div>
+        </form>
+      )}
+    </section>
+
+    <section class="block" aria-labelledby="settings-title" data-region="settings">
+      <h2 id="settings-title">Cocina y cobro</h2>
+      <form id="salon-settings" class="card settings" data-action="saveSalonSettings" data-track-changes data-success="Cambios guardados.">
+        <input type="hidden" name="businessId" value={business.id} />
+        <input type="hidden" name="branchId" value={branch.id} />
+        <FormInput
+          form="salon-settings"
+          name="alertMin"
+          label="Avisar demora a los (minutos)"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="120"
+          value={String(setup.alertMin)}
+          hint="Pasado ese tiempo, el pedido se marca como demorado en la pantalla de cocina."
+          required
+        />
+        <div>
+          <PhotoField form="salon-settings" label="QR de cobro" image={setup.payQr} square cover />
+          <p class="block-hint">
+            <QrCode size={16} stroke-width={1.75} aria-hidden="true" />
+            El QR de tu banco, el mismo para todas las sucursales. Quien atiende lo muestra en la mesa; la caja confirma el pago.
+          </p>
+        </div>
+        <p class="notice notice-error" role="alert" data-form-notice></p>
+        <div class="save-row">
+          <span class="block-hint" data-change-status>Sin cambios</span>
+          <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </div>
+      </form>
+    </section>
+  </LockedPreview>
+
+  {!locked && (
+    <>
+      <Modal id="add-tables" title="Agregar mesas" description="Se numeran a continuación de las que ya hay. Después puedes cambiarles el nombre." action="addTables" submitLabel="Agregar" hidden={{ businessId: business.id, branchId: branch.id }}>
+        <FormInput form="add-tables-form" name="quantity" label="¿Cuántas mesas?" type="number" inputmode="numeric" min="1" max="40" value={tables.length ? "1" : "10"} required />
+      </Modal>
+      <Modal id="add-station" title="Agregar estación" action="saveStation" submitLabel="Agregar" success="Estación creada." hidden={{ businessId: business.id }}>
+        <FormInput form="add-station-form" name="name" label="Nombre" placeholder="Ej.: Parrilla" required maxlength={30} autocomplete="off" />
+      </Modal>
+    </>
+  )}
+</Layout>
+
+<script>
+  // «Todo a Parrilla»: marca esa estación en los platos de la categoría. Delegado: el formulario se cambia tras guardar.
+  document.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>("[data-assign-all]");
+    if (!button) return;
+    for (const radio of button.closest("fieldset")!.querySelectorAll<HTMLInputElement>(`input[value="${CSS.escape(button.dataset.assignAll!)}"]`)) {
+      if (radio.checked) continue;
+      radio.checked = true;
+      radio.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+</script>
+
+<style>
+  .block {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+
+  .block h2 {
+    margin: 0;
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl-lh);
+    font-weight: var(--font-extrabold);
+  }
+
+  .block-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .block-hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .tables {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .table-tile {
+    display: grid;
+    justify-items: start;
+    gap: 0.25rem;
+    width: 100%;
+    min-height: 5rem;
+    padding: 0.75rem 1rem;
+    border: 0;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .table-tile:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .table-tile.off {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  }
+
+  .table-name {
+    font-weight: var(--font-bold);
+    overflow-wrap: anywhere;
+  }
+
+  .table-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .rows {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0.5rem;
+    list-style: none;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    min-height: 3rem;
+  }
+
+  .row-icon {
+    display: grid;
+    color: var(--color-text-muted);
+  }
+
+  .row-text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row-name {
+    font-weight: var(--font-bold);
+  }
+
+  .row-meta {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .quick {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .assign,
+  .settings {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .settings {
+    padding: 1rem;
+  }
+
+  .category {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 1rem;
+    border: 0;
+  }
+
+  /* La leyenda flota para quedar dentro de la tarjeta. */
+  .category legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 0.25rem;
+    padding: 0;
+    font-weight: var(--font-bold);
+  }
+
+  .all {
+    clear: both;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .btn-small {
+    min-height: 2.25rem;
+    padding-block: 0.25rem;
+    font-size: var(--text-sm);
+  }
+
+  .dish {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .dish-name {
+    flex: 1 1 10rem;
+    overflow-wrap: anywhere;
+  }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+  }
+
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+
+  .save-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .settings .block-hint {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  :global(.settings .block-hint svg) {
+    flex-shrink: 0;
+    margin-top: 0.15em;
+  }
+
+  .delete-row {
+    padding: 0 1.25rem 1.25rem;
+  }
+
+  .btn-ghost-danger {
+    border: 0;
+    background: none;
+    color: var(--color-expense);
+  }
+
+  .btn-ghost-danger:hover {
+    background: var(--color-expense-soft);
+  }
+</style>

@@ -1,0 +1,117 @@
+// Mesas y cocina: lo que configura quien es titular. RLS y los triggers de la base deciden (plan pago, mesa ocupada).
+import { ActionError, defineAction } from "astro:actions";
+import { z } from "astro/zod";
+import { check, count, db, extension, imageFile, name, uploadLimit, uuid } from "./shared";
+
+export const tables = {
+  /** Agrega mesas numeradas a continuación de la mayor («Mesa 8», «Mesa 9»…). */
+  addTables: defineAction({
+    accept: "form",
+    input: z.object({ businessId: uuid, branchId: uuid, quantity: count.min(1, "Al menos una").max(40, "Hasta 40 por vez") }),
+    handler: async ({ businessId, branchId, quantity }, context) => {
+      const sb = db(context);
+      const { data, error } = await sb.from("dining_tables").select("name, sort").eq("branch_id", branchId);
+      check(error);
+      const last = Math.max(0, ...(data ?? []).map((t) => Number(t.name.match(/^Mesa (\d+)$/)?.[1] ?? 0)));
+      const sort = Math.max(0, ...(data ?? []).map((t) => t.sort));
+      const rows = Array.from({ length: quantity }, (_, i) => ({ business_id: businessId, branch_id: branchId, name: `Mesa ${last + i + 1}`, sort: sort + i + 1 }));
+      check((await sb.from("dining_tables").insert(rows)).error);
+      return { toast: { message: quantity === 1 ? `Agregamos la ${rows[0].name}.` : `Agregamos ${quantity} mesas.`, tone: "success" as const } };
+    },
+  }),
+
+  saveTable: defineAction({
+    accept: "form",
+    input: z.object({ id: uuid, name: name(30, "Ponle un nombre"), active: z.boolean() }),
+    handler: async ({ id, ...row }, context) => {
+      check((await db(context).from("dining_tables").update(row).eq("id", id).select("id").single()).error);
+      return { ok: true };
+    },
+  }),
+
+  deleteTable: defineAction({
+    accept: "form",
+    input: z.object({ id: uuid }),
+    handler: async ({ id }, context) => {
+      check((await db(context).from("dining_tables").delete().eq("id", id)).error);
+      return { ok: true };
+    },
+  }),
+
+  /** Crea una estación (sin `id`) o le cambia el nombre. */
+  saveStation: defineAction({
+    accept: "form",
+    input: z.object({ businessId: uuid, id: uuid.optional(), name: name(30, "Ponle un nombre") }),
+    handler: async ({ businessId, id, name }, context) => {
+      const sb = db(context);
+      const result = id
+        ? await sb.from("stations").update({ name }).eq("id", id).select("id").single()
+        : await sb.from("stations").insert({ business_id: businessId, name, sort: Math.floor(Date.now() / 1000) });
+      check(result.error);
+      return { ok: true };
+    },
+  }),
+
+  deleteStation: defineAction({
+    accept: "form",
+    input: z.object({ id: uuid }),
+    handler: async ({ id }, context) => {
+      check((await db(context).from("stations").delete().eq("id", id)).error);
+      return { ok: true };
+    },
+  }),
+
+  /** Qué estación prepara cada plato: un campo `station-<producto>` por plato, con la estación o «ninguna». */
+  assignStations: defineAction({
+    accept: "form",
+    handler: async (form: FormData, context) => {
+      const sb = db(context);
+      const byStation = new Map<string, string[]>();
+      for (const [key, value] of form) {
+        if (!key.startsWith("station-")) continue;
+        const product = uuid.safeParse(key.slice("station-".length));
+        const station = z.union([uuid, z.literal("ninguna")]).safeParse(value);
+        if (!product.success || !station.success) throw new ActionError({ code: "BAD_REQUEST", message: "Recarga la página y vuelve a intentarlo." });
+        byStation.set(station.data, [...(byStation.get(station.data) ?? []), product.data]);
+      }
+      // Una escritura por estación, no una por plato.
+      for (const [station, ids] of byStation) {
+        const { error } = await sb.from("products").update({ station_id: station === "ninguna" ? null : station }).in("id", ids);
+        check(error);
+      }
+      return { ok: true };
+    },
+  }),
+
+  /** Aviso de demora de la cocina (por sucursal) y el QR de cobro del negocio. */
+  saveSalonSettings: defineAction({
+    accept: "form",
+    input: z.object({
+      businessId: uuid,
+      branchId: uuid,
+      alertMin: count.min(1, "Desde 1 minuto").max(120, "Hasta 120 minutos"),
+      image: imageFile,
+      removeImage: z.boolean(),
+    }),
+    handler: async ({ businessId, branchId, alertMin, image, removeImage }, context) => {
+      const sb = db(context);
+      await uploadLimit(context, image);
+      check((await sb.from("branches").update({ kitchen_alert_min: alertMin }).eq("id", branchId).select("id").single()).error);
+
+      const upload = image && image.size > 0 ? image : undefined;
+      if (!upload && !removeImage) return { ok: true };
+      const { data: business, error } = await sb.from("businesses").select("pay_qr_path").eq("id", businessId).single();
+      check(error);
+      const bucket = sb.storage.from("branch-images");
+      // Nombre nuevo en cada cambio, como las demás fotos (storeImage).
+      const path = upload ? `${businessId}/pago-qr-${Date.now()}.${extension(upload.type)}` : null;
+      if (upload) {
+        const result = await bucket.upload(path!, upload, { contentType: upload.type, cacheControl: "31536000" });
+        if (result.error) throw new ActionError({ code: "BAD_REQUEST", message: "No se pudo subir el QR. Intenta de nuevo." });
+      }
+      check((await sb.from("businesses").update({ pay_qr_path: path }).eq("id", businessId).select("id").single()).error);
+      if (business!.pay_qr_path) await bucket.remove([business!.pay_qr_path]);
+      return { ok: true };
+    },
+  }),
+};
