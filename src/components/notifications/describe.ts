@@ -1,6 +1,6 @@
 // Qué dice cada aviso (ícono, título, detalle y tono). Lo usan la campana (NotificationBell) y la Bandeja (/app/bandeja).
 // Al agregar un tipo de aviso: su caso aquí y su categoría en src/lib/notifications.ts.
-import { AlarmClock, ArrowLeftRight, CalendarClock, CircleCheck, CircleX, ClipboardCheck, Clock, Crown, HandCoins, Hourglass, Lightbulb, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, Repeat, RotateCcw, Sparkles, Tags, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet } from "@lucide/astro";
+import { AlarmClock, ArrowLeftRight, CalendarClock, ChefHat, CircleCheck, CircleX, ClipboardCheck, Clock, ConciergeBell, Crown, HandCoins, Hourglass, Lightbulb, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, Repeat, RotateCcw, Sparkles, Tags, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet } from "@lucide/astro";
 import type { Notification } from "@/data/types";
 import { clock, shortDate, today } from "@/lib/dates";
 import { formatBs } from "@/lib/format";
@@ -22,6 +22,12 @@ export function describe(n: Notification): { icon: typeof AlarmClock; title: str
         detail: [jobTitle, branch, shift && `turno ${shift}`].filter(Boolean).join(" · "),
       };
     }
+    case "dish_ready":
+      return { icon: ChefHat, title: `${n.data.table}: ${n.data.qty} ${n.data.name} ${n.data.qty === 1 ? "listo" : "listos"}`, detail: `${n.data.branch} · Recógelo y márcalo entregado`, tone: "success" };
+    case "void_request":
+      return { icon: CircleX, title: `${n.data.person} pide anular ${n.data.qty} ${n.data.name}`, detail: `${n.data.branch} · ${n.data.table} · «${n.data.reason}»`, tone: "warning" };
+    case "table_call":
+      return { icon: ConciergeBell, title: n.data.call === "cuenta" ? `${n.data.table} pide la cuenta` : `${n.data.table} te llama`, detail: n.data.branch, tone: "warning" };
     case "invitation_answer":
       return n.data.accepted
         ? { icon: UserCheck, title: `${n.data.person} aceptó tu invitación`, detail: `Ya está en ${n.data.business}` }

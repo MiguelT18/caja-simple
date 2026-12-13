@@ -352,6 +352,9 @@ export type Notification = {
       data: { business: string; owner: string; branch: string; shift: string | null; jobTitle: string };
     }
   | { kind: "invitation_answer"; data: { person: string; business: string; accepted: boolean } }
+  | { kind: "dish_ready"; data: { order_id: string; table: string; qty: number; name: string; branch: string; branch_id: string } }
+  | { kind: "void_request"; data: { order_id: string; table: string; qty: number; name: string; reason: string; person: string; branch: string; branch_id: string } }
+  | { kind: "table_call"; data: { order_id: string | null; table: string; call: "mesero" | "cuenta"; branch: string; branch_id: string } }
   | { kind: "cash_mismatch"; data: { branch: string; shift: string; date: string; difference: number } }
   | { kind: "shift_closed"; data: { branch: string; shift: string; person: string | null; date: string; difference: number } }
   | { kind: "shift_reminder"; data: { branch: string; shift: string; start: string; minutes: number } }

@@ -5,7 +5,7 @@ import type { Database } from "./database.types";
 export type NotificationKind = Database["public"]["Enums"]["notification_kind"];
 
 export const CATEGORIES = [
-  { id: "turnos", label: "Turnos y caja" },
+  { id: "turnos", label: "Turnos, caja y mesas" },
   { id: "inventario", label: "Inventario" },
   { id: "equipo", label: "Equipo" },
   { id: "plan", label: "Plan y novedades" },
@@ -37,6 +37,10 @@ const KINDS: Record<CategoryId, NotificationKind[]> = {
     "category_answer",
     "fixed_change_request",
     "fixed_change_answer",
+    // Mesas y cocina.
+    "dish_ready",
+    "void_request",
+    "table_call",
   ],
   inventario: ["low_stock", "stock_request", "stock_answer", "stock_delivery", "stock_received", "stock_move"],
   equipo: ["invitation", "invitation_answer", "join_request", "join_answer", "ownership"],
