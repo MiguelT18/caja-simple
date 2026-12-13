@@ -46,3 +46,168 @@ export async function salonSetup(sb: Supabase, businessId: string, branchId: str
     payQr: signed?.data?.signedUrl,
   };
 }
+
+// Cuentas abiertas ----------------------------------------------------------------------------------------------
+
+export type ItemState = "pendiente" | "preparando" | "listo" | "entregado" | "anulado";
+
+/** En qué va un plato pedido. Sin tareas (nadie lo prepara), queda entregado al enviar. */
+export function itemState(item: { voidedAt: string | null; deliveredAt: string | null; tasks: string[] }): ItemState {
+  if (item.voidedAt) return "anulado";
+  if (item.deliveredAt) return "entregado";
+  if (item.tasks.length && item.tasks.every((t) => t === "listo")) return "listo";
+  return item.tasks.some((t) => t !== "pendiente") ? "preparando" : "pendiente";
+}
+
+export interface TabItem {
+  id: string;
+  name: string;
+  qty: number;
+  price: number;
+  note: string | null;
+  state: ItemState;
+  sentAt: string;
+  voidRequested: boolean;
+  voidReason: string | null;
+}
+
+export interface Tab {
+  id: string;
+  label: string;
+  status: "abierta" | "por_cobrar" | "cobrada" | "anulada";
+  tableId: string | null;
+  /** Mesas sumadas a la cuenta, además de la principal. */
+  extraTables: string[];
+  waiterId: string | null;
+  openedAt: string;
+  claimsPaid: boolean;
+  items: TabItem[];
+  total: number;
+  /** Platos listos sin entregar. */
+  ready: number;
+}
+
+const TAB_COLUMNS =
+  "id, label, status, table_id, waiter_id, created_at, claims_paid_at, order_tables(table_id), order_items(id, name, qty, unit_price, note, delivered_at, voided_at, void_requested_at, void_reason, order_tickets(sent_at), order_tasks(status))";
+
+// El tipo generado no sigue las relaciones de más de un nivel: se describe lo que trae TAB_COLUMNS.
+interface TabRow {
+  id: string;
+  label: string;
+  status: Tab["status"];
+  table_id: string | null;
+  waiter_id: string | null;
+  created_at: string;
+  claims_paid_at: string | null;
+  order_tables: { table_id: string }[];
+  order_items: {
+    id: string;
+    name: string;
+    qty: number;
+    unit_price: number;
+    note: string | null;
+    delivered_at: string | null;
+    voided_at: string | null;
+    void_requested_at: string | null;
+    void_reason: string | null;
+    order_tickets: { sent_at: string } | null;
+    order_tasks: { status: string }[];
+  }[];
+}
+
+export function toTab(o: TabRow): Tab {
+  const items = o.order_items
+    .map((i): TabItem => ({
+      id: i.id,
+      name: i.name,
+      qty: i.qty,
+      price: Number(i.unit_price),
+      note: i.note,
+      state: itemState({ voidedAt: i.voided_at, deliveredAt: i.delivered_at, tasks: i.order_tasks.map((t) => t.status) }),
+      sentAt: i.order_tickets?.sent_at ?? o.created_at,
+      voidRequested: !!i.void_requested_at && !i.voided_at,
+      voidReason: i.void_reason,
+    }))
+    .sort((a, b) => a.sentAt.localeCompare(b.sentAt) || a.name.localeCompare(b.name, "es"));
+  const live = items.filter((i) => i.state !== "anulado");
+  return {
+    id: o.id,
+    label: o.label,
+    status: o.status,
+    tableId: o.table_id,
+    extraTables: o.order_tables.map((t) => t.table_id),
+    waiterId: o.waiter_id,
+    openedAt: o.created_at,
+    claimsPaid: !!o.claims_paid_at,
+    items,
+    total: Math.round(live.reduce((s, i) => s + i.qty * i.price, 0) * 100) / 100,
+    ready: live.filter((i) => i.state === "listo").reduce((s, i) => s + i.qty, 0),
+  };
+}
+
+export interface FloorTable {
+  id: string;
+  name: string;
+  call: "mesero" | "cuenta" | null;
+  /** La cuenta que ocupa la mesa (como principal o sumada). */
+  tab?: Tab;
+}
+
+/** El mapa de una sucursal: sus mesas en servicio y las cuentas abiertas. Nunca va a la caché. */
+export async function floor(sb: Supabase, branchId: string) {
+  const [tables, orders] = await Promise.all([
+    sb.from("dining_tables").select("id, name, call_kind, called_at").eq("branch_id", branchId).eq("active", true).order("sort").order("created_at"),
+    sb.from("orders").select(TAB_COLUMNS).eq("branch_id", branchId).eq("kind", "cuenta").in("status", ["abierta", "por_cobrar"]).order("created_at"),
+  ]);
+  fail(tables.error);
+  fail(orders.error);
+  const tabs = ((orders.data ?? []) as unknown as TabRow[]).map(toTab);
+  return {
+    tables: (tables.data ?? []).map((t): FloorTable => ({
+      id: t.id,
+      name: t.name,
+      call: t.called_at ? (t.call_kind as FloorTable["call"]) : null,
+      tab: tabs.find((o) => o.tableId === t.id || o.extraTables.includes(t.id)),
+    })),
+    tabs,
+  };
+}
+
+export async function tabById(sb: Supabase, branchId: string, orderId: string) {
+  const { data, error } = await sb.from("orders").select(TAB_COLUMNS).eq("id", orderId).eq("branch_id", branchId).eq("kind", "cuenta").maybeSingle();
+  fail(error);
+  return data ? toTab(data as unknown as TabRow) : null;
+}
+
+export interface MenuDish {
+  id: string;
+  name: string;
+  category: string;
+  /** null: el precio se escribe al pedir. */
+  price: number | null;
+  /** Porciones que quedan hoy; null: sin tope. */
+  left: number | null;
+}
+
+/** Lo que se puede pedir en la sucursal; `favorites` son los más pedidos de los últimos 30 días. */
+export async function tabMenu(sb: Supabase, branchId: string, today: string) {
+  const since = new Date(Date.parse(today) - 30 * 86_400_000).toISOString();
+  const [inventory, portions, recent] = await Promise.all([
+    sb.from("inventory").select("price, products(id, name, categories(name))").eq("branch_id", branchId),
+    sb.from("dish_portions").select("product_id, total, used").eq("branch_id", branchId).eq("day", today),
+    sb.from("order_items").select("product_id, qty, order_tickets!inner(sent_at)").eq("branch_id", branchId).is("voided_at", null).gte("order_tickets.sent_at", since).limit(1000),
+  ]);
+  for (const r of [inventory, portions, recent]) fail(r.error);
+  const left = new Map((portions.data ?? []).map((p) => [p.product_id, Math.max(p.total - p.used, 0)]));
+  const dishes = (inventory.data ?? [])
+    .flatMap((i) =>
+      i.products
+        ? [{ id: i.products.id, name: i.products.name, category: i.products.categories?.name ?? "Sin categoría", price: i.price === null ? null : Number(i.price), left: left.get(i.products.id) ?? null }]
+        : [],
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+  const sold = new Map<string, number>();
+  for (const row of recent.data ?? []) if (row.product_id) sold.set(row.product_id, (sold.get(row.product_id) ?? 0) + row.qty);
+  const favorites = [...sold].sort((a, b) => b[1] - a[1]).map(([id]) => id).filter((id) => dishes.some((d) => d.id === id)).slice(0, 6);
+  return { dishes: dishes as MenuDish[], favorites };
+}

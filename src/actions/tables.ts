@@ -3,7 +3,60 @@ import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { check, count, db, extension, imageFile, name, uploadLimit, uuid } from "./shared";
 
+const orderId = z.object({ orderId: uuid });
+const run = async (result: PromiseLike<{ error: { code?: string; message: string } | null }>) => {
+  check((await result).error);
+  return { ok: true };
+};
+
 export const tables = {
+  /** Abre la cuenta de una mesa (si ya la tiene, devuelve esa) o una sin mesa, por nombre. */
+  openTab: defineAction({
+    accept: "form",
+    input: z.object({ id: uuid, branchId: uuid, tableId: uuid.optional(), label: z.string().trim().max(40).nullish() }),
+    handler: async ({ id, branchId, tableId, label }, context) => {
+      const { data, error } = await db(context).rpc("open_tab", { p_id: id, p_branch: branchId, p_table: tableId, p_label: label ?? undefined });
+      check(error);
+      return { id: data! };
+    },
+  }),
+
+  /** Envía a cocina lo anotado. `ticketId` lo pone quien envía: reintentar no duplica la comanda. */
+  sendTicket: defineAction({
+    input: z.object({
+      ticketId: uuid,
+      orderId: uuid,
+      items: z
+        .array(z.object({ productId: uuid, qty: z.number().int().min(1).max(99), note: z.string().trim().max(120).optional(), price: z.number().positive().max(9_999_999).optional() }))
+        .min(1, "La comanda no tiene platos")
+        .max(100),
+    }),
+    handler: async ({ ticketId, orderId, items }, context) => run(db(context).rpc("send_ticket", { p_ticket: ticketId, p_order: orderId, p_items: items })),
+  }),
+
+  requestBill: defineAction({ input: orderId, handler: async ({ orderId }, context) => run(db(context).rpc("request_bill", { p_order: orderId })) }),
+
+  /** Sin `itemId`: entrega todo lo que está listo. */
+  deliverItems: defineAction({
+    input: orderId.extend({ itemId: uuid.optional() }),
+    handler: async ({ orderId, itemId }, context) => run(db(context).rpc("deliver_items", { p_order: orderId, p_item: itemId })),
+  }),
+
+  moveTab: defineAction({
+    input: orderId.extend({ tableId: uuid }),
+    handler: async ({ orderId, tableId }, context) => run(db(context).rpc("move_tab", { p_order: orderId, p_table: tableId })),
+  }),
+
+  addTabTable: defineAction({
+    input: orderId.extend({ tableId: uuid }),
+    handler: async ({ orderId, tableId }, context) => run(db(context).rpc("add_tab_table", { p_order: orderId, p_table: tableId })),
+  }),
+
+  mergeTabs: defineAction({
+    input: orderId.extend({ intoId: uuid }),
+    handler: async ({ orderId, intoId }, context) => run(db(context).rpc("merge_tabs", { p_from: orderId, p_into: intoId })),
+  }),
+
   /** Agrega mesas numeradas a continuación de la mayor («Mesa 8», «Mesa 9»…). */
   addTables: defineAction({
     accept: "form",

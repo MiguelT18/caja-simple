@@ -161,6 +161,8 @@ export interface Employee {
   firstName: string;
   lastName: string;
   jobTitle: string;
+  /** false: mesero. Atiende mesas; no abre turnos, no vende ni ve el dinero. */
+  handlesCash: boolean;
   status: "activo" | "invitado";
   /** Minutos antes del inicio y después del cierre en los que abre sus turnos (los define la dueña). */
   openEarlyMin: number;

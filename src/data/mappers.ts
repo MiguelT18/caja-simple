@@ -68,6 +68,8 @@ export const toEmployee = (e: EmployeeRow): Employee => ({
   firstName: e.profile?.first_name || e.email,
   lastName: e.profile?.last_name ?? "",
   jobTitle: e.job_title,
+  // Una fila cacheada de antes de la columna no la trae: maneja la caja.
+  handlesCash: e.handles_cash ?? true,
   openEarlyMin: e.open_early_min,
   openLateMin: e.open_late_min,
   status: e.status,

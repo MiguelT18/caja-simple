@@ -19,9 +19,14 @@ if (!ctx) return Astro.rewrite("/404");
 const { business, branchById, employees, shiftById, shifts, branches } = ctx;
 const requests = await joinRequests(Astro.locals, business.id);
 // Tope del plan (private.employee_cap): Libreta 0, Caja 3, Caja Fuerte sin tope. La dueña, si se agregó, no cuenta.
-const team = employees.filter((e) => e.personId !== business.ownerId).length;
+// En un restaurante, los meseros se cuentan aparte (private.waiter_cap).
+const restaurant = business.kind === "restaurante";
+const staff = employees.filter((e) => e.personId !== business.ownerId);
+const team = staff.filter((e) => e.handlesCash).length;
 const cap = planLimits[business.plan].employees;
-const full = cap !== null && team >= cap;
+const waiterCap = planLimits[business.plan].waiters;
+const waitersFull = waiterCap !== null && staff.length - team >= waiterCap;
+const full = cap !== null && team >= cap && (!restaurant || waitersFull);
 const over = cap !== null && team > cap;
 const quote = full ? await currentQuote(Astro.locals.supabase).catch(() => null) : null;
 const cajaFrom = quote && `Bs ${bsTotal(usdFor("Negocio", "mensual"), quote.rate, quote.tax).toLocaleString("es-BO")}`;
@@ -29,6 +34,10 @@ const planHref = `${businessHref(business)}/plan`;
 // Sin equipo en el plan y sin nadie cargado: se ve cómo sería, con personas de ejemplo. Con gente (plan vencido),
 // se queda la tabla real.
 const preview = cap === 0 && employees.length === 0;
+const roleOptions = [
+  { value: "caja", label: "Caja: vende y cobra" },
+  { value: "mesero", label: "Mesero: atiende mesas" },
+];
 const branchOptions = branches.map((b) => ({ value: b.id, label: b.name }));
 // Los turnos van agrupados por sucursal (con más de una); elegir uno elige también su sucursal (script de abajo).
 const shiftOptions = shifts.map((s) => ({
@@ -51,6 +60,7 @@ const rows = employees.map((e) => {
     name: fullName(e),
     email: e.email,
     role: e.jobTitle,
+    handlesCash: e.handlesCash,
     branchId: e.branchId,
     branch: branchById(e.branchId)?.name ?? "—",
     shiftIds: e.shiftIds,
@@ -80,7 +90,7 @@ const rows = employees.map((e) => {
       <section class:list={["card upsell", cap === 0 ? "tone-caja" : "tone-fuerte"]} aria-labelledby="upsell-title" data-region="upsell">
         <span class="upsell-icon" aria-hidden="true"><Users size={22} stroke-width={1.75} /></span>
         <div class="upsell-text">
-          <h2 id="upsell-title">{cap === 0 ? "Suma a tu equipo con el plan Caja" : `Tu plan ${planLabel[business.plan]} incluye hasta ${cap} personas`}</h2>
+          <h2 id="upsell-title">{cap === 0 ? "Suma a tu equipo con el plan Caja" : `Tu plan ${planLabel[business.plan]} incluye hasta ${cap} personas${restaurant ? ` de caja y ${waiterCap} meseros` : ""}`}</h2>
           <p>
             {cap === 0
               ? `Agrega a tu empleado para saber quién vendió cada cosa y cuadrar cada turno.${cajaFrom ? ` Desde ${cajaFrom} al mes.` : ""}`
@@ -178,6 +188,9 @@ const rows = employees.map((e) => {
               </SelectMenu>
             </div>
             <FormInput form="invite-__i__" name="inviteJob" label="Puesto (opcional)" placeholder="Integrante" maxlength={60} />
+            {restaurant && (
+              <SelectMenu form="invite-__i__" name="inviteRole" label="¿Qué hace?" options={roleOptions} value="caja" searchable={false} keepOrder noun="opciones" />
+            )}
           </div>
         </li>
       </template>
@@ -255,6 +268,7 @@ const rows = employees.map((e) => {
         client:visible
         rows={preview ? sampleTeam : rows}
         business={business.name}
+        restaurant={restaurant}
         branches={preview ? sampleBranches : branches.map((b) => ({ id: b.id, name: b.name }))}
         shifts={preview ? [] : shifts.map((s) => ({ id: s.id, branchId: s.branchId, name: s.name, start: s.start, end: s.end, tone: s.tone }))}
       />

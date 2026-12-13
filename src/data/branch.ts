@@ -199,7 +199,8 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
   // El turno abierto es el que se usa al registrar una venta o un gasto.
   const openClose = closes.find((c) => c.status === "en-curso");
   const currentShift = openClose ? shiftById(openClose.shift_id) : undefined;
-  const works = ownerRuns || m.employee?.branchId === branch.id;
+  // Un mesero trabaja aquí pero no opera la caja.
+  const works = ownerRuns || (m.employee?.branchId === branch.id && m.employee.handlesCash);
   /** Los turnos que puedo abrir: los míos o, en Libreta, la dueña cualquiera de la sucursal. */
   const myShiftIds = ownerRuns ? shifts.map((s) => s.id) : works ? (m.employee?.shiftIds ?? []) : [];
   // Vende solo en su turno: uno de los suyos o el que abrió ella (la base lo exige, require_open_shift).

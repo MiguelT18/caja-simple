@@ -21,10 +21,15 @@ describe("inviteRowsFrom", () => {
     const result = inviteRowsFrom(form([{ person: "Ana Pérez", personId: ANA }, { person: "Bea@Gmail.com", job: "Caja" }]), shifts);
     expect(result).toEqual({
       rows: [
-        { person: "Ana Pérez", personId: ANA, email: "", jobTitle: "Integrante", branchId: A, shiftId: shifts[0].id },
-        { person: "Bea@Gmail.com", personId: null, email: "bea@gmail.com", jobTitle: "Caja", branchId: A, shiftId: shifts[0].id },
+        { person: "Ana Pérez", personId: ANA, email: "", jobTitle: "Integrante", branchId: A, shiftId: shifts[0].id, handlesCash: true },
+        { person: "Bea@Gmail.com", personId: null, email: "bea@gmail.com", jobTitle: "Caja", branchId: A, shiftId: shifts[0].id, handlesCash: true },
       ],
     });
+  });
+
+  it("un mesero no maneja la caja y, sin puesto, se llama «Mesero»", () => {
+    const result = inviteRowsFrom({ ...form([{ person: "a@b.com" }]), inviteRole: ["mesero"] }, shifts);
+    expect("rows" in result && result.rows[0]).toMatchObject({ jobTitle: "Mesero", handlesCash: false });
   });
 
   it("sin cuenta elegida, exige un correo completo y nombra la fila", () => {

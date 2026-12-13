@@ -1,4 +1,217 @@
 ---
-// El mapa de mesas llega en la siguiente etapa: por ahora, «Mesas» lleva a su configuración.
-return Astro.redirect(`${Astro.url.pathname.replace(/\/$/, "")}/configurar`);
+// Mapa de mesas de un restaurante: qué está libre, ocupado, por cobrar o llamando, y las cuentas sin mesa.
+import { BellRing, Hand, Plus, Receipt, Settings, ShoppingBag, Users } from "@lucide/astro";
+import LiveStatus from "@/components/app/LiveStatus.astro";
+import FormInput from "@/components/app/FormInput.astro";
+import Modal from "@/components/app/Modal.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import Layout from "@/layouts/Layout.astro";
+import { branchContext, branchHref, floor, isWaiter, shiftBarData, type Tab } from "@/data/queries";
+import { formatBs, plural } from "@/lib/format";
+import { ago } from "@/scripts/live-core";
+
+const { negocio, sucursal } = Astro.params;
+const ctx = await branchContext(Astro.locals, negocio!, sucursal!);
+if (!ctx || ctx.business.kind !== "restaurante") return Astro.rewrite("/404");
+const { branch, business, role } = ctx;
+const isOwner = role === "dueño";
+const href = (rest: string) => branchHref(business, branch, `mesas/${rest}`);
+const { tables, tabs } = await floor(Astro.locals.supabase, branch.id);
+const counter = tabs.filter((t) => !t.tableId && t.extraTables.length === 0);
+const open = tabs.reduce((s, t) => s + t.total, 0);
+const summary = tabs.length ? `${plural(tabs.length, "cuenta abierta", "cuentas abiertas")} · ${formatBs(open)}` : "Sin cuentas abiertas.";
+const now = Date.now();
+const since = (t: Tab) => Date.parse(t.openedAt);
 ---
+
+<Layout title={`Mesas · ${branch.name}`} context={{ membership: ctx.membership, branch, shift: isWaiter(ctx.membership) ? undefined : shiftBarData(ctx) }}>
+  <PageHeader {...ctx.backdrop} title="Mesas" live description={summary}>
+    <button type="button" class="btn btn-primary" data-open-dialog="counter-tab"><Plus size={18} stroke-width={2} />Cuenta sin mesa</button>
+    {isOwner && <a href={href("configurar")} class="btn btn-secondary"><Settings size={18} stroke-width={1.75} />Configurar</a>}
+  </PageHeader>
+
+  <LiveStatus topic={`sucursal:${branch.id}`} names={{ [branch.id]: branch.name }} regions={["floor", "page-description"]} />
+
+  <div data-region="floor">
+    {tables.length > 0 ? (
+      <ul class="floor" role="list">
+        {tables.map((t) => (
+          <li>
+            {t.tab ? (
+              <a href={href(t.tab.id)} class:list={["card tile busy", { bill: t.tab.status === "por_cobrar", calling: t.call }]} data-tab={t.tab.id}>
+                <span class="tile-name">{t.name}</span>
+                <span class="tile-total num">{formatBs(t.tab.total)}</span>
+                <span class="tile-meta" data-ago={since(t.tab)}>{ago(now - since(t.tab))}</span>
+                <span class="tags">
+                  {t.call && <span class="chip chip-warning"><Hand size={14} stroke-width={1.75} />{t.call === "cuenta" ? "Pide la cuenta" : "Llama"}</span>}
+                  {t.tab.status === "por_cobrar" ? (
+                    <span class="chip chip-info"><Receipt size={14} stroke-width={1.75} />Por cobrar</span>
+                  ) : (
+                    <span class="chip chip-neutral"><Users size={14} stroke-width={1.75} />Ocupada</span>
+                  )}
+                  {t.tab.ready > 0 && <span class="chip chip-income"><BellRing size={14} stroke-width={1.75} />{plural(t.tab.ready, "listo", "listos")}</span>}
+                  <span class="chip chip-warning" data-unsent hidden>Sin enviar</span>
+                </span>
+              </a>
+            ) : (
+              <form data-action="openTab" data-redirect={href("{id}")} data-refresh="none">
+                <input type="hidden" name="id" value={crypto.randomUUID()} />
+                <input type="hidden" name="branchId" value={branch.id} />
+                <input type="hidden" name="tableId" value={t.id} />
+                <button type="submit" class:list={["tile free", { calling: t.call }]}>
+                  <span class="tile-name">{t.name}</span>
+                  {t.call ? (
+                    <span class="chip chip-warning"><Hand size={14} stroke-width={1.75} />{t.call === "cuenta" ? "Pide la cuenta" : "Llama"}</span>
+                  ) : (
+                    <span class="tile-meta">Libre</span>
+                  )}
+                </button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p class="empty-state">
+        {business.plan === "Gratis"
+          ? "El mapa de mesas es de los planes Caja y Caja Fuerte. Puedes anotar cuentas sin mesa, por nombre."
+          : isOwner
+            ? "Todavía no hay mesas. Agrégalas en «Configurar»."
+            : "Todavía no hay mesas. Pide a quien administra que las agregue."}
+      </p>
+    )}
+
+    {counter.length > 0 && (
+      <section class="counter" aria-labelledby="counter-title">
+        <h2 id="counter-title">Sin mesa</h2>
+        <ul class="floor" role="list">
+          {counter.map((t) => (
+            <li>
+              <a href={href(t.id)} class:list={["card tile busy", { bill: t.status === "por_cobrar" }]} data-tab={t.id}>
+                <span class="tile-name">{t.label}</span>
+                <span class="tile-total num">{formatBs(t.total)}</span>
+                <span class="tile-meta" data-ago={since(t)}>{ago(now - since(t))}</span>
+                <span class="tags">
+                  {t.status === "por_cobrar" ? (
+                    <span class="chip chip-info"><Receipt size={14} stroke-width={1.75} />Por cobrar</span>
+                  ) : (
+                    <span class="chip chip-neutral"><ShoppingBag size={14} stroke-width={1.75} />Abierta</span>
+                  )}
+                  {t.ready > 0 && <span class="chip chip-income"><BellRing size={14} stroke-width={1.75} />{plural(t.ready, "listo", "listos")}</span>}
+                  <span class="chip chip-warning" data-unsent hidden>Sin enviar</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+
+  <Modal id="counter-tab" title="Cuenta sin mesa" description="Para llevar, la barra o quien espera de pie." action="openTab" submitLabel="Abrir cuenta" redirect={href("{id}")} hidden={{ id: crypto.randomUUID(), branchId: branch.id }}>
+    <FormInput form="counter-tab-form" name="label" label="Nombre del cliente" placeholder="Ej.: Ana, para llevar" required maxlength={40} autocomplete="off" />
+  </Modal>
+</Layout>
+
+<script>
+  // Marca las cuentas con platos anotados en este equipo que todavía no se enviaron (TabEditor los guarda).
+  import { onRegions } from "@/scripts/refresh";
+
+  onRegions((root) => {
+    for (const tile of root.querySelectorAll<HTMLElement>("[data-tab]")) {
+      const chip = tile.querySelector<HTMLElement>("[data-unsent]");
+      if (chip) chip.hidden = !localStorage.getItem(`comanda:${tile.dataset.tab}`);
+    }
+  });
+</script>
+
+<style>
+  .floor {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .floor li,
+  .floor form {
+    display: grid;
+  }
+
+  .tile {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 0.25rem;
+    width: 100%;
+    min-height: 8.5rem;
+    padding: 0.875rem;
+    border: 0;
+    border-radius: var(--radius-panel);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .busy:hover,
+  .free:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .free {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  }
+
+  .bill {
+    box-shadow: inset 0 0 0 2px var(--color-info);
+  }
+
+  .calling {
+    box-shadow: inset 0 0 0 2px var(--color-warning);
+  }
+
+  .tile-name {
+    font-size: var(--text-lg);
+    font-weight: var(--font-extrabold);
+    overflow-wrap: anywhere;
+  }
+
+  .tile-total {
+    font-weight: var(--font-bold);
+  }
+
+  .tile-meta {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+  }
+
+  .tags :global(.chip),
+  .free :global(.chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .counter {
+    margin-top: 2rem;
+  }
+
+  .counter h2 {
+    margin: 0 0 0.75rem;
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl-lh);
+    font-weight: var(--font-extrabold);
+  }
+</style>

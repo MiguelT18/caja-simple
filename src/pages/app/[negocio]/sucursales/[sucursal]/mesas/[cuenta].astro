@@ -1,0 +1,67 @@
+---
+// La cuenta de una mesa (o sin mesa): tomar el pedido, enviarlo a cocina y entregar lo listo.
+import { ArrowLeft } from "@lucide/astro";
+import LiveStatus from "@/components/app/LiveStatus.astro";
+import TabEditor from "@/components/app/TabEditor";
+import PageHeader from "@/components/PageHeader.astro";
+import Layout from "@/layouts/Layout.astro";
+import { branchContext, branchHref, branchTeam, floor, fullName, tabById, tabMenu } from "@/data/queries";
+
+const { negocio, sucursal, cuenta } = Astro.params;
+const ctx = await branchContext(Astro.locals, negocio!, sucursal!);
+if (!ctx || ctx.business.kind !== "restaurante" || !/^[0-9a-f-]{36}$/.test(cuenta!)) return Astro.rewrite("/404");
+const { branch, business, today } = ctx;
+const mapHref = branchHref(business, branch, "mesas");
+const sb = Astro.locals.supabase;
+const [tab, menu, map, team] = await Promise.all([tabById(sb, branch.id, cuenta!), tabMenu(sb, branch.id, today), floor(sb, branch.id), branchTeam(Astro.locals, ctx.membership, branch.id)]);
+if (!tab) return Astro.redirect(mapHref);
+const open = tab.status === "abierta" || tab.status === "por_cobrar";
+const waiter = team.find((p) => p.personId === tab.waiterId);
+const extra = map.tables.filter((t) => tab.extraTables.includes(t.id)).map((t) => t.name);
+const description = [waiter && `Atiende ${fullName(waiter)}`, extra.length && `Con ${extra.join(", ")}`].filter(Boolean).join(" · ");
+---
+
+{/* Sin la barra del turno: es una pantalla de trabajo y el botón de enviar va abajo. */}
+<Layout title={`${tab.label} · ${branch.name}`} context={{ membership: ctx.membership, branch }}>
+  <PageHeader {...ctx.backdrop} title={tab.label} compact live description={description || undefined}>
+    <a slot="back" href={mapHref} class="back"><ArrowLeft size={18} stroke-width={1.75} />Mesas</a>
+  </PageHeader>
+
+  <LiveStatus topic={`sucursal:${branch.id}`} names={{ [branch.id]: branch.name }} regions={["tab", "page-description"]} />
+
+  <div data-region="tab">
+    {open ? (
+      <TabEditor
+        client:load
+        tab={tab}
+        dishes={menu.dishes}
+        favorites={menu.favorites}
+        freeTables={map.tables.filter((t) => !t.tab).map((t) => ({ id: t.id, name: t.name }))}
+        otherTabs={map.tabs.filter((t) => t.id !== tab.id).map((t) => ({ id: t.id, label: t.label }))}
+        mapHref={mapHref}
+      />
+    ) : (
+      <div class="empty-state">
+        <p>Esta cuenta ya está {tab.status === "cobrada" ? "cobrada" : "cerrada"}.</p>
+        <a href={mapHref} class="btn btn-primary">Volver a las mesas</a>
+      </div>
+    )}
+  </div>
+</Layout>
+
+<style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-weight: var(--font-bold);
+    text-decoration: none;
+  }
+
+  .back:hover {
+    text-decoration: underline;
+  }
+</style>

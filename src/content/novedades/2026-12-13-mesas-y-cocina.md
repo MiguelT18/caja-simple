@@ -1,12 +1,12 @@
 ---
-title: "Restaurantes: prepara tus mesas y tu cocina"
+title: "Restaurantes: mesas, pedidos desde el celular y cocina"
 date: "2026-12-13"
-summary: "En un restaurante del plan Caja o Caja Fuerte ya puedes armar las mesas y decir qué prepara la parrilla y qué la cocina."
-para: dueña
+summary: "En un restaurante ya puedes abrir la cuenta de cada mesa, anotar el pedido en el celular y enviarlo a la cocina."
+para: todos
 version: "1.2.0"
 tipo: nuevo
 ---
 
-- **Mesas.** En cada sucursal, entra a «Mesas» y agrégalas de una vez. Después puedes cambiarles el nombre.
-- **Estaciones.** Crea «Parrilla», «Cocina» o las que tengas y marca qué plato prepara cada una.
-- **QR de cobro.** Sube el QR de tu banco para mostrarlo al cobrar.
+- **Mesas y cuentas.** En «Mesas» ves cuáles están libres, ocupadas o por cobrar. Toca una para anotar el pedido y enviarlo a cocina. También hay cuentas sin mesa, para llevar o la barra.
+- **Meseros.** En «Equipo», marca quién es mesero: atiende mesas y no ve el dinero de la caja. En el plan Caja entran 5 meseros además de las 3 personas de caja.
+- **Configura tu salón.** Quien es titular agrega las mesas, crea «Parrilla», «Cocina» o las estaciones que tenga, marca qué plato prepara cada una y sube el QR de su banco.

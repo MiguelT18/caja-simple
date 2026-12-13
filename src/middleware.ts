@@ -4,6 +4,7 @@ import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
 import { bump, businessVersion, userVersion } from "./lib/cache";
 import { loadSession, MissingProfile } from "./data/queries";
+import { entryHref, isWaiter, WAITER_SECTIONS } from "./data/routes";
 import { needsSecondFactor, verifyHref } from "./lib/auth";
 import { createSupabase } from "./lib/supabase";
 
@@ -72,6 +73,14 @@ const LIVE_ACTIONS = new Set([
   "verifyTotp",
   "disableTotp",
   "changePassword",
+  // Las cuentas de mesa nunca van a la caché.
+  "openTab",
+  "sendTicket",
+  "requestBill",
+  "deliverItems",
+  "moveTab",
+  "addTabTable",
+  "mergeTabs",
 ]);
 
 /** Acciones tras las que la persona puede dejar de ver un negocio: para invalidarlo hay que leer sus negocios antes. */
@@ -132,6 +141,10 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
     if (await needsSecondFactor(supabase)) return context.redirect(verifyHref(pathname + search));
     try {
       context.locals.session = await timed("session", () => loadSession(supabase, userId));
+      // Un mesero no tiene páginas de dinero: cualquier otra sección de su sucursal lleva a las mesas.
+      const [, , slug, part, , section = ""] = pathname.split("/");
+      const job = part === "sucursales" ? context.locals.session.memberships.find((m) => m.business.slug === slug) : undefined;
+      if (job && isWaiter(job) && !WAITER_SECTIONS.includes(section)) return context.redirect(entryHref(job));
     } catch (error) {
       if (!(error instanceof MissingProfile)) throw error;
       // getClaims solo mira la firma: una cuenta borrada sigue «con sesión» hasta que vence su token (≤ 1 h).
