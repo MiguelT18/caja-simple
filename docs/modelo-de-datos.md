@@ -46,6 +46,9 @@ erDiagram
 | Suscripción push | Persona | endpoint y claves de un navegador donde activó los avisos. |
 | Venta | Sucursal | turno, empleado, hora, líneas (producto, cantidad). El precio sale del inventario de esa sucursal. |
 | Pedido abierto | Sucursal | nombre (mesa, cliente), líneas como las de una venta (`items` jsonb), venta (`sale_id`, vacío mientras está abierto). No descuenta stock hasta cobrarse. |
+| Cuenta | Sucursal | un pedido abierto con `kind = 'cuenta'`: mesa (o nombre), estado (abierta / por cobrar / cobrada / anulada), quién atiende (`waiter_id`), mesas sumadas (`order_tables`). Ver Mesas y cocina. |
+| Comanda | Cuenta | `order_tickets` (lo que se envió junto), `order_items` (lo que se cobra, con el precio congelado) y `order_tasks` (lo que prepara cada estación). |
+| Mesa · Estación | Sucursal · Negocio | `dining_tables` y `stations`; el plato dice qué estación lo prepara (`products.station_id`). |
 | Gasto | Sucursal | turno, empleado, hora, concepto, categoría, monto; `owed_on` si salda un pendiente. |
 | Gasto fijo | Sucursal | concepto, categoría, monto habitual, frecuencia (semanal, quincenal, mensual), primer pago, días para pagar. Solo la dueña. |
 | Pendiente | Sucursal | lo que se debe: día que tocaba (`owed_on`), vencimiento opcional, monto; de un gasto fijo o suelto. Se cancela, no se borra. |
@@ -87,6 +90,18 @@ erDiagram
 | Inventario | ✓ (edita) | ✓ (consulta) |
 | Equipo de la sucursal (quién trabaja ahí, sin correos) | en Empleados | ✓ (solo sus sucursales) |
 
+## Mesas y cocina
+
+Solo restaurantes (`businesses.kind = 'restaurante'`). Migraciones `20261213120000`–`20261213120300`; pruebas en `supabase/tests/salon.test.sql`.
+
+- **Cuentas.** `open_tab`, `send_ticket`, `deliver_items`, `request_bill`, `claim_paid`, `move_tab`, `add_tab_table`, `merge_tabs` y `reassign_tabs` son las únicas escrituras; una cuenta abierta por mesa. Lo anotado sin enviar vive en el equipo (`localStorage`, `comanda:<cuenta>`) y `send_ticket` es idempotente por el id de la comanda. Todo queda en `order_events`.
+- **Cobro.** `charge_tab` convierte la cuenta en venta del turno abierto de quien cobra (una sola transacción, reutiliza `register_sale`): respeta el precio con que se pidió, aplica las promociones del día (`tabDiscount()` repite la cuenta para la precuenta) y nunca bloquea por stock. Con QR o transferencia, `sales.cash_part` es la parte pagada en efectivo: entra en el arqueo (`shiftCash()` y `on_shift_closed_notify`).
+- **Anulaciones.** Quien atiende pide (`request_void`); aprueba o anula la caja o quien administra (`void_item`, `reject_void`, `void_tab`), con motivo. Lo ya preparado queda como merma.
+- **Meseros.** `employees.handles_cash = false`: atienden mesas, no operan la caja ni leen ventas, gastos o cierres (`private.sees_cash`). Solo ven Mesas y Equipo.
+- **Cocina sin cuenta.** Una pantalla se vincula a una estación con un código de un solo uso (`create_station_code` → `/pantalla/vincular`); guarda un token en una cookie y la base solo guarda su hash. `station_board` y `station_set_status` son de `anon` y la autorizan con ese token; el canal privado `estacion:<channel_key>` solo avisa «cambió».
+- **Turnos.** El último turno del día no se cierra con cuentas con consumo abiertas (trigger `shift_closes_need_tabs_settled`).
+- **Datos.** `src/data/tables.ts`; escrituras en `src/actions/tables.ts` y `screen.ts`. Nunca van a la caché (`LIVE_ACTIONS`).
+
 ## Rutas de la app
 
 | Ruta | Rol |
@@ -112,6 +127,9 @@ erDiagram
 | `/app/[negocio]/sucursales/[sucursal]/por-pagar` | dueña y empleada: pendientes de la sucursal (y sus gastos fijos, para la dueña) |
 | `/app/[negocio]/sucursales/[sucursal]/registrar-venta` | quien trabaja en la sucursal (la dueña sin ficha ahí va a Ventas) |
 | `/app/[negocio]/sucursales/[sucursal]/equipo` | empleada (en su menú): la dueña y las empleadas activas de la sucursal, con puesto y turno |
+| `/app/[negocio]/sucursales/[sucursal]/mesas` · `/mesas/[cuenta]` | restaurantes: mapa de mesas y cuenta. Meseros, caja y dueña |
+| `/app/[negocio]/sucursales/[sucursal]/mesas/configurar` | dueña: mesas, estaciones, qué prepara cada una, pantallas y QR de cobro |
+| `/pantalla` · `/pantalla/vincular` | sin sesión: pantalla de una estación de cocina |
 | `/app/[negocio]/sucursales/[sucursal]/reportes` (y `reportes.csv`) | dueña, en Caja o Caja Fuerte: por día, semana o mes; CSV para Excel e impresión a PDF |
 
 El negocio y la sucursal van en la URL, no en `localStorage`. Las páginas se renderizan en el servidor: el middleware carga la sesión y los negocios de la persona, y una página a la que su rol no tiene acceso responde 404.

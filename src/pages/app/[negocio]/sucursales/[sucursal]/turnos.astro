@@ -9,10 +9,10 @@ import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import RangeFilter from "@/components/app/RangeFilter.astro";
 import Layout from "@/layouts/Layout.astro";
-import { branchContext, branchOvertime, businessHref, closesBetween, CLOSES_PAGE_SIZE, membership, OVERTIME_STATUSES, shiftBarData, fullName } from "@/data/queries";
+import { branchContext, branchHref, branchOvertime, businessHref, closesBetween, floor, CLOSES_PAGE_SIZE, membership, OVERTIME_STATUSES, shiftBarData, fullName } from "@/data/queries";
 import { ArrowLeft, ArrowRight } from "@lucide/astro";
 import { pageList } from "@/components/app/Pager";
-import { differenceLabel, formatBs, hoursLabel, overnight, shiftHours } from "@/lib/format";
+import { differenceLabel, formatBs, hoursLabel, overnight, plural, shiftHours } from "@/lib/format";
 import { addDays, longDate, openFrom, openUntil, parseRange, shortDate, stamp, today as todayIn } from "@/lib/dates";
 import { closedReason, DAY_NAMES, isoDow } from "@/lib/schedule";
 
@@ -31,6 +31,11 @@ const [ctx, closesPage, overtime] = await Promise.all([
 if (!ctx) return Astro.rewrite("/404");
 const { branch, closedNow, closures, currentShift, employees, hours, lastCount, reopenPending, role, shiftById, shiftTotals, shifts, today } = ctx;
 const isOwner = role === "dueño";
+// Restaurante: las cuentas sin cobrar se avisan al cerrar (con el último turno del día, la base no deja).
+const openTabs = ctx.business.kind === "restaurante" && currentShift ? (await floor(Astro.locals.supabase, branch.id)).tabs.filter((t) => t.total > 0) : [];
+const unpaid = openTabs.length
+  ? `${openTabs.length === 1 ? "Queda" : "Quedan"} ${plural(openTabs.length, "cuenta abierta", "cuentas abiertas")} por ${formatBs(openTabs.reduce((s, t) => s + t.total, 0))}.`
+  : "";
 // Los turnos de quien trabaja aquí: solo esos puede abrir (la base lo exige, private.check_shift_schedule). La dueña sin
 // ficha en esta sucursal no abre, no cierra ni reabre turnos (ctx.works).
 const { myShiftIds, ownerRuns } = ctx;
@@ -318,11 +323,17 @@ const daysLabel = (weekdays: number[] | null) =>
                 id={`close-${shift.id}`}
                 class="inline-form"
                 data-action="closeShift"
-                data-confirm="¿Cerrar el turno? Después ya no se pueden registrar ventas ni gastos en él."
+                data-confirm={`${unpaid ? `${unpaid} La cobra el siguiente turno. ` : ""}¿Cerrar el turno? Después ya no se pueden registrar ventas ni gastos en él.`}
                 data-confirm-label="Cerrar turno"
                 novalidate
               >
                 <input type="hidden" name="closeId" value={t.closeId} />
+                {unpaid && (
+                  <p class="notice unpaid">
+                    <TriangleAlert size={16} stroke-width={1.75} />
+                    {unpaid} <a href={branchHref(ctx.business, branch, "mesas")}>Ver mesas</a>
+                  </p>
+                )}
                 <FormInput
                   form={`close-${shift.id}`}
                   name="counted"
@@ -730,6 +741,20 @@ const daysLabel = (weekdays: number[] | null) =>
 </script>
 
 <style>
+  .unpaid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  .unpaid a {
+    color: inherit;
+    font-weight: var(--font-bold);
+  }
+
   /* Cada sección: título y una línea que dice para qué sirve. */
   .section-head {
     display: grid;

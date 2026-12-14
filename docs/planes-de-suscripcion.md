@@ -32,6 +32,8 @@ Complementos de los planes pagos: **sucursal extra** (cada local además del pri
 | Historial a la vista | 90 días | completo | completo |
 | Ideas con IA (3 por día) | no | no | sí |
 | Asistente de WhatsApp (300 conversaciones al mes) | no | no | cuando exista |
+| Meseros aparte del equipo de caja (restaurantes) | — | hasta 5 | sin límite |
+| Mapa de mesas y pantallas de cocina | no (cuentas sin mesa) | sí | sí |
 | Puesta en marcha | no | con costo | incluida |
 | Soporte | ayuda en la app | ayuda en la app | prioritario |
 
@@ -117,6 +119,8 @@ La base de datos aplica los límites (migraciones `supabase/migrations/202610310
 | Límite | Libreta | Caja | Caja Fuerte | Dónde se aplica |
 | --- | --- | --- | --- | --- |
 | Personas en el equipo (la dueña no cuenta) | 0 | 3 | sin tope | trigger `employees_check_limit` (`private.employee_cap`, `private.team_size`) al invitar o sumar; sobre el tope (bajó de plan), `check_shift_schedule` no deja abrir turno al equipo |
+| Meseros (`handles_cash = false`; no cuentan en el equipo) | 0 | 5 | sin tope | trigger `employees_check_limit`; `planLimits.waiters` |
+| Mesas, estaciones y vinculación de pantallas | no | sí | sí | triggers y funciones de `20261213120200` con `private.effective_plan` |
 | Sucursales por negocio | 1 | sin tope (cada extra se cobra) | sin tope (cada extra se cobra) | trigger `branches_check_limit` |
 | Historial de ventas, gastos y cierres a la vista | últimos 90 días | completo | completo | RLS (`private.history_start`) |
 | Reportes por día, semana y mes; exportar | no | sí | sí | solo en la app (`planLimits.reports`): RLS ya filtra los datos |

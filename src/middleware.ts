@@ -87,6 +87,7 @@ const LIVE_ACTIONS = new Set([
   "voidItem",
   "rejectVoid",
   "voidTab",
+  "reassignTabs",
   // La pantalla de cocina: cambia solo sus platos.
   "screenTask",
   "pairScreen",

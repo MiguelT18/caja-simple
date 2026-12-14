@@ -1,12 +1,12 @@
 ---
 // Mapa de mesas de un restaurante: qué está libre, ocupado, por cobrar o llamando, y las cuentas sin mesa.
-import { Ban, BellRing, Hand, Plus, QrCode, Receipt, Settings, ShoppingBag, Users } from "@lucide/astro";
+import { ArrowRightLeft, Ban, BellRing, Hand, Plus, QrCode, Receipt, Settings, ShoppingBag, Users } from "@lucide/astro";
 import LiveStatus from "@/components/app/LiveStatus.astro";
 import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import Layout from "@/layouts/Layout.astro";
-import { branchContext, branchHref, floor, isWaiter, shiftBarData, type Tab } from "@/data/queries";
+import { branchContext, branchHref, branchTeam, floor, fullName, isWaiter, shiftBarData, type Tab } from "@/data/queries";
 import { formatBs, plural } from "@/lib/format";
 import { ago } from "@/scripts/live-core";
 
@@ -16,7 +16,7 @@ if (!ctx || ctx.business.kind !== "restaurante") return Astro.rewrite("/404");
 const { branch, business, role } = ctx;
 const isOwner = role === "dueño";
 const href = (rest: string) => branchHref(business, branch, `mesas/${rest}`);
-const { tables, tabs } = await floor(Astro.locals.supabase, branch.id);
+const [{ tables, tabs }, team] = await Promise.all([floor(Astro.locals.supabase, branch.id), branchTeam(Astro.locals, ctx.membership, branch.id)]);
 // La caja (y quien administra): lo que hay que cobrar y las anulaciones por decidir, arriba.
 const seesCash = isOwner || ctx.works;
 const toCharge = seesCash ? tabs.filter((t) => t.status === "por_cobrar").sort((a, b) => Number(b.claimsPaid) - Number(a.claimsPaid)) : [];
@@ -24,6 +24,9 @@ const voids = seesCash ? tabs.filter((t) => t.items.some((i) => i.voidRequested)
 const counter = tabs.filter((t) => !t.tableId && t.extraTables.length === 0);
 const open = tabs.reduce((s, t) => s + t.total, 0);
 const summary = tabs.length ? `${plural(tabs.length, "cuenta abierta", "cuentas abiertas")} · ${formatBs(open)}` : "Sin cuentas abiertas.";
+// Fin de turno: pasar las cuentas. La caja mueve las de cualquiera; quien atiende, las suyas o toma las de otra persona.
+const person = (p: (typeof team)[number]) => ({ value: p.personId, label: fullName(p) });
+const holders = team.filter((p) => tabs.some((t) => t.waiterId === p.personId)).map(person);
 const now = Date.now();
 const since = (t: Tab) => Date.parse(t.openedAt);
 ---
@@ -31,10 +34,13 @@ const since = (t: Tab) => Date.parse(t.openedAt);
 <Layout title={`Mesas · ${branch.name}`} context={{ membership: ctx.membership, branch, shift: isWaiter(ctx.membership) ? undefined : shiftBarData(ctx) }}>
   <PageHeader {...ctx.backdrop} title="Mesas" live description={summary}>
     <button type="button" class="btn btn-primary" data-open-dialog="counter-tab"><Plus size={18} stroke-width={2} />Cuenta sin mesa</button>
+    {holders.length > 0 && team.some((p) => !p.isOwner && p.personId !== Astro.locals.userId) && (
+      <button type="button" class="btn btn-secondary" data-open-dialog="reassign-tabs"><ArrowRightLeft size={18} stroke-width={1.75} />Pasar cuentas</button>
+    )}
     {isOwner && <a href={href("configurar")} class="btn btn-secondary"><Settings size={18} stroke-width={1.75} />Configurar</a>}
   </PageHeader>
 
-  <LiveStatus topic={`sucursal:${branch.id}`} names={{ [branch.id]: branch.name }} regions={["floor", "page-description"]} />
+  <LiveStatus topic={`sucursal:${branch.id}`} names={{ [branch.id]: branch.name }} regions={["floor", "page-description", "reassign"]} />
 
   <div data-region="floor">
     {(toCharge.length > 0 || voids.length > 0) && (
@@ -137,6 +143,15 @@ const since = (t: Tab) => Date.parse(t.openedAt);
           ))}
         </ul>
       </section>
+    )}
+  </div>
+
+  <div data-region="reassign">
+    {holders.length > 0 && team.some((p) => !p.isOwner && p.personId !== Astro.locals.userId) && (
+      <Modal id="reassign-tabs" title="Pasar cuentas" description="Para el cambio de turno: las cuentas abiertas de una persona pasan a otra." action="reassignTabs" submitLabel="Pasar cuentas" hidden={{ branchId: branch.id }}>
+        <FormInput form="reassign-tabs-form" name="fromId" label="Cuentas de" options={holders.map((h) => ({ ...h, selected: h.value === Astro.locals.userId }))} required />
+        <FormInput form="reassign-tabs-form" name="toId" label="Pasan a" options={team.filter((p) => !p.isOwner && p.personId !== Astro.locals.userId).map(person)} required />
+      </Modal>
     )}
   </div>
 

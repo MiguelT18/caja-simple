@@ -90,6 +90,17 @@ export const tables = {
     handler: async ({ orderId, reason }, context) => run(db(context).rpc("void_tab", { p_order: orderId, p_reason: reason })),
   }),
 
+  /** Pasa las cuentas abiertas de una persona a otra (fin de turno). */
+  reassignTabs: defineAction({
+    accept: "form",
+    input: z.object({ branchId: uuid, fromId: uuid, toId: uuid }),
+    handler: async ({ branchId, fromId, toId }, context) => {
+      if (fromId === toId) throw new ActionError({ code: "BAD_REQUEST", message: "Elige a otra persona." });
+      // Sin p_order: todas las de esa persona.
+      return run(db(context).rpc("reassign_tabs", { p_branch: branchId, p_from: fromId, p_to: toId }));
+    },
+  }),
+
   /** Agrega mesas numeradas a continuación de la mayor («Mesa 8», «Mesa 9»…). */
   addTables: defineAction({
     accept: "form",

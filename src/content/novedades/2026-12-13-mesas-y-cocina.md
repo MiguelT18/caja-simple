@@ -13,3 +13,4 @@ tipo: nuevo
 - **Pantalla de cocina.** Un celular o tablet en la parrilla muestra los pedidos en letra grande, sin cuenta: se vincula con un código o un QR desde «Mesas» › «Configurar». Un toque marca el plato listo y le avisa a quien atiende.
 - **Precuenta y cobro.** La caja cobra la cuenta desde la mesa, con cambio, pago combinado (parte en efectivo) y factura; quien atiende muestra el QR de cobro del negocio y avisa que ya pagaron.
 - **Anulaciones con motivo.** Quien atiende las pide y la caja o quien administra las aprueba.
+- **Cambio de turno.** Las cuentas abiertas se pueden pasar de un mesero a otro, y al cerrar el turno verás cuántas quedan sin cobrar. El último turno del día no se cierra con cuentas abiertas.
