@@ -183,8 +183,8 @@ const { width } = Astro.props;
 
     /* Al pasar el umbral: el menú se ocultará al soltar. */
     .sidebar-resizer[data-collapsing] {
-      background: var(--color-primary);
-      color: var(--color-on-primary);
+      background: var(--color-brand, var(--color-primary));
+      color: var(--color-on-brand, var(--color-on-primary));
     }
 
     /* Oculto: queda una franja con el botón para volver a mostrarlo. */

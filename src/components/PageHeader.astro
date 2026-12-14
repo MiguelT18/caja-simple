@@ -20,7 +20,7 @@ interface Props {
   transition?: string;
 }
 
-const { title, description, eyebrow, compact, live, image, transition, tint = "var(--color-primary)" } = Astro.props;
+const { title, description, eyebrow, compact, live, image, transition, tint = "var(--color-brand, var(--color-primary))" } = Astro.props;
 const hasBackdrop = Boolean(image);
 const hasCover = Astro.slots.has("cover");
 const hasActions = Astro.slots.has("default");
@@ -67,8 +67,8 @@ const hasActions = Astro.slots.has("default");
     padding: clamp(2.5rem, 6vw, 4.5rem) var(--main-pad) 1.5rem;
     background: linear-gradient(
       180deg,
-      color-mix(in oklab, var(--tint) 30%, var(--color-surface)) 0%,
-      color-mix(in oklab, var(--tint) 10%, var(--color-surface)) 65%,
+      color-mix(in oklab, var(--tint) 40%, var(--color-surface)) 0%,
+      color-mix(in oklab, var(--tint) 14%, var(--color-surface)) 65%,
       var(--color-surface) 100%
     );
   }

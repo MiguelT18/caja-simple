@@ -2,7 +2,7 @@
 import { BriefcaseBusiness, GripVertical, ListChevronsDownUp, ListChevronsUpDown, Lock, Store } from "@lucide/astro";
 import type { Branch, User } from "../data/types";
 import { NAV_ORDER_COOKIE, SHIFT_MODE_COOKIE, appNav, applyNavOrder } from "../data/navigation";
-import { branchColor, branchHref, branchImages, branchSections, businessHref, entryHref, founderPromo, myAffiliate, myBusinesses, myNews, type Membership } from "../data/queries";
+import { branchColor, branchHref, branchImages, branchSections, businessHref, businessImages, entryHref, founderPromo, myAffiliate, myBusinesses, myNews, type Membership } from "../data/queries";
 import PromoBar from "./PromoBar.astro";
 import ContextSwitcher from "./ContextSwitcher.astro";
 import Logo from "./Logo.astro";
@@ -51,6 +51,8 @@ const fallback = m?.role === "dueño" ? "" : "registrar-venta";
 // Solo el dueño ve la página de sucursales: el título de la biblioteca lleva a ella.
 const branchesHref = m?.role === "dueño" ? `${businessHref(m.business)}/sucursales` : undefined;
 const images = m ? await branchImages(Astro.locals, m) : new Map<string, string>();
+// Identidad del negocio en el selector: su logo (o la inicial) sobre su color.
+const logo = m ? (await businessImages(Astro.locals, [m.business])).get(m.business.id) : undefined;
 const branchLinks = m
   ? m.branches.map((other) => ({
       name: other.name,
@@ -122,6 +124,7 @@ const persistKey = ["sidebar", m?.business.id ?? "", branch?.id ?? "", promo ? "
           id="business-menu"
           label="Negocio"
           icon={BriefcaseBusiness}
+          art={{ image: logo, monogram: m.business.name.charAt(0).toUpperCase() }}
           options={businessOptions}
           footer={{ label: "Tus negocios", href: "/app" }}
         />

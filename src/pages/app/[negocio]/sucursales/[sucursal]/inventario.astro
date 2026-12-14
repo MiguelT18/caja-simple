@@ -586,8 +586,8 @@ const lossHref = (value: LossKind | null) => {
 
   /* Activo: en el color del negocio, con ✓ y aria-current (no solo el color). */
   .pill[aria-current="page"] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
   }
 
   .frozen a {

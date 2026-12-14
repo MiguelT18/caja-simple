@@ -1,41 +1,57 @@
 ---
 // «Color del negocio»: una muestra por color de la paleta (src/data/brand.ts), con su nombre escrito. Al elegir, la
-// página toma el color en vivo (botones, menú, encabezado) para verlo antes de guardar. Con un logo recién elegido en
-// el mismo formulario (PhotoField name="image"), sugiere el color más parecido; nunca lo cambia solo.
-import { Check, Sparkles } from "@lucide/astro";
-import { brandColor, brandColors, brandStyle } from "@/data/brand";
+// página y la miniatura (BrandPreview) toman el color en vivo para verlo antes de guardar; con un color ya guardado se
+// puede volver a él. Con un logo recién elegido en el mismo formulario (PhotoField name="image"), sugiere el color más
+// parecido; nunca lo cambia solo.
+import { Check, Sparkles, Undo2 } from "@lucide/astro";
+import BrandPreview from "./BrandPreview.astro";
+import { brandColor, brandColors, brandFill, brandStyle } from "@/data/brand";
 
 interface Props {
   form: string;
+  /** El color guardado; sin él (crear negocio), parte del ámbar. */
   value?: string;
+  /** Nombre del negocio para la miniatura. */
+  name?: string;
 }
 
-const { form, value = "ambar" } = Astro.props;
+const { form, value: saved, name } = Astro.props;
+const value = saved ?? "ambar";
 const styles = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, brandStyle(c.key)])));
 const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, c.label])));
 ---
 
-<fieldset class="brand-field" data-brand-field data-form={form} data-styles={styles} data-labels={labels}>
+<fieldset class="brand-field" data-brand-field data-form={form} data-styles={styles} data-labels={labels} data-saved={saved}>
   <legend class="field-label">Color del negocio</legend>
   <p class="field-hint" id={`${form}-color-hint`}>El acento de tu negocio en la app: botones, menú y encabezados. Lo ves en vivo al elegirlo.</p>
-  <div class="swatches">
-    {
-      brandColors.map((c) => (
-        <label class="swatch" style={`--swatch: ${brandColor(c.key)}`}>
-          <input type="radio" name="color" value={c.key} form={form} checked={c.key === value} aria-describedby={`${form}-color-hint`} />
-          <span class="dot" aria-hidden="true">
-            <Check size={16} stroke-width={3} />
-          </span>
-          <span class="name">{c.label}</span>
-        </label>
-      ))
-    }
-  </div>
   <p class="suggestion" data-suggestion hidden aria-live="polite">
     <Sparkles size={16} stroke-width={1.75} />
-    <span>Tu logo es <strong data-suggestion-name></strong>.</span>
+    <span>De tu logo: <strong data-suggestion-name></strong>.</span>
     <button type="button" class="use" data-suggestion-use>Usar este color</button>
   </p>
+  <div class="brand-layout">
+    <div class="swatches">
+      {
+        brandColors.map((c) => {
+          const fill = brandFill(c.key);
+          return (
+            <label class="swatch" style={`--swatch: light-dark(${fill.light}, ${fill.dark}); --swatch-on: light-dark(${fill.onLight}, ${fill.onDark}); --swatch-tone: ${brandColor(c.key)}`}>
+              <input type="radio" name="color" value={c.key} form={form} checked={c.key === value} aria-describedby={`${form}-color-hint`} />
+              <span class="dot" aria-hidden="true">
+                <Check size={16} stroke-width={3} />
+              </span>
+              <span class="name">{c.label}</span>
+            </label>
+          );
+        })
+      }
+    </div>
+    <BrandPreview name={name} />
+  </div>
+  <button type="button" class="use undo" data-undo hidden>
+    <Undo2 size={16} stroke-width={1.75} />
+    Volver al color guardado
+  </button>
 </fieldset>
 
 <script>
@@ -55,11 +71,34 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
           document.body.style.setProperty(decl.slice(0, at).trim(), decl.slice(at + 1).trim());
         }
       };
+      const undo = field.querySelector<HTMLButtonElement>("[data-undo]")!;
+      const saved = field.dataset.saved;
       field.addEventListener("change", (event) => {
         const radio = event.target as HTMLInputElement;
-        if (radio.name === "color") apply(radio.value);
+        if (radio.name === "color") {
+          apply(radio.value);
+          undo.hidden = !saved || radio.value === saved;
+        }
         hideIfChosen();
       });
+      const choose = (key: string) => {
+        const radio = radios.find((r) => r.value === key);
+        if (!radio) return;
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", { bubbles: true }));
+        radio.focus();
+      };
+      undo.addEventListener("click", () => choose(saved!));
+
+      // El nombre escrito pasa a la miniatura.
+      const nameInput = (document.getElementById(field.dataset.form!) as HTMLFormElement | null)?.elements.namedItem("name");
+      if (nameInput instanceof HTMLInputElement) {
+        nameInput.addEventListener("input", () => {
+          const text = nameInput.value.trim() || "Tu negocio";
+          field.querySelector("[data-mock-name]")!.textContent = text;
+          field.querySelector("[data-mock-monogram]")!.textContent = text.charAt(0).toUpperCase();
+        });
+      }
 
       // Sugerencia desde el logo: solo con una foto elegida ahora (blob:), que se puede leer en un canvas.
       const suggestion = field.querySelector<HTMLElement>("[data-suggestion]")!;
@@ -68,13 +107,7 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
       const hideIfChosen = () => {
         suggestion.hidden = !suggested || radios.find((r) => r.checked)?.value === suggested;
       };
-      field.querySelector("[data-suggestion-use]")!.addEventListener("click", () => {
-        const radio = radios.find((r) => r.value === suggested);
-        if (!radio) return;
-        radio.checked = true;
-        radio.dispatchEvent(new Event("change", { bubbles: true }));
-        radio.focus();
-      });
+      field.querySelector("[data-suggestion-use]")!.addEventListener("click", () => choose(suggested));
 
       const form = document.getElementById(field.dataset.form!);
       const logo = form?.querySelector<HTMLImageElement>('[data-photo-field]:has([name="image"]) [data-photo-preview]');
@@ -104,6 +137,7 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
 
 <style>
   .brand-field {
+    container-type: inline-size;
     display: grid;
     gap: 0.5rem;
     min-width: 0;
@@ -121,8 +155,22 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
     margin: 0;
   }
 
+  .brand-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  @container (min-width: 40rem) {
+    .brand-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
   .swatches {
     display: grid;
+    align-content: start;
     grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
     gap: 0.5rem;
   }
@@ -159,10 +207,11 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
     place-items: center;
     width: 2.25rem;
     height: 2.25rem;
-    border-radius: 50%;
+    border-radius: 0.75rem;
+    /* El relleno y su fondo suave, como se ven juntos en la app. */
     background: var(--swatch);
-    color: var(--color-on-primary);
-    box-shadow: 0 0 0 2px var(--color-surface);
+    color: var(--swatch-on);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--swatch) 25%, var(--color-surface));
     transition: box-shadow 150ms, transform 150ms;
   }
 
@@ -180,8 +229,8 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
   /* El elegido: anillo del mismo color, el check y el nombre en negrita (no solo el color lo dice). */
   .swatch:has(input:checked) .dot {
     box-shadow:
-      0 0 0 2px var(--color-surface),
-      0 0 0 4px var(--swatch);
+      0 0 0 3px var(--color-surface),
+      0 0 0 5px var(--swatch-tone);
   }
 
   .swatch:has(input:checked) .dot :global(svg) {
@@ -213,6 +262,15 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
     font-size: var(--text-sm);
   }
 
+  .undo {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+  }
+
+  .undo[hidden],
   .suggestion[hidden] {
     display: none;
   }

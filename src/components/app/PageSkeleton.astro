@@ -131,7 +131,7 @@ const rows = Array.from({ length: 8 });
 
   /* Con el degradado del color del negocio, como PageHeader (--tint lo pone nav-skeleton.ts; si no, el de la app). */
   .sk-tinted {
-    --tint: var(--color-primary);
+    --tint: var(--color-brand, var(--color-primary));
     gap: 0;
     background: linear-gradient(
       180deg,

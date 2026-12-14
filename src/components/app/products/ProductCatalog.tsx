@@ -377,7 +377,7 @@ export default function ProductCatalog({
               </button>
             ))}
             {filtered && (
-              <Button variant="ghost" size="sm" className="h-9 text-primary pointer-coarse:h-11" onClick={clearFilters}>
+              <Button variant="ghost" size="sm" className="h-9 text-[var(--color-primary)] pointer-coarse:h-11" onClick={clearFilters}>
                 Limpiar filtros
               </Button>
             )}

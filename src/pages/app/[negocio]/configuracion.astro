@@ -151,7 +151,7 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
               <p class="notice kind-effect" aria-live="polite" data-kind-effect></p>
             </div>
           </div>
-          <BrandColorField form="business-form" value={business.color} />
+          <BrandColorField form="business-form" value={business.color} name={business.name} />
           <BusinessProfileFields form="business-form" description={business.description} listed={business.listed} />
           <div class="slug-row">
             <span class="slug-label">Dirección en la app</span>
@@ -630,8 +630,8 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
 
   /* Píldora activa en el color del negocio, como los filtros de Vender. */
   .index-link[aria-current] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
   }
 
   .index-label {

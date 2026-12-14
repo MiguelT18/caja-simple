@@ -16,9 +16,11 @@ interface Props {
   icon: (props: Record<string, unknown>) => unknown;
   options: Option[];
   footer?: { label: string; href: string };
+  /** Identidad de lo elegido (el negocio): logo o inicial sobre su color, en lugar del ícono. */
+  art?: { image?: string; monogram: string };
 }
 
-const { id, label, icon: Icon, options, footer } = Astro.props;
+const { id, label, icon: Icon, options, footer, art } = Astro.props;
 const current = options.find((o) => o.current) ?? options[0];
 ---
 
@@ -26,15 +28,24 @@ const current = options.find((o) => o.current) ?? options[0];
 <div class="context-switcher" data-switcher>
   <button
     type="button"
-    class="switch-trigger"
+    class:list={["switch-trigger", { branded: art }]}
     popovertarget={id}
     aria-controls={id}
     aria-expanded="false"
     aria-label={`${label}: ${current.label}. Cambiar ${label.toLowerCase()}`}
   >
-    <span class="switch-icon">
-      <Icon size={18} stroke-width={1.75} />
-    </span>
+    {
+      art ? (
+        <span class="switch-art" aria-hidden="true">
+          {art.monogram}
+          {art.image && <img src={art.image} alt="" decoding="async" data-fallback />}
+        </span>
+      ) : (
+        <span class="switch-icon">
+          <Icon size={18} stroke-width={1.75} />
+        </span>
+      )
+    }
     <span class="switch-text">
       <span class="switch-label">{label}</span>
       <span class="switch-name">{current.label}</span>
@@ -146,6 +157,35 @@ const current = options.find((o) => o.current) ?? options[0];
     background: var(--color-surface);
     color: var(--color-primary);
     box-shadow: var(--shadow-sm);
+  }
+
+  /* El negocio: fondo suave de su color, franja de marca y su logo. */
+  .switch-trigger.branded {
+    border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+    background: var(--color-primary-soft);
+    box-shadow: inset 4px 0 0 var(--color-brand, var(--color-primary));
+  }
+
+  .switch-art {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    overflow: hidden;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.5rem;
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
+    font-weight: var(--font-extrabold);
+  }
+
+  .switch-art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .switch-text {

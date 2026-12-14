@@ -483,7 +483,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
 
   .sale:hover .play-btn {
     transform: scale(1.04);
-    background: var(--color-primary-hover);
+    background: var(--color-brand-hover, var(--color-primary-hover));
   }
 
   .open,

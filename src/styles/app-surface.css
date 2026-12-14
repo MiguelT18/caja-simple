@@ -17,6 +17,10 @@
 	--color-input-border: var(--color-border-strong);
 	/* En claro, el ámbar, el verde y el amarillo bajan un tono: el texto chico sobre el suelo y las superficies elevadas llega a AA. */
 	--color-primary: light-dark(#9c4708, #f0a04b);
+	/* Relleno de botones y píldoras (data/brand.ts): ámbar brillante con texto oscuro. */
+	--color-brand: light-dark(#f5a524, #f0a04b);
+	--color-brand-hover: light-dark(color-mix(in srgb, #f5a524 90%, #000000), color-mix(in srgb, #f0a04b 82%, #ffffff));
+	--color-on-brand: #1f1a17;
 	/* La marca de Caja Simple: siempre ámbar, aunque el negocio cambie el acento (src/data/brand.ts). */
 	--color-logo: light-dark(#9c4708, #f0a04b);
 	--color-income: light-dark(#246a41, #5cc88a);
@@ -190,8 +194,8 @@
 	padding: 0;
 	border: none;
 	border-radius: 50%;
-	background: var(--color-primary);
-	color: var(--color-on-primary);
+	background: var(--color-brand, var(--color-primary));
+	color: var(--color-on-brand, var(--color-on-primary));
 	box-shadow: 0 8px 18px -6px rgb(0 0 0 / 0.45);
 	text-decoration: none;
 	cursor: pointer;
@@ -201,7 +205,7 @@
 }
 
 .play-btn:hover {
-	background: var(--color-primary-hover);
+	background: var(--color-brand-hover, var(--color-primary-hover));
 }
 
 /* Estante: título de sección con «Mostrar todo» a la derecha. */

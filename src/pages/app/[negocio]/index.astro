@@ -146,7 +146,13 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
     title={business.name}
     {...ctx.backdrop}
     description={branchSummary.length === 1 ? "Cómo va la caja hoy." : `Cómo va la caja hoy en tus ${branchSummary.length} sucursales.`}
-  />
+  >
+    {/* El sello del negocio: su logo, o la inicial sobre su color. */}
+    <span slot="cover" class="business-seal" aria-hidden="true">
+      {business.name.charAt(0).toUpperCase()}
+      {ctx.backdrop.image && <img src={ctx.backdrop.image} alt="" decoding="async" data-fallback />}
+    </span>
+  </PageHeader>
 
   <SetupChecklist
     business={business}
@@ -863,8 +869,28 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
 
   /* Píldora activa en el color del negocio, como los filtros de Vender. */
   .period[aria-current] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
+  }
+
+  .business-seal {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
+    font-size: var(--text-display);
+    font-weight: var(--font-extrabold);
+  }
+
+  .business-seal img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .stats-grid {

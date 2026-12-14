@@ -1,22 +1,8 @@
 // Sugerir el color del negocio desde su logo: el color dominante (sin blancos, negros, grises ni transparencias) y el
 // más parecido de la paleta. Lo usa BrandColorField.astro; la elección siempre la confirma la persona.
-import { brandColors, type BrandColor } from "@/data/brand";
+import { brandColors, oklab, type BrandColor } from "@/data/brand";
 
 type Rgb = [number, number, number];
-
-/** sRGB (0–255) → OKLab. */
-function oklab([r, g, b]: Rgb): Rgb {
-  const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  const [R, G, B] = [lin(r), lin(g), lin(b)];
-  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
-  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
-  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ];
-}
 
 const hex = (h: string): Rgb => h.match(/\w\w/g)!.map((x) => parseInt(x, 16)) as Rgb;
 

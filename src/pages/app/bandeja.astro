@@ -513,8 +513,8 @@ const days = notifications.reduce<{ day: string; items: typeof notifications }[]
     min-width: 1.5rem;
     padding: 0.0625rem 0.4375rem;
     border-radius: 999px;
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
     font-size: var(--text-xs);
     text-align: center;
   }

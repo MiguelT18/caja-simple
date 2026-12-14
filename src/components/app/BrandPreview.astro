@@ -1,0 +1,277 @@
+---
+// Miniatura de la app con el color elegido, para juzgarlo antes de guardar. No tiene nada propio de color: hereda las
+// variables de <body> (BrandColorField las cambia en vivo) y el conmutador solo fija `color-scheme`, así light-dark()
+// pinta el tema pedido. La miniatura es decorativa; los datos son de ejemplo.
+import { Play, Receipt, Store, Wallet } from "@lucide/astro";
+
+interface Props {
+  name?: string;
+}
+
+const { name = "Tu negocio" } = Astro.props;
+---
+
+<div class="preview" data-brand-preview>
+  <div class="preview-head">
+    <span class="preview-title">Así se ve <span class="preview-note">· ejemplo</span></span>
+    <div class="themes" role="group" aria-label="Tema de la vista previa">
+      <button type="button" data-scheme="light" aria-pressed="false">Claro</button>
+      <button type="button" data-scheme="dark" aria-pressed="false">Oscuro</button>
+    </div>
+  </div>
+
+  <div class="mock" data-mock aria-hidden="true">
+    <div class="mock-menu">
+      <span class="mock-business">
+        <span class="mock-art" data-mock-monogram>{name.charAt(0).toUpperCase()}</span>
+        <span class="mock-name" data-mock-name>{name}</span>
+      </span>
+      <span class="mock-link active"><Store size={14} stroke-width={1.75} /> Resumen</span>
+      <span class="mock-link"><Receipt size={14} stroke-width={1.75} /> Ventas</span>
+      <span class="mock-link"><Wallet size={14} stroke-width={1.75} /> Gastos</span>
+    </div>
+    <div class="mock-page">
+      <div class="mock-header">Hoy</div>
+      <div class="mock-body">
+        <span class="mock-pills"><span class="on">Hoy</span><span>Semana</span></span>
+        <span class="mock-card">
+          <span class="mock-label">Vendido</span>
+          <span class="mock-figure num">Bs 1.250</span>
+          <span class="mock-more">Ver ventas</span>
+        </span>
+        <span class="mock-actions">
+          <span class="mock-button">Registrar venta</span>
+          <span class="mock-play"><Play size={14} stroke-width={1.75} /></span>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { onPage } from "@/scripts/refresh";
+
+  onPage(() => {
+    for (const preview of document.querySelectorAll<HTMLElement>("[data-brand-preview]")) {
+      const mock = preview.querySelector<HTMLElement>("[data-mock]")!;
+      const buttons = [...preview.querySelectorAll<HTMLButtonElement>("[data-scheme]")];
+      const press = (scheme: string) => buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scheme === scheme)));
+      // Arranca en el tema que se está viendo.
+      press(document.documentElement.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+      for (const button of buttons) {
+        button.addEventListener("click", () => {
+          mock.style.colorScheme = button.dataset.scheme!;
+          press(button.dataset.scheme!);
+        });
+      }
+    }
+  });
+</script>
+
+<style>
+  .preview {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .preview-title {
+    font-size: var(--text-sm);
+    font-weight: var(--font-bold);
+  }
+
+  .preview-note {
+    color: var(--color-text-muted);
+    font-weight: var(--font-regular);
+  }
+
+  .themes {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .themes button {
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .themes button[aria-pressed="true"] {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    font-weight: var(--font-bold);
+  }
+
+  .mock {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 2fr) minmax(0, 3fr);
+    gap: 0.375rem;
+    padding: 0.375rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--text-xs);
+    user-select: none;
+  }
+
+  .mock-menu,
+  .mock-page {
+    min-width: 0;
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+  }
+
+  .mock-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem;
+  }
+
+  .mock-business {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    margin-bottom: 0.25rem;
+    padding: 0.375rem;
+    border-radius: 0.5rem;
+    background: var(--color-primary-soft);
+    box-shadow: inset 3px 0 0 var(--color-brand, var(--color-primary));
+    font-weight: var(--font-bold);
+  }
+
+  .mock-art {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.375rem;
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
+  }
+
+  .mock-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mock-link {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.375rem;
+    border-radius: 0.375rem;
+    color: var(--color-text-muted);
+  }
+
+  .mock-link.active {
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font-weight: var(--font-bold);
+  }
+
+  .mock-link.active :global(svg) {
+    color: var(--color-primary);
+  }
+
+  .mock-page {
+    overflow: hidden;
+  }
+
+  .mock-header {
+    padding: 1.5rem 0.625rem 0.375rem;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--color-brand, var(--color-primary)) 40%, var(--color-surface)),
+      var(--color-surface)
+    );
+    font-size: var(--text-xl);
+    font-weight: var(--font-extrabold);
+  }
+
+  .mock-body {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+    padding: 0.5rem 0.625rem 0.625rem;
+  }
+
+  .mock-pills {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .mock-pills span {
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+  }
+
+  .mock-pills .on,
+  .mock-button,
+  .mock-play {
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
+    font-weight: var(--font-bold);
+  }
+
+  .mock-card {
+    display: grid;
+    justify-self: stretch;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.5rem;
+    background: var(--color-surface-muted);
+  }
+
+  .mock-label {
+    color: var(--color-text-muted);
+  }
+
+  .mock-figure {
+    font-size: var(--text-lg);
+    font-weight: var(--font-extrabold);
+  }
+
+  .mock-more {
+    color: var(--color-primary);
+    font-weight: var(--font-bold);
+  }
+
+  .mock-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .mock-button {
+    padding: 0.375rem 0.75rem;
+    border-radius: 999px;
+  }
+
+  .mock-play {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+  }
+</style>

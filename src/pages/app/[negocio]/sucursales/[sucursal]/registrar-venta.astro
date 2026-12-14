@@ -1461,8 +1461,8 @@ const colorOf = (categoryId?: string) => {
   }
 
   .view-toggle .icon-btn[aria-pressed="true"] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
   }
 
   .search :global(svg) {
@@ -1508,8 +1508,8 @@ const colorOf = (categoryId?: string) => {
 
   /* Activa: en el color del negocio, como las píldoras de filtro de un reproductor. */
   .pill[aria-pressed="true"] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
   }
 
   .empty {
