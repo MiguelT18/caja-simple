@@ -1,221 +1,327 @@
-# Planes nuevos: Libreta, Caja y Caja Fuerte
+# Cuentas abiertas por mesa y comandas a cocina
 
-Especificación para implementar los planes, precios y reglas de afiliados acordados el 9 de diciembre de 2026.
-Rama base: `dev` (0.9.0). Tipo de cambio de referencia: **Bs 11,78 por US$** (BCB, 24 de noviembre de 2026).
+Especificación de procesos para que Caja Simple reemplace la pizarra de comandas en restaurantes.
+Caso de origen: restaurante de pacú y pollo a la parrilla (Tarija), visitado el 12 de diciembre de 2026.
+Rama base: `dev`. Los nombres de tablas y funciones son propuestas: ajustarlos a los nombres reales del código.
 
-## 1. Por qué cambiamos
+## 1. El problema
 
-- Con Bs 64 por negocio, vivir de Caja Simple (Bs 8.000 al mes) exigía unos **150 negocios pagando**. Con este modelo bastan **unos 40**.
-- El valor de Caja Simple está en **controlar a otros**: turnos, cuadre por persona, quién vendió qué. Quien trabaja solo no lo necesita, y quien paga sueldos sí.
-- Por eso, **el plan gratis es para quien trabaja solo**, y se paga cuando el negocio contrata empleados.
-- Un precio más alto también motiva a los afiliados: el bono por negocio puede ser mayor.
+- Los meseros anotan el pedido en papel, lo llevan a cocina y la comanda termina **clavada en una pizarra de plastoformo**.
+- Cuando el cliente paga, el cajero busca la comanda y la marca con un marcador.
+- Los riesgos: comandas que se caen o se pierden, mesas confundidas, platos servidos y no cobrados, y el cajero buscando el papel mientras la gente espera.
+- El dueño no sabe cuánto vendió cada mesero ni cuánto se anuló.
 
-## 2. Los planes
+**Lo que hace la pizarra, y Caja Simple hoy no:** guardar los **pedidos abiertos**, que todavía no son ventas.
 
-| Plan (nombre visible) | Id interno    | Para quién                         | Base mensual (US$) | Anual (US$, 2 meses gratis) | Con 5 % de impuesto (Bs) |
-| --------------------- | ------------- | ---------------------------------- | ------------------ | --------------------------- | ------------------------ |
-| **Libreta**           | `Gratis`      | El dueño que atiende solo          | 0                  | —                           | 0                        |
-| **Caja**              | `Negocio`     | El que ya tiene empleados          | **15**             | **150**                     | **186**                  |
-| **Caja Fuerte**       | `Pro` (nuevo) | El que creció y vende por WhatsApp | **29**             | **290**                     | **360**                  |
+### 1.1 El restaurante piloto
 
-Complementos de cualquier plan pago:
+| Dato | Valor |
+|---|---|
+| Mesas | ~10 |
+| Meseros | 2 o 3 (toman pedidos en las mesas) |
+| Cajero | 1 (solo él cobra) |
+| Parrilla | 2 personas (pacú, pollo) |
+| Cocina | 2 personas (papas, mote, acompañamientos) |
+| Otros canales | Pedido en mostrador; reservas frecuentes |
 
-| Complemento                                                 | Mensual (US$) | Anual (US$) | Con 5 % (Bs) |
-| ----------------------------------------------------------- | ------------- | ----------- | ------------ |
-| **Sucursal extra** (cada local además del primero)          | **9**         | **90**      | **112**      |
-| **100 conversaciones de WhatsApp extra** (solo Caja Fuerte) | **6**         | —           | **74**       |
+## 2. Alcance
 
-Montos en Bs: `round(usd × tipo_de_cambio ÷ (1 − tax_rate))`, como ya calcula `private.bs_total`.
+### 2.1 Entra en esta versión
 
-### 2.1 Qué incluye cada plan
+- Mesas del local, configurables por el dueño.
+- **Cuentas abiertas**: por mesa, por nombre (mostrador o para llevar) o por reserva.
+- Cargar platos a una cuenta y **enviar la comanda** a las estaciones.
+- **Estaciones** (Parrilla, Cocina, Bebidas…) con su propia pantalla, que muestra solo lo que le toca.
+- Pedir la cuenta (precuenta), cobrar y que la cuenta se convierta en **venta del turno del cajero**.
+- Anular platos o cuentas con motivo y permiso.
+- Cambiar de mesa y juntar mesas.
+- Reportes: ventas por mesero, anulaciones y tiempos de preparación.
 
-|                                           | Libreta           | Caja                          | Caja Fuerte                                   |
-| ----------------------------------------- | ----------------- | ----------------------------- | --------------------------------------------- |
-| Personas                                  | **Solo el dueño** | Dueño + **hasta 3 empleados** | Dueño + **empleados ilimitados**              |
-| Locales                                   | 1                 | 1 + sucursales extra          | 1 + sucursales extra                          |
-| Ventas, gastos, productos                 | Sí                | Sí                            | Sí                                            |
-| Productos                                 | Hasta 150         | Ilimitados                    | Ilimitados                                    |
-| Stock                                     | Sí (simple)       | Sí                            | Sí                                            |
-| Cierre del día                            | Sí                | Sí                            | Sí                                            |
-| Turnos y cuadre por persona               | No                | Sí                            | Sí                                            |
-| Modo en vivo                              | No                | Sí                            | Sí                                            |
-| Reportes por día, semana y mes; exportar  | No                | Sí                            | Sí                                            |
-| Historial a la vista                      | 90 días           | Completo                      | Completo                                      |
-| Promociones                               | No                | Sí                            | Sí                                            |
-| Datos para facturar (Portal del SIN)      | Sí                | Sí                            | Sí                                            |
-| Ideas con IA                              | No                | No                            | Sí (3 por día)                                |
-| Asistente de WhatsApp                     | No                | No                            | Sí, 300 conversaciones al mes (cuando exista) |
-| Puesta en marcha (configuración asistida) | No                | Con costo                     | **Incluida**                                  |
-| Soporte                                   | Ayuda en la app   | Ayuda en la app               | Prioritario                                   |
+### 2.2 Queda fuera (versiones siguientes)
 
-**Regla de oro:** lo que se paga es **trabajar con otras personas**. Ventas, gastos y stock quedan gratis para que el plan Libreta sea útil de verdad y funcione como vitrina.
+- **Reservas** (candidatas al asistente de WhatsApp de Caja Fuerte).
+- Dividir una cuenta entre varias personas, más allá de cobrar con varios medios de pago.
+- Propinas.
+- **Impresión térmica** de comandas. La primera versión usa pantallas: imprimir desde una app web en impresoras térmicas es frágil y conviene resolverlo aparte.
+- Modificadores con precio (por ejemplo, "porción extra de yuca +Bs 5"). En esta versión solo hay **notas** de texto libre ("sin ensalada", "bien cocido").
+- Funcionar sin conexión (ver riesgos, sección 10).
 
-## 3. Cambios en la base de datos
+## 3. Conceptos
 
-Una migración nueva, por ejemplo `supabase/migrations/2026121XXXXXXX_planes_libreta_caja_fuerte.sql`.
+| Concepto | Qué es |
+|---|---|
+| **Mesa** | Lugar físico del local, con nombre o número ("Mesa 4", "Terraza 2"). Pertenece a una sucursal. |
+| **Cuenta** | Lo que debe un grupo de clientes. Puede estar en una mesa, o sin mesa (mostrador, para llevar). Todavía **no es una venta**. |
+| **Ítem** | Un plato o producto dentro de la cuenta, con cantidad, precio congelado y nota. |
+| **Comanda** | Un envío de ítems a cocina. Una cuenta puede tener varias ("después pidieron 2 gaseosas más"). |
+| **Estación** | Lugar donde se prepara: Parrilla, Cocina, Bebidas. Cada producto tiene una estación, o ninguna si no se prepara (por ejemplo, una gaseosa que sirve el mismo mesero). |
+| **Pantalla de estación** | Un celular o tablet en la estación que muestra los ítems pendientes. No es un empleado. |
 
-### 3.1 Plan nuevo y plan Sucursales
+## 4. Roles y permisos
 
-- Agregar el valor `Pro` al enum: `alter type public.plan add value 'Pro';` (en su propia migración o antes de usarlo, porque Postgres no deja usar un valor nuevo de enum en la misma transacción).
-- **`Sucursales` deja de venderse.** Las sucursales pasan a ser un complemento de Caja y Caja Fuerte.
-  - Los negocios que hoy estén en `Sucursales` pasan a `Negocio`, conservando sus sucursales (se cobran como extras desde el próximo cobro).
-  - `create_plan_charge` rechaza `Sucursales` para cobros nuevos. El valor queda en el enum para no romper el historial de `plan_charges`.
-- Los nombres visibles se resuelven en la app con un mapa de etiquetas (`Gratis` → Libreta, `Negocio` → Caja, `Pro` → Caja Fuerte). No se renombran los valores del enum: hay decenas de funciones que los usan como texto.
+| Acción | Mesero | Cajero | Dueño | Pantalla de estación |
+|---|---|---|---|---|
+| Ver el mapa de mesas | Sí | Sí | Sí | No |
+| Abrir cuenta, cargar platos, enviar comanda | Sí | Sí | Sí | No |
+| Agregar notas | Sí | Sí | Sí | No |
+| Quitar un ítem **no enviado** | Sí | Sí | Sí | No |
+| Anular un ítem **ya enviado** | No (lo pide) | Sí, con motivo | Sí, con motivo | No |
+| Anular una cuenta entera | No | Sí, con motivo | Sí, con motivo | No |
+| Cambiar o juntar mesas | Sí | Sí | Sí | No |
+| Pedir la cuenta (precuenta) | Sí | Sí | Sí | No |
+| **Cobrar** | No | Sí | Configurable* | No |
+| Marcar ítem "en preparación" / "listo" | No | No | Sí | Sí |
+| Configurar mesas y estaciones | No | No | Sí | No |
 
-### 3.2 Precios
+\* Hoy el dueño no opera la caja (`owner_does_not_operate_cash`). Se mantiene la regla actual. Si el plan Libreta habilita que el dueño venda (punto 4.3 del documento de planes), aplica lo mismo aquí.
 
-Reemplazar `private.plan_usd` (hoy en `20261104150000_plan_charges.sql`):
+- El **mesero** es un empleado con un rol nuevo, `mesero`, que puede abrir turno de atención pero **no maneja dinero**.
+- El **cajero** es el rol actual de quien abre turno de caja.
+- Un mismo empleado puede tener ambos permisos (negocios chicos donde el mesero también cobra).
 
-```sql
-create or replace function private.plan_usd(p_plan public.plan, p_period public.plan_period, p_extra integer)
-returns numeric language sql immutable set search_path = '' as $$
-  select case p_plan
-    when 'Negocio' then case p_period when 'mensual' then 15 + 9 * p_extra else 150 + 90 * p_extra end
-    when 'Pro'     then case p_period when 'mensual' then 29 + 9 * p_extra else 290 + 90 * p_extra end
-  end
-$$;
+## 5. Estados
+
+### 5.1 Cuenta
+
+```
+abierta ──► por_cobrar ──► cobrada
+   │            │
+   │            └──► abierta   (pidieron algo más después de la precuenta)
+   └──────────────► anulada    (con motivo; solo cajero o dueño)
 ```
 
-`p_extra` = sucursales además de la primera. Revisar que `create_plan_charge` calcule `p_extra` igual para Caja y Caja Fuerte (hoy solo lo hace para `Sucursales`).
+- **abierta**: se pueden cargar ítems y enviar comandas.
+- **por_cobrar**: el cliente pidió la cuenta. Aparece destacada en la pantalla del cajero. Si se carga otro ítem, vuelve a `abierta`.
+- **cobrada**: cerrada y convertida en venta. Ya no se modifica; las correcciones se hacen como hoy se corrigen las ventas.
+- **anulada**: cerrada sin venta. Los ítems que ya se prepararon cuentan como **merma** en el reporte.
 
-### 3.3 Límites por plan
+### 5.2 Ítem
 
-| Límite                  | Dónde                                                                                           | Libreta | Caja                           | Caja Fuerte                    |
-| ----------------------- | ----------------------------------------------------------------------------------------------- | ------- | ------------------------------ | ------------------------------ |
-| Empleados por negocio   | **Trigger nuevo** `employees_check_limit` en `public.employees` (antes de insertar o reactivar) | 0       | 3                              | sin tope                       |
-| Invitaciones pendientes | Mismo control al crear la invitación                                                            | 0       | hasta completar 3              | sin tope                       |
-| Sucursales              | `branches_check_limit` (ya existe)                                                              | 1       | sin tope (cada extra se cobra) | sin tope (cada extra se cobra) |
-| Historial               | `private.history_start`                                                                         | 90 días | completo                       | completo                       |
-| Productos               | `products_check_limit` (ya existe)                                                              | 150     | sin tope                       | sin tope                       |
-| Ideas con IA            | `ai_ideas_quota`                                                                                | no      | no                             | 3 por día                      |
+```
+borrador ──► enviado ──► en_preparacion ──► listo ──► entregado
+   │            │              │              │
+   └─ (se quita)└──────────────┴──────────────┴──► anulado (con motivo)
+```
 
-- Al bajar de plan **no se borra nada**: los empleados de más quedan, pero **no pueden abrir turno** hasta que el negocio vuelva a pagar o deje solo los permitidos. El dueño elige a quién mantener activo.
-- Mensajes de error en español y sin género, como los demás límites.
+- **borrador**: cargado, pero todavía no se envió a cocina. Se puede quitar sin dejar rastro.
+- Los ítems **sin estación** (gaseosa, agua) pasan directo de `borrador` a `entregado` al enviar.
+- `en_preparacion` es opcional: la estación puede pasar de `enviado` a `listo` con un solo toque.
 
-### 3.4 Precio fundador
+## 6. Procesos
 
-- `founder_discount`: de 0,50 a **0,30** (30 % el primer año).
-- `founder_slots`: se mantiene en **20**; `referral_founder_slots` en **30**.
-- Aplica a Caja y a Caja Fuerte. No aplica a las conversaciones extra.
-- Con 30 %: Caja ≈ Bs 130 y Caja Fuerte ≈ Bs 252 el primer año (con 5 % de impuesto).
+### P1. Abrir una cuenta en una mesa
 
-### 3.5 Impuestos
+1. El mesero ve el **mapa de mesas**: libres, ocupadas y por cobrar, con el total de cada una.
+2. Toca una mesa libre → se abre una cuenta nueva con esa mesa, el mesero como responsable y la hora.
+3. Opcional: número de personas.
 
-- Hoy `tax_rate = 0` (sin NIT).
-- Con NIT en el SIETE-RG: `update public.billing_settings set tax_rate = 0.05;`
-- Si se cobra con Libélula y se quiere cubrir su comisión (≈ 2,5 %): `tax_rate = 0.075`.
-- No requiere cambiar código: `private.bs_total` ya divide entre `(1 − tax_rate)`.
+**Reglas**
+- Una mesa tiene como máximo **una cuenta abierta** a la vez (salvo que se junten mesas, P9).
+- Si dos meseros tocan la misma mesa libre al mismo tiempo, gana el primero; el segundo ve la cuenta que ya existe (control en la base con un índice único parcial).
 
-### 3.6 Afiliados
+### P2. Cargar el pedido y enviar la comanda
 
-Hoy (migración `20261209171341_referral_bonus.sql`): bono único de **Bs 120** (o **Bs 60** con precio fundador) en el segundo pago del negocio.
+1. En la cuenta, el mesero busca productos (por categoría o buscador) y los agrega con cantidad y nota.
+2. Los ítems quedan en **borrador** y se ven en la cuenta.
+3. Toca **Enviar a cocina** → se crea una **comanda** con todos los ítems en borrador.
+4. Cada ítem aparece en la pantalla de **su estación**: el pacú y el pollo en Parrilla, las papas y el mote en Cocina.
 
-Con precios más altos, el bono pasa a depender del plan:
+**Reglas**
+- El precio del ítem se **congela** al agregarlo. Si el dueño cambia el precio después, la cuenta no cambia.
+- Si el mesero sale de la cuenta con ítems en borrador, la app le avisa: "Tienes 3 platos sin enviar a cocina".
+- Un plato que va con acompañamiento de otra estación (pacú con papas y mote) se maneja con **productos separados** o con una **nota** en esta versión. Ver pregunta abierta 12.4.
 
-| Negocio referido paga        | Bono único del afiliado |
-| ---------------------------- | ----------------------- |
-| Caja, precio normal          | **Bs 250**              |
-| Caja, precio fundador        | **Bs 180**              |
-| Caja Fuerte, precio normal   | **Bs 450**              |
-| Caja Fuerte, precio fundador | **Bs 324**              |
+### P3. La estación prepara
 
-Implementación sugerida: reemplazar `referral_bonus_bs` y `referral_founder_bonus_bs` por una tabla o columnas por plan (`referral_bonus_bs jsonb`, por ejemplo `{"Negocio": 250, "Pro": 450}`), y aplicar el mismo factor de fundador (0,72) para el precio fundador. Se sigue pagando en el **segundo pago** (o el primero si es anual), retenido 30 días y desde Bs 100.
+1. La pantalla de Parrilla muestra los ítems pendientes **agrupados por comanda**, del más antiguo al más nuevo, con mesa, mesero, hora, cantidad y nota.
+2. El parrillero toca el ítem → `en_preparacion` (opcional).
+3. Cuando está listo, toca **Listo**.
+4. Al mesero responsable le llega un aviso en la app: "Mesa 4: 2 pacú listos".
 
-- Opcional: **puesta en marcha** que el afiliado cobra directamente al negocio (sugerido Bs 100 a 150) en el plan Caja. En Caja Fuerte va incluida y la hace el afiliado o Caja Simple.
-- `affiliates.rate` sigue en 0 (sin % recurrente). Se puede subir a mano para un afiliado puntual.
+**Reglas**
+- Una comanda con más de N minutos sin estar lista se marca en color (N configurable; por defecto 15 minutos).
+- La pantalla se actualiza sola (Supabase Realtime). Si se pierde la conexión, muestra un aviso visible.
+- Un ítem anulado que ya estaba en la pantalla se muestra **tachado** unos segundos y luego desaparece, para que la estación sepa que no lo prepare.
 
-## 4. Cambios en la app
+### P4. El mesero entrega
 
-### 4.1 Datos y lógica
+1. El mesero ve en la cuenta qué ítems están listos.
+2. Al llevarlos, los marca **entregados** (uno por uno o "entregar todo lo listo").
 
-- `src/data/plans.ts`
-  - `planUsd`: Caja `{ mensual: 15, anual: 150 }`, Caja Fuerte `{ mensual: 29, anual: 290 }`, sucursal extra `{ mensual: 9, anual: 90 }`.
-  - `planLimits`: agregar `employees` (0 / 3 / null) y `ai` (false / false / true); quitar `Sucursales`; agregar `Pro`.
-  - Mapa de nombres visibles: `planLabel = { Gratis: "Libreta", Negocio: "Caja", Pro: "Caja Fuerte" }`. Usarlo en **todos** los textos: no escribir "Negocio" o "Gratis" a mano en la interfaz.
-  - `PlanName` incluye `Pro`.
-- `plans.test.ts`: que `planUsd` coincida con `private.plan_usd` para los tres planes, mensual y anual, con 0, 1 y 3 sucursales extra.
-- Tipos de Supabase regenerados (`database.types.ts`) después de la migración.
+En el piloto se puede medir si este paso aporta o molesta. Si molesta, `listo` se toma como `entregado`.
 
-### 4.2 Pantallas
+### P5. Agregar más a una cuenta abierta
 
-- **`/planes` (público) y la landing:** tres tarjetas (Libreta, Caja, Caja Fuerte), con "US$ X + impuestos · hoy Bs Y". Debajo, los complementos. Destacar Caja como "el más elegido".
-  - Texto de Libreta: "Para quien atiende solo su negocio. Gratis, sin vencimiento."
-  - Texto de Caja: "Cuando ya tienes empleados: turnos, cuadre por persona y la caja en vivo desde tu celular."
-  - Texto de Caja Fuerte: "Para crecer: tu asistente responde por WhatsApp e ideas con IA para vender más. Te dejamos todo configurado."
-- **`/app/[negocio]/plan`:** las mismas tarjetas, el uso actual (empleados 2 de 3, sucursales, conversaciones) y el botón para mejorar.
-- **Invitar empleados en Libreta:** en vez de un error, una tarjeta que explique el beneficio: _"Agrega a tu empleado para saber quién vendió cada cosa y cuadrar cada turno. Desde Bs 186 al mes."_, con botón a Plan.
-- **Afiliados (`AffiliateInvite` y `/r/[codigo]`):** el beneficio y el bono que corresponden a cada plan.
-- **Ayuda y preguntas frecuentes:** actualizar los nombres de los planes.
+Igual que P2. Cada envío crea una **comanda nueva**, para que la estación vea solo lo nuevo.
 
-### 4.3 Libreta necesita que el dueño pueda vender
+### P6. Pedir la cuenta
 
-Hoy **el dueño no opera la caja** (`owner_does_not_operate_cash`): solo los empleados abren turno y venden. En Libreta no hay empleados, así que **el dueño tiene que poder vender y cerrar el día**.
+1. El mesero toca **Pedir la cuenta** → la cuenta pasa a `por_cobrar`.
+2. Se muestra la **precuenta**: ítems, cantidades, precios y total. Se puede mostrar en el celular al cliente, o el cliente va a la caja.
+3. En la pantalla del cajero, la cuenta aparece arriba y destacada.
 
-Opciones:
+**Reglas**
+- Una cuenta con ítems que aún no se entregaron muestra un aviso al pedir la cuenta: "Hay 1 plato sin entregar". No lo bloquea.
 
-1. **Recomendada:** en Libreta, el dueño puede abrir un "día" (un turno propio sin horario) y vender. En Caja y Caja Fuerte se mantiene la regla actual, o se vuelve configurable.
-2. Que el dueño se agregue a sí mismo como empleado. Es confuso y no lo recomiendo.
+### P7. Cobrar
 
-Este punto es el cambio más grande del documento. Conviene hacerlo y probarlo antes de cambiar los límites.
+1. El cajero abre la cuenta desde **Cuentas por cobrar** o desde el mapa de mesas.
+2. Revisa el total y elige el medio de pago: efectivo, QR u otros que ya existan en la app. Puede combinar medios.
+3. Si es efectivo, ingresa el monto recibido y ve el cambio.
+4. Confirma → la cuenta pasa a `cobrada`, la mesa queda **libre** y se crea una **venta** en el turno del cajero con todos los ítems no anulados.
 
-## 5. Versión y novedades
+**Reglas**
+- La venta se registra **al cobrar**, no al abrir la cuenta. Así el cierre del día y el cuadre siguen funcionando igual que hoy.
+- La venta guarda una referencia a la cuenta (`order_id`) y al mesero, para los reportes.
+- El stock se descuenta **al cobrar**, igual que una venta normal. Los ítems anulados después de prepararse se reportan como merma, pero no descuentan stock en esta versión.
+- Solo se puede cobrar con un **turno de caja abierto**.
+- Si se necesita factura, se usan los mismos datos para facturar que en las ventas normales.
 
-- Según `AGENTS.md`, cambiar cómo funcionan los planes que ya existían es un cambio **mayor**. Propuesta: usarlo como **1.0.0**, la versión de lanzamiento con los planes definitivos.
-- Una nota en `src/content/novedades/` (`para: dueña`, `tipo: nuevo`, `version: 1.0.0`) con los planes nuevos, qué cambia para quien ya los usa y el precio fundador.
-- Avisar a los negocios que hoy prueban el plan Negocio o Sucursales: pasan a Caja con sus sucursales, y la prueba sigue hasta su fecha.
+### P8. Anular
 
-## 6. Documentación
+**Ítem no enviado:** el mesero lo quita sin más.
 
-- `docs/planes-de-suscripcion.md`: reemplazar la estructura de planes, precios, límites, fundador y afiliados por lo de este documento.
-- `docs/plan-mvp.md`: agregar el cambio del dueño que vende en Libreta (punto 4.3).
-- Claude Doc "Caja Simple: planes de suscripción": actualizarlo con estos precios.
+**Ítem enviado:**
+1. El mesero toca **Pedir anulación** y elige un motivo: "El cliente cambió de idea", "Error del mesero", "Se demoró mucho", "Otro (texto)".
+2. El cajero o el dueño lo aprueba desde su pantalla. En un negocio sin cajero conectado, el dueño lo aprueba desde su celular.
+3. El ítem pasa a `anulado`. Si la estación ya lo había marcado listo, cuenta como merma.
 
-## 7. Orden de implementación
+**Cuenta entera:** solo el cajero o el dueño, con motivo. Ejemplo: "El cliente se fue sin consumir".
 
-1. **Dueño que vende en Libreta** (4.3), con sus tests.
-2. **Migración:** `Pro` en el enum, `plan_usd`, límite de empleados, `Sucursales` fuera de la venta, `founder_discount = 0.30`, bonos de afiliados por plan.
-3. **`plans.ts`**, etiquetas y tests de paridad con la base.
-4. **Pantallas:** `/planes`, landing, Plan, invitar empleados, afiliados.
-5. **Documentación y novedades**, versión 1.0.0.
-6. Aplicar la migración en producción **antes** del deploy de Vercel, revisar `/planes` y hacer un cobro de prueba de cada plan.
-7. Con NIT: `tax_rate = 0.05` (o 0.075).
+Todo queda en la **bitácora de la cuenta**: quién, cuándo y por qué.
 
-## 8. Checklist antes de pasar a `main`
+### P9. Cambiar o juntar mesas
 
-- [ ] `pnpm test`, `astro check` y `pnpm build` en verde.
-- [ ] `planUsd` y `private.plan_usd` coinciden (test de paridad).
-- [ ] En Libreta: el dueño vende y cierra el día; no puede invitar empleados y ve la tarjeta para mejorar.
-- [ ] En Caja: el cuarto empleado se rechaza con un mensaje claro.
-- [ ] Al bajar de plan no se borra nada y los empleados de más no pueden abrir turno.
-- [ ] Un negocio que estaba en `Sucursales` aparece en Caja con sus sucursales como extras.
-- [ ] El cobro de Caja con 2 sucursales extra da US$ 33 al mes.
-- [ ] El precio fundador aplica 30 % el primer año.
-- [ ] El bono del afiliado se crea en el segundo pago con el monto del plan.
-- [ ] `/privacidad` y `/terminos` mencionan los planes y, si aplica, a Groq.
+- **Cambiar:** "Mesa 4 → Mesa 7". La cuenta se mueve completa; la mesa 4 queda libre. Solo si la mesa de destino está libre.
+- **Juntar:** dos mesas con cuentas abiertas se unen en una cuenta. Los ítems de la segunda pasan a la primera, y la segunda se cierra como `anulada` con motivo "Unida a la cuenta X" (sin merma).
+- **Una cuenta en varias mesas** (grupo grande que junta mesas físicas): la cuenta tiene una mesa principal y mesas adicionales, que se ven ocupadas en el mapa.
 
-## 9. Números de referencia
+### P10. Mostrador y para llevar
 
-Lo que queda por negocio al mes (sin impuesto, con Bs 11,78): Caja **Bs 177**, Caja Fuerte **~Bs 300** (descontando ~US$ 3,50 de IA), sucursal extra **Bs 106**.
+1. El cajero o el mesero toca **Nueva cuenta sin mesa** y escribe un nombre ("Don Carlos", "Para llevar 3").
+2. El resto es igual: cargar, enviar a cocina, cobrar.
+3. Si el cliente paga antes de recibir el pedido (común en mostrador), se puede **cobrar con ítems pendientes**: la cuenta pasa a `cobrada` y los ítems siguen visibles en las estaciones hasta estar listos.
 
-Con una mezcla de 60 % Caja, 25 % Caja Fuerte y 15 % Caja con 3 locales (promedio ~Bs 240), y ~Bs 1.000 al mes de costos fijos:
+### P11. Turnos, cambio de mesero y cierre del día
 
-| Meta mensual | Negocios pagando | Con 40 % por afiliados |
-| ------------ | ---------------- | ---------------------- |
-| Bs 5.000     | 25               | 28                     |
-| Bs 8.000     | 38               | 43                     |
-| Bs 12.000    | 54               | 62                     |
+- Las cuentas son **del negocio, no del mesero**. Si un mesero termina su turno con cuentas abiertas, se **reasignan** a otro mesero (él mismo elige a quién, o el cajero o el dueño).
+- Si el cajero cierra su turno con cuentas abiertas, las cuentas siguen abiertas y las cobra el siguiente turno de caja. El cierre de turno muestra un aviso: "Quedan 2 cuentas abiertas por Bs 340".
+- **Cierre del día:** no se puede cerrar el día con cuentas abiertas. La app ofrece cobrarlas o anularlas con motivo.
 
-Para un afiliado: 10 negocios en Caja en un mes son **Bs 2.500** en bonos.
+### P12. Configuración inicial (puesta en marcha)
 
-## 10. Qué validar en el piloto
+1. El dueño crea las **estaciones**: Parrilla, Cocina, Bebidas.
+2. Asigna una estación a cada producto (o "sin estación").
+3. Crea las **mesas** (número y nombre opcional; orden de presentación).
+4. Invita a los meseros con el rol `mesero`.
+5. En cada estación, abre la **pantalla de estación** en un celular o tablet con un código o QR que genera el dueño. El dispositivo queda vinculado a esa estación sin que nadie inicie sesión.
 
-- ¿Los negocios con empleados aceptan Caja a ~Bs 130 (fundador)? Meta: 3 de 5.
-- ¿Cuántos empleados tiene un negocio típico? Confirma si el tope de 3 de Caja está bien.
-- ¿Algún negocio del piloto pagaría Caja Fuerte? ¿Cuántas conversaciones de WhatsApp tiene al mes?
-- ¿Los dueños que trabajan solos usan Libreta todos los días?
+Este proceso es buen candidato para la **puesta en marcha asistida** del plan Caja (con costo) o de Caja Fuerte (incluida).
 
-## 11. Preguntas abiertas
+## 7. Cambios en la base de datos
 
-- ¿El tope de Caja es de 3 empleados **por negocio** o **por sucursal**? Este documento asume por negocio.
-- ¿La puesta en marcha en Caja la cobra el afiliado o Caja Simple?
-- ¿Qué pasa con los usuarios de Libreta que hoy tienen empleados de prueba? Propuesta: 30 días de aviso antes de aplicar el límite.
+Una migración nueva, por ejemplo `supabase/migrations/2026121XXXXXXX_cuentas_abiertas.sql`.
+
+### 7.1 Tablas nuevas
+
+| Tabla | Columnas principales |
+|---|---|
+| `dining_tables` | `id`, `business_id`, `branch_id`, `name`, `sort`, `active` |
+| `stations` | `id`, `business_id`, `branch_id`, `name`, `sort`, `active` |
+| `station_devices` | `id`, `station_id`, `token_hash`, `created_by`, `last_seen_at`, `revoked_at` |
+| `orders` (cuentas) | `id`, `business_id`, `branch_id`, `table_id` (nullable), `label` (para cuentas sin mesa), `guests`, `status` (`abierta` / `por_cobrar` / `cobrada` / `anulada`), `waiter_id`, `opened_at`, `closed_at`, `sale_id` (nullable), `void_reason` |
+| `order_tables` | `order_id`, `table_id` (mesas adicionales de una cuenta) |
+| `order_tickets` (comandas) | `id`, `order_id`, `sent_by`, `sent_at` |
+| `order_items` | `id`, `order_id`, `ticket_id` (nullable mientras es borrador), `product_id`, `name_snapshot`, `unit_price`, `qty`, `note`, `station_id` (copiado del producto al enviar), `status`, `ready_at`, `delivered_at`, `void_reason`, `voided_by` |
+| `order_events` | `id`, `order_id`, `item_id` (nullable), `type`, `actor_id`, `payload jsonb`, `created_at` (bitácora) |
+
+### 7.2 Cambios en tablas existentes
+
+- `products`: columna `station_id` (nullable).
+- `sales` (o como se llame la tabla de ventas): columnas `order_id` y `waiter_id` (nullable).
+- `employees`: el rol `mesero` (en el enum o en la columna de permisos que ya exista).
+
+### 7.3 Reglas en la base
+
+- Índice único parcial: **una cuenta abierta por mesa**, `unique (table_id) where status in ('abierta','por_cobrar')`.
+- Las funciones que cambian estado (`send_ticket`, `request_bill`, `charge_order`, `void_item`, `void_order`, `move_order`, `merge_orders`) son **funciones RPC** con `security definer` y validan rol y estado. La app no actualiza `status` directamente.
+- `charge_order` crea la venta y cierra la cuenta **en una sola transacción**, con el mismo cálculo de totales y stock que una venta normal (reutilizar la función de ventas existente, no duplicarla).
+- RLS: cada rol ve solo las cuentas de su negocio y sucursal. La pantalla de estación solo lee los `order_items` de su estación con `status` en `enviado`, `en_preparacion` o `listo`, y solo puede cambiar ese `status`.
+- Realtime habilitado en `orders` y `order_items` para el mapa de mesas, la caja y las pantallas de estación.
+
+## 8. Pantallas
+
+| Pantalla | Quién | Qué muestra |
+|---|---|---|
+| **Mapa de mesas** | Mesero, cajero, dueño | Cuadrícula de mesas: libre (gris), ocupada (con total y minutos), por cobrar (destacada). Botón "Cuenta sin mesa". |
+| **Cuenta** | Mesero, cajero, dueño | Ítems por estado, total, notas, botones Enviar a cocina, Pedir la cuenta, Cambiar mesa, Pedir anulación. |
+| **Pantalla de estación** | Dispositivo de estación | Tarjetas por comanda (mesa, mesero, hora, ítems, notas), en letra grande. Tocar = listo. Contador de pendientes. |
+| **Caja: cuentas por cobrar** | Cajero | Lista con las cuentas `por_cobrar` primero, luego las abiertas. Cobro con cambio. Anulaciones pendientes de aprobar. |
+| **Configuración: mesas y estaciones** | Dueño | Alta, orden y desactivación. Asignar estación a productos (en lote). Generar código de pantalla de estación. |
+| **Reportes** | Dueño | Ventas por mesero, ticket promedio por mesa, anulaciones (por motivo y por persona), merma, tiempo promedio de preparación por estación y hora. |
+
+**Modo en vivo** (ya existe en Caja): agregar las mesas ocupadas y el total en cuentas abiertas.
+
+Diseño: la pantalla de mesero se usa **de pie y con una mano**. Botones grandes, pocos toques para cargar los platos más vendidos (fila de "favoritos" arriba).
+
+## 9. Planes
+
+| | Libreta | Caja | Caja Fuerte |
+|---|---|---|---|
+| Cuentas abiertas (sin mesas ni estaciones) | Sí | Sí | Sí |
+| Mesas | No | Sí | Sí |
+| Estaciones y pantallas de estación | No | Sí | Sí |
+| Meseros | No (no hay empleados) | Cuentan dentro del límite de empleados | Ilimitados |
+| Reportes por mesero y anulaciones | No | Sí | Sí |
+
+- Las **pantallas de estación no cuentan como empleados**.
+- **Problema con el límite de Caja:** el restaurante piloto tiene 2 o 3 meseros y 1 cajero, o sea **3 o 4 empleados**, y Caja permite 3. Opciones en la pregunta abierta 12.1.
+
+## 10. Riesgos
+
+- **Conexión:** si el wifi o los datos fallan, los meseros no pueden enviar comandas. En esta versión la app **avisa con claridad** y no pierde lo cargado (los ítems en borrador se guardan en el dispositivo hasta que vuelva la conexión). El modo sin conexión completo queda para después. En el piloto, confirmar la calidad de la conexión del local.
+- **Adopción en hora pico:** si cargar un pedido es más lento que escribirlo en papel, los meseros vuelven al papel. La meta es **cargar un pedido típico en menos de 20 segundos**.
+- **Pantallas en cocina:** calor, grasa y manos ocupadas. Un celular viejo en un soporte, con letra grande y un solo toque por ítem. Evaluar si prefieren papel impreso (sección 2.2).
+- **Celulares de los meseros:** confirmar que cada mesero tiene un celular con datos o wifi. Si no, una tablet compartida.
+
+## 11. Orden de implementación
+
+1. **Migración:** tablas, índice único de mesa, rol `mesero`, `station_id` en productos, funciones RPC, RLS y Realtime.
+2. **Configuración:** mesas, estaciones, productos con estación y código de pantalla de estación.
+3. **Cuenta y mapa de mesas** (P1, P2, P5, P9, P10), con tests de las RPC.
+4. **Pantalla de estación** (P3) con Realtime.
+5. **Caja: cobro de cuentas** (P6, P7), reutilizando la creación de ventas, y **anulaciones** (P8).
+6. **Turnos y cierre del día** con cuentas abiertas (P11).
+7. **Reportes** por mesero, anulaciones y tiempos.
+8. Versión: es una función nueva, así que según `AGENTS.md` correspondería un cambio **menor** (revisar si se lanza junto con la 1.0.0 de los planes nuevos). Nota en `src/content/novedades/`.
+
+## 12. Preguntas abiertas
+
+1. **Límite de empleados de Caja con meseros.** Opciones:
+   - a) Subir el tope de Caja a 5 personas. Los restaurantes casi siempre van a tener más de 3, y el costo para Caja Simple no cambia.
+   - b) Que los meseros cuenten aparte con un tope propio (por ejemplo, 3 empleados de caja + 5 meseros). Más justo, pero complica explicar el plan.
+   - c) Mantener 3 y que el restaurante pase a Caja Fuerte. Riesgo: Bs 360 al mes puede espantar al primer restaurante.
+2. ¿El dueño puede cobrar en este negocio, o se mantiene `owner_does_not_operate_cash`?
+3. ¿El cliente paga en la mesa (el mesero lleva el QR o el cambio) o va a la caja? Si paga en la mesa, el mesero estaría manejando dinero y cambia el modelo de roles.
+4. **Platos con acompañamiento de otra estación** (pacú con papas y mote): ¿productos separados, nota, o "combos" que se dividen solos entre Parrilla y Cocina? Los combos son lo correcto a mediano plazo, pero se puede empezar con productos separados.
+5. ¿Las bebidas las sirve el mesero o hay una estación de bebidas?
+6. ¿Prefieren pantallas o papel impreso en cocina?
+7. ¿Hay medio plato, porción o precios por tamaño (pacú chico / grande)? Si sí, ¿son productos distintos?
+
+## 13. Qué observar en la visita de hora pico
+
+- Cuánto tarda hoy un mesero en tomar un pedido y llevarlo a cocina.
+- Cómo se reparte la comanda entre parrilla y cocina (¿una sola hoja?, ¿la cantan en voz alta?).
+- Cuándo y cómo llega la comanda a la pizarra, y cómo la encuentra el cajero.
+- Si hay errores: comandas perdidas, mesas confundidas, platos no cobrados, clientes esperando para pagar.
+- Cuántos pedidos son de mostrador o para llevar, y cómo se cobran.
+- Conexión a internet del local y qué celulares usan los meseros.
+- Cómo toman y anotan las reservas (para la versión siguiente).
+
+## 14. Qué validar en el piloto
+
+- Los meseros usan la app en hora pico **sin volver al papel**, al menos la segunda semana.
+- La pizarra desaparece.
+- Cero cuentas abiertas al cierre del día sin explicación.
+- El dueño mira el reporte por mesero o de anulaciones al menos una vez por semana.
+- Cuánto pagarían: ¿Caja a precio fundador (~Bs 130) les parece razonable?
