@@ -110,6 +110,7 @@ Fuera de `src/`: `scripts/release/` (notas de la versión actual para el aviso; 
 ## Convenciones
 
 - **Idioma:** la UI, los comentarios y los nombres de rutas van en español neutro con tuteo. Los identificadores de código van en inglés.
+- **Respuestas en español (siempre):** todo agente responde a la persona en español: mensajes, resúmenes, preguntas, planes y explicaciones. También los mensajes de commit. Solo el código, los comandos y los textos citados de herramientas quedan como están.
 - **Estilos:**
   - Usa solo `var(--…)` de `tokens.css`, nunca colores hex sueltos en los componentes.
   - El modo oscuro sale solo de `light-dark()`: no escribas bloques `@media (prefers-color-scheme)` para colores.
