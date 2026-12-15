@@ -2,6 +2,7 @@
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { createClient } from "@supabase/supabase-js";
+import { renderSVG } from "uqr";
 import { SUPABASE_KEY, SUPABASE_URL } from "astro:env/server";
 import { bump, businessVersion, forget, recorderKey } from "@/lib/cache";
 import { notifyTeam } from "@/lib/mail";
@@ -84,12 +85,20 @@ export const account = {
       const { data: factors } = await auth.mfa.listFactors();
       for (const f of factors?.all ?? []) if (f.factor_type === "totp" && f.status === "unverified") await auth.mfa.unenroll({ factorId: f.id });
 
-      const { data, error } = await auth.mfa.enroll({ factorType: "totp", friendlyName: `Caja Simple ${new Date().toISOString().slice(0, 10)}` });
+      // Emisor «Caja Simple»: sin él sería el dominio («localhost:4321»), y los dos puntos confunden a Google
+      // Authenticator al leer la etiqueta.
+      const { data, error } = await auth.mfa.enroll({
+        factorType: "totp",
+        issuer: "Caja Simple",
+        friendlyName: `Caja Simple ${new Date().toISOString().slice(0, 10)}`,
+      });
       if (error || !data) {
         console.error(error);
         throw new ActionError({ code: "INTERNAL_SERVER_ERROR", message: "No se pudo empezar la activación. Intenta de nuevo." });
       }
-      return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+      // El QR lo dibujamos con uqr desde el enlace otpauth: el de Supabase es un SVG de ~300 KB que se ve borroso
+      // achicado y algunos navegadores no lo pintan. El enlace sirve también para abrir la app en el mismo celular.
+      return { factorId: data.id, qr: renderSVG(data.totp.uri, { border: 2 }), uri: data.totp.uri, secret: data.totp.secret };
     },
   }),
 

@@ -262,7 +262,11 @@ const sections = [
       >
         <div class="qr" data-totp-qr>
           <span class="skeleton qr-skeleton" aria-hidden="true"></span>
+          <div class="qr-code" role="img" aria-label="Código QR para tu app de autenticación" data-totp-qr-code hidden></div>
         </div>
+        <p class="field-hint">
+          ¿Estás en el celular donde tienes la app? <a class="otp-link" href="#" data-totp-link>Abrir en mi app de autenticación</a>
+        </p>
         <p class="field-hint secret">¿No puedes escanear? Escribe esta clave en la app: <code data-totp-secret>…</code></p>
         <CodeInput id="totp-enroll-form-code" label="Código de 6 dígitos" required />
       </Modal>
@@ -313,7 +317,9 @@ const sections = [
         const notice = enroll.querySelector<HTMLElement>("[data-form-notice]")!;
         const box = enroll.querySelector<HTMLElement>("[data-totp-qr]")!;
         const skeleton = box.querySelector<HTMLElement>(".qr-skeleton")!;
-        box.querySelector("img")?.remove();
+        const code = box.querySelector<HTMLElement>("[data-totp-qr-code]")!;
+        code.hidden = true;
+        code.replaceChildren();
         skeleton.hidden = false;
         notice.textContent = "";
         const { data, error } = await actions.enrollTotp().catch(() => ({ data: undefined, error: new Error("No hay conexión. Intenta de nuevo.") }));
@@ -325,9 +331,11 @@ const sections = [
         }
         enroll.querySelector<HTMLInputElement>('input[name="factorId"]')!.value = data.factorId;
         enroll.querySelector("[data-totp-secret]")!.textContent = data.secret;
-        const img = Object.assign(new Image(180, 180), { src: data.qr, alt: "Código QR para tu app de autenticación" });
-        box.append(img);
+        // SVG que dibuja nuestro servidor (uqr) desde el enlace otpauth: no es contenido de nadie.
+        code.innerHTML = data.qr;
+        code.hidden = false;
         skeleton.hidden = true;
+        enroll.querySelector<HTMLAnchorElement>("[data-totp-link]")!.href = data.uri;
       });
 
       // Push: el interruptor suscribe o da de baja este navegador.
@@ -787,9 +795,29 @@ const sections = [
     background: var(--color-qr-bg);
   }
 
-  .qr-skeleton {
-    width: 180px;
-    height: 180px;
+  .qr-skeleton,
+  .qr-code {
+    width: 200px;
+    height: 200px;
+  }
+
+  .qr-skeleton[hidden],
+  .qr-code[hidden] {
+    display: none;
+  }
+
+  /* El SVG trae viewBox: llena la caja nítido, sin achicar un mapa de bits. */
+  .qr-code :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .otp-link {
+    color: var(--color-text);
+    font-weight: var(--font-semibold);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   .secret code {
