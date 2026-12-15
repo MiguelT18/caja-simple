@@ -61,7 +61,7 @@ const range = statsRange(Astro.url.searchParams.get("periodo"), today(), limits.
 // Todo sale del negocio de la sesión, así que va a la par. Si las estadísticas fallan, el resto del Resumen se sigue viendo.
 const [ctx, steps, loaded, ai] = await Promise.all([
   businessContext(Astro.locals, Astro.params.negocio!),
-  firstSteps(Astro.locals, m.business.id, m.branches.map((b) => b.id)),
+  firstSteps(Astro.locals, m.business.id, m.branches.map((b) => b.id), m.business.kind === "restaurante"),
   businessStats(Astro.locals.supabase, m.business.id, range, Astro.locals.userId!).catch((e) => {
     console.error(JSON.stringify({ level: "error", source: "business-stats", message: String(e) }));
     return null;

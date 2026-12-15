@@ -123,19 +123,28 @@ export async function businessContext(locals: App.Locals, businessSlug: string) 
   };
 }
 
-/** Para el checklist de inicio: ¿alguna vez se abrió un turno o se vendió en el negocio? */
-export async function firstSteps(locals: App.Locals, businessId: string, branchIds: string[]) {
-  // Una vez que se abrió un turno y se vendió, ya no vuelve atrás: se guarda sin vencimiento y no se consulta más.
+/**
+ * Para el checklist de inicio: ¿alguna vez se abrió un turno o se vendió en el negocio? En un restaurante, también si
+ * alguna sucursal ya tiene mesas (`withTables`).
+ */
+export async function firstSteps(locals: App.Locals, businessId: string, branchIds: string[], withTables = false) {
+  // Una vez que se completó todo, ya no vuelve atrás: se guarda sin vencimiento y no se consulta más.
   const key = `fs:${businessId}`;
-  if ((await getMany([key]))[0]) return { opened: true, sold: true };
+  if ((await getMany([key]))[0]) return { opened: true, sold: true, tables: true };
   const sb = locals.supabase;
-  const [opened, sold] = await Promise.all([
+  const [opened, sold, tables] = await Promise.all([
     sb.from("shift_closes").select("id").in("branch_id", branchIds).limit(1),
     sb.from("sales").select("id").in("branch_id", branchIds).limit(1),
+    withTables ? sb.from("dining_tables").select("id").in("branch_id", branchIds).limit(1) : null,
   ]);
   fail(opened.error);
   fail(sold.error);
-  const steps = { opened: (opened.data?.length ?? 0) > 0, sold: (sold.data?.length ?? 0) > 0 };
-  if (steps.opened && steps.sold) await setMany([[key, "si"]], 365 * 24 * 60 * 60);
+  if (tables) fail(tables.error);
+  const steps = {
+    opened: (opened.data?.length ?? 0) > 0,
+    sold: (sold.data?.length ?? 0) > 0,
+    tables: !tables || (tables.data?.length ?? 0) > 0,
+  };
+  if (steps.opened && steps.sold && steps.tables) await setMany([[key, "si"]], 365 * 24 * 60 * 60);
   return steps;
 }
