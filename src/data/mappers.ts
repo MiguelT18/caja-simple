@@ -81,6 +81,7 @@ export const toPerson = (p: Row<"profiles">): Person => ({
   lastName: p.last_name,
   email: p.email,
   avatarUrl: p.avatar_url ?? undefined,
+  timeFormat: p.time_format === "12" ? "12" : "24",
 });
 
 /** Producto del catálogo con su categoría y la URL firmada de su foto (de imageUrls). */

@@ -9,6 +9,8 @@ export interface Person {
   lastName: string;
   email: string;
   avatarUrl?: string;
+  /** Cómo ve las horas de turnos y horarios: «14:00» (24) o «2:00 p. m.» (12). Se cambia en Tu cuenta. */
+  timeFormat: import("@/lib/dates").TimeFormat;
 }
 
 /** La persona con sesión iniciada; UserCard la muestra. */

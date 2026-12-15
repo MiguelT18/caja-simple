@@ -6,9 +6,9 @@
 import { Clock, Hourglass, LockOpen, Moon, Plus, RotateCcw, Sun, Sunset, TriangleAlert } from "@lucide/astro";
 import Modal from "@/components/app/Modal.astro";
 import FormInput from "@/components/app/FormInput.astro";
-import type { ShiftBarData } from "@/data/queries";
-import { shiftProgress } from "@/lib/dates";
-import { formatBs, overnight } from "@/lib/format";
+import { timeFormatOf, type ShiftBarData } from "@/data/queries";
+import { formatTime, shiftProgress } from "@/lib/dates";
+import { formatBs, overnight, shiftHours } from "@/lib/format";
 
 interface Props {
   data: ShiftBarData;
@@ -16,6 +16,9 @@ interface Props {
 
 const { data } = Astro.props;
 const shift = data.shift;
+// Las horas, como las ve la persona (Tu cuenta › Formato de hora).
+const tf = timeFormatOf(Astro.locals);
+const at = (time: string) => formatTime(time, tf);
 // Más de 24 h abierto (un turno olvidado): el aviso no se va solo, hay que cerrarlo con el arqueo.
 const stale = !!data.stale;
 const late = stale || (shift && data.openedOn ? shiftProgress(shift, data.openedOn).late : false);
@@ -48,7 +51,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
                 En curso
               </span>
               <span class="num hours">
-                {shift.start}–{shift.end}
+                {at(shift.start)}–{at(shift.end)}
                 {overnight(shift) && <span title="Termina al día siguiente"> (+1)</span>}
               </span>
               <span class="branch">{data.branchName}</span>
@@ -61,7 +64,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
                 </span>
               ) : (
                 <span class="late-text">
-                  Pasó <span class="late-long">la hora de cierre</span><span class="late-short">el cierre</span> (<span class="num">{shift.end}</span>)
+                  Pasó <span class="late-long">la hora de cierre</span><span class="late-short">el cierre</span> (<span class="num">{at(shift.end)}</span>)
                 </span>
               )}
             </p>
@@ -152,7 +155,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
           <p class="reopen-wait">
             <Clock size={16} stroke-width={1.75} aria-hidden="true" />
             <span>
-              El turno {data.wait.shiftName.toLowerCase()} se abre de <span class="num">{data.wait.from}</span> a <span class="num">{data.wait.until}</span>.
+              El turno {data.wait.shiftName.toLowerCase()} se abre de <span class="num">{at(data.wait.from)}</span> a <span class="num">{at(data.wait.until)}</span>.
             </span>
           </p>
           <button type="button" class="btn btn-secondary open" data-open-dialog="bar-extra-shift">
@@ -203,7 +206,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
     <Modal
       id="bar-extra-shift"
       title={`¿Pedir abrir el turno ${data.wait.shiftName.toLowerCase()} fuera de horario?`}
-      description={`Puedes abrirlo de ${data.wait.from} a ${data.wait.until}. Fuera de ese horario cuenta como horas extra: a quien administra el negocio le llega un aviso y tiene 2 horas para decidir. Si acepta, lo abres con tu conteo de caja.`}
+      description={`Puedes abrirlo de ${at(data.wait.from)} a ${at(data.wait.until)}. Fuera de ese horario cuenta como horas extra: a quien administra el negocio le llega un aviso y tiene 2 horas para decidir. Si acepta, lo abres con tu conteo de caja.`}
       action="requestExtraShift"
       reload
       success="Listo: le avisamos a quien administra el negocio."
@@ -234,7 +237,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
           form="bar-open-shift-form"
           name="shiftId"
           label="Turno"
-          options={data.open.shifts.map((s) => ({ value: s.id, label: `${s.name} (${s.start}–${s.end})`, selected: s.selected }))}
+          options={data.open.shifts.map((s) => ({ value: s.id, label: `${s.name} (${shiftHours(s, false, tf)})`, selected: s.selected }))}
           required
         />
       )}
@@ -255,7 +258,7 @@ const here = Astro.url.pathname.replace(/\/$/, "");
 }
 
 <script>
-  import { shiftProgress } from "@/lib/dates";
+  import { formatTime, shiftProgress } from "@/lib/dates";
 
   // Pasada la hora de cierre, la línea de estado cambia a un aviso. Se revisa cada minuto en hora de Bolivia.
   // Busca la barra en cada vuelta: tras una venta o un gasto se cambia por una nueva (scripts/refresh.ts).

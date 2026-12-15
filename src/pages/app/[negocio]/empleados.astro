@@ -9,10 +9,10 @@ import Modal from "@/components/app/Modal.astro";
 import PeopleSuggest from "@/components/app/PeopleSuggest.astro";
 import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
-import { businessContext, businessHref, currentQuote, fullName, joinRequests } from "@/data/queries";
+import { businessContext, businessHref, currentQuote, fullName, joinRequests, timeFormatOf } from "@/data/queries";
 import { bsTotal, planLabel, planLimits, usdFor } from "@/data/plans";
 import { stamp } from "@/lib/dates";
-import { plural } from "@/lib/format";
+import { plural, shiftHours } from "@/lib/format";
 
 const ctx = await businessContext(Astro.locals, Astro.params.negocio!);
 if (!ctx) return Astro.rewrite("/404");
@@ -46,7 +46,7 @@ const shiftOptions = shifts.map((s) => ({
   keywords: `${s.start} ${s.end}`,
   group: branches.length > 1 ? branchById(s.branchId)?.name : undefined,
   branchId: s.branchId,
-  hours: `${s.start}–${s.end}`,
+  hours: shiftHours(s, false, timeFormatOf(Astro.locals)),
 }));
 
 // Para las filas de «Invitar»: sin grupos; al elegir la sucursal, el turno se acota a los de ella (scope).
@@ -266,6 +266,7 @@ const rows = employees.map((e) => {
     <div data-region="team">
       <EmployeesTable
         client:visible
+        timeFormat={timeFormatOf(Astro.locals)}
         rows={preview ? sampleTeam : rows}
         business={business.name}
         restaurant={restaurant}

@@ -4,7 +4,7 @@ import { ActionError, type ActionAPIContext } from "astro:actions";
 import { z } from "astro/zod";
 import { rateLimit } from "@/lib/cache";
 import { imageInfo, tooLarge } from "@/lib/image";
-import { today, toneOf } from "@/lib/dates";
+import { parseTime, today, toneOf } from "@/lib/dates";
 import { asPlan, effectivePlan, planLimits } from "@/data/plans";
 
 // Los mensajes que zod arma solo (los que no escribimos a mano) también en español: nada en inglés llega a la pantalla.
@@ -89,7 +89,9 @@ export async function freeSlug(base: string, taken: (slug: string) => Promise<bo
 }
 
 // Turnos que vienen de ShiftsEditor: campos repetidos, uno por fila.
-export const time = z.string().regex(/^\d{2}:\d{2}$/, "Hora no válida");
+// Llega como la ve la persona («14:00» o «2:00 p. m.», ver Tu cuenta › Formato de hora) y se guarda como HH:MM.
+export const time = z.preprocess((v) => (typeof v === "string" ? (parseTime(v) ?? v) : v), z.string().regex(/^\d{2}:\d{2}$/, "Hora no válida"));
+export const timeFormat = z.enum(["24", "12"]);
 export const kind = z.enum(["tienda", "ropa", "restaurante"], { error: "Elige el rubro" }).default("tienda");
 export const shiftList = {
   shiftName: z.array(z.string().trim()).default([]),
@@ -102,7 +104,9 @@ export function shiftsFrom(input: { shiftName: string[]; shiftStart: string[]; s
   const fail = (message: string): never => {
     throw new ActionError({ code: "BAD_REQUEST", message });
   };
-  const shifts = input.shiftName.map((name, i) => ({ name, start: input.shiftStart[i] ?? "", end: input.shiftEnd[i] ?? "", }));
+  // Las horas llegan como se ven en el editor («14:00» o «2:00 p. m.»): se guardan siempre como HH:MM.
+  const hhmm = (text = "") => parseTime(text) ?? text;
+  const shifts = input.shiftName.map((name, i) => ({ name, start: hhmm(input.shiftStart[i]), end: hhmm(input.shiftEnd[i]) }));
   if (shifts.length === 0) fail("Agrega al menos un turno.");
   if (shifts.length > 8) fail("Máximo 8 turnos por sucursal.");
   const seen = new Set<string>();

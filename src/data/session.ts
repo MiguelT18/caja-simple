@@ -161,6 +161,8 @@ const session = (locals: Locals) => {
 };
 
 export const currentUser = (locals: Locals) => session(locals).user;
+/** Cómo ve las horas la persona con sesión (24 sin sesión): para shiftHours, formatTime y TimeInput. */
+export const timeFormatOf = (locals: Locals) => locals.session?.user.timeFormat ?? "24";
 export const myBusinesses = (locals: Locals) => session(locals).memberships;
 export const myAffiliate = (locals: Locals) => session(locals).affiliate;
 export const inbox = (locals: Locals) => ({ notifications: session(locals).notifications, unread: session(locals).unread });

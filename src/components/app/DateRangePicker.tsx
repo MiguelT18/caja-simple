@@ -118,7 +118,7 @@ export default function DateRangePicker({
           <TimeInput
             aria-label={which === "from" ? "Hora de inicio" : "Hora de fin"}
             value={which === "from" ? fromTime : toTime}
-            onChange={(e) => (which === "from" ? setFromTime : setToTime)(e.target.value)}
+            onValueChange={(v) => (which === "from" ? setFromTime : setToTime)(v)}
             // Vacío al salir: vuelve al borde del día.
             onBlur={(e) => !e.target.value.trim() && (which === "from" ? setFromTime("00:00") : setToTime("23:59"))}
             className="h-9 w-24"

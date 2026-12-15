@@ -5,11 +5,18 @@
 //   <TimeInput id="x-start" name="start" value="08:00" required />
 //
 // FormInput type="time" ya lo usa; con <label> propio, ponlo suelto. Hay versión para React: TimeInput.tsx.
+//
+// Se ve en el formato de la persona (Tu cuenta › Formato de hora: «14:00» o «2:00 p. m.»); quien lee el valor lo pasa por
+// parseTime (las Actions ya lo hacen con `time`).
 import type { HTMLAttributes } from "astro/types";
+import { formatTime, parseTime } from "@/lib/dates";
+import { timeFormatOf } from "@/data/queries";
 
 type Props = Omit<HTMLAttributes<"input">, "type">;
 
-const { class: className, ...rest } = Astro.props;
+const { class: className, value, ...rest } = Astro.props;
+const format = timeFormatOf(Astro.locals);
+const time = typeof value === "string" ? parseTime(value) : null;
 ---
 
 <input
@@ -17,8 +24,9 @@ const { class: className, ...rest } = Astro.props;
   type="text"
   inputmode="numeric"
   autocomplete="off"
-  maxlength="5"
-  placeholder="HH:MM"
+  maxlength="11"
+  placeholder={format === "12" ? "h:mm a. m." : "HH:MM"}
+  value={time ? formatTime(time, format) : value}
   role="combobox"
   aria-autocomplete="list"
   aria-haspopup="listbox"

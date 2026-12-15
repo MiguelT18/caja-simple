@@ -149,15 +149,31 @@ export function periodStart(date: string, period: Period) {
 }
 
 /**
- * Una hora escrita a mano, como en TimeInput: «8», «830», «8:30», «8.30» o «20h» → «08:00», «08:30»… null si no es
- * una hora del día (0:00 a 23:59).
+ * Una hora escrita a mano, como en TimeInput: «8», «830», «8:30», «8.30» o «20h» → «08:00», «08:30»… También en 12 horas:
+ * «8 pm», «8:30 p. m.», «12 a.m.» → «20:00», «20:30», «00:00». null si no es una hora del día (0:00 a 23:59).
  */
 export function parseTime(text: string): string | null {
-  const t = text.trim().toLowerCase().replace(/\s*h(rs?)?$/, "");
+  let t = text.trim().toLowerCase().replace(/\s*h(rs?)?$/, "");
+  const half = /\s*([ap])\.?\s*(?:m\.?)?$/.exec(t);
+  if (half) t = t.slice(0, half.index);
   const m = /^(\d{1,2})(?:[:.,]?(\d{2}))?$/.exec(t) ?? /^(\d{1,2})[:.,](\d)$/.exec(t);
   if (!m) return null;
-  const h = Number(m[1]);
+  let h = Number(m[1]);
   const min = m[2] === undefined ? 0 : m[2].length === 1 ? Number(m[2]) * 10 : Number(m[2]);
+  if (half) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (half[1] === "p" ? 12 : 0);
+  }
   if (h > 23 || min > 59) return null;
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+
+/** Cómo se ven las horas en los campos de hora: «14:00» o «2:00 p. m.». Lo que se guarda es siempre «HH:MM». */
+export type TimeFormat = "24" | "12";
+
+/** «14:30» → «2:30 p. m.» en 12 horas; en 24 horas queda igual. */
+export function formatTime(time: string, format: TimeFormat): string {
+  if (format === "24") return time;
+  const h = Number(time.slice(0, 2));
+  return `${h % 12 || 12}:${time.slice(3, 5)} ${h < 12 ? "a. m." : "p. m."}`;
 }

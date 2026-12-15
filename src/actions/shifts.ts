@@ -4,7 +4,7 @@ import { z } from "astro/zod";
 import { cents, shiftCash } from "@/data/cash";
 import { movements } from "@/data/shared";
 import { formatBs } from "@/lib/format";
-import { toneOf } from "@/lib/dates";
+import { parseTime, toneOf } from "@/lib/dates";
 import { check, db, money, name, optional, time, uuid } from "./shared";
 
 /** Días ISO marcados en el formulario; los 7 (o ninguno marcado: el formulario lo impide) = null, todos los días. */
@@ -69,8 +69,9 @@ export const shifts = {
         const rows = [];
         for (let i = 0; i < 7; i++) {
           const dow = i + 1;
-          const from = open[i] || null;
-          const to = close[i] || null;
+          // En 12 o 24 horas, según la persona: se compara y se guarda como HH:MM.
+          const from = open[i] ? (parseTime(open[i]!) ?? open[i]!) : null;
+          const to = close[i] ? (parseTime(close[i]!) ?? close[i]!) : null;
           if (!opens.includes(dow)) rows.push({ branch_id: branchId, dow, open_time: null, close_time: null });
           else if (from || to) {
             if (!from || !to || !/^\d{2}:\d{2}$/.test(from) || !/^\d{2}:\d{2}$/.test(to) || to <= from) {

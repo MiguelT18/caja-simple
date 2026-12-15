@@ -7,7 +7,7 @@ import WeekChart from "@/components/app/charts/WeekChart";
 import MovementsTable from "@/components/app/MovementsTable";
 import LiveStatus from "@/components/app/LiveStatus.astro";
 import Layout from "@/layouts/Layout.astro";
-import { branchContext, headerBackdrop, shiftBarData, branchHref, isLowStock, orderLabels, payables, receiptUrls } from "@/data/queries";
+import { timeFormatOf, branchContext, headerBackdrop, shiftBarData, branchHref, isLowStock, orderLabels, payables, receiptUrls } from "@/data/queries";
 import { differenceLabel, formatBs, plural, shiftHours } from "@/lib/format";
 import { longDate } from "@/lib/dates";
 import { dueState } from "@/lib/payables";
@@ -115,7 +115,7 @@ const meta = [branch.address, plural(shifts.length, "turno", "turnos"), plural(c
               <h3 class="sr-only" id={`shift-card-${shift.id}`}>Turno {shift.name}</h3>
               <ShiftChip shift={shift} />
               <span class="muted num">
-                {shiftHours(shift)}
+                {shiftHours(shift, false, timeFormatOf(Astro.locals))}
               </span>
             </header>
             <dl class="rows">

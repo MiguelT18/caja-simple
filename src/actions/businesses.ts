@@ -3,7 +3,7 @@ import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { brandKeys } from "@/data/brand";
 import { defaultShifts } from "@/data/session";
-import { check, confirmName, db, freeSlug, imageFile, kind, limit, name, optional, removeBusinessPhotos, shiftList, shiftsFrom, slugify, storeImage, uuid, uploadLimit } from "./shared";
+import { check, confirmName, db, freeSlug, imageFile, kind, limit, name, optional, removeBusinessPhotos, shiftList, shiftsFrom, slugify, storeImage, timeFormat, uuid, uploadLimit } from "./shared";
 
 // Descripción del negocio (obligatoria), si aparece en Buscar (la casilla sin marcar no llega: queda en false) y su color.
 const profile = {
@@ -92,6 +92,8 @@ export const businesses = {
       invitePersonId: z.array(z.string().trim()).default([]),
       inviteJob: z.array(z.string().trim()).default([]),
       inviteShift: z.array(z.string().trim()).default([]),
+      // Cómo quiere ver las horas (el editor de turnos del primer negocio lo pregunta): queda en su perfil.
+      timeFormat: timeFormat.optional(),
     }),
     handler: async (input, context) => {
       await uploadLimit(context, input.image, input.branchImage);
@@ -120,6 +122,7 @@ export const businesses = {
           if (input.color !== "ambar") check((await sb.from("businesses").update({ color: input.color }).eq("slug", slug)).error);
           await storePhotos(sb, slug, input.image, input.branchImage);
           await inviteTeam(sb, slug, invites);
+          if (input.timeFormat) check((await sb.from("profiles").update({ time_format: input.timeFormat }).eq("id", context.locals.userId!)).error);
           return { slug };
         }
         if (error.code !== "23505") check(error);

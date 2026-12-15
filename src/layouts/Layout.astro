@@ -11,7 +11,7 @@ import ToastIcons from '../components/app/ToastIcons.astro';
 import ShiftBar from '../components/app/ShiftBar.astro';
 import ConnectionBar from '../components/app/ConnectionBar.astro';
 import type { Branch } from '../data/types';
-import { currentUser, type Membership, type ShiftBarData } from '../data/queries';
+import { currentUser, timeFormatOf, type Membership, type ShiftBarData } from '../data/queries';
 import { brandStyle } from '../data/brand';
 
 interface Props {
@@ -33,7 +33,7 @@ const menuHidden = Astro.cookies.get(MENU_HIDDEN_COOKIE)?.value === '1';
 		<ClientRouter />
 	</head>
 	<!-- Dentro de un negocio, su color es el acento (src/data/brand.ts); fuera, el ámbar. -->
-	<body class="app-surface" style={context ? brandStyle(context.membership.business.color) : undefined}>
+	<body class="app-surface" data-time-format={timeFormatOf(Astro.locals)} style={context ? brandStyle(context.membership.business.color) : undefined}>
 		<!-- Antes que las imágenes: una foto que no carga (enlace vencido, sin conexión) se oculta y queda el fondo
 		     o el ícono de su contenedor, nunca el ícono de imagen rota. Inline para no perder errores tempranos. -->
 		<script is:inline>

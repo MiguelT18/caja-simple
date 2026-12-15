@@ -86,7 +86,7 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
             <FormInput form={form} name="branchAddress" label="Dirección" hint="Opcional. La ve tu equipo en el menú." maxlength={160} />
           </div>
           <PhotoField form={form} name="branchImage" label="Foto de la fachada" />
-          <ShiftsEditor form={form} presets={[{ label: "Los de siempre", shifts: defaultShifts }]} />
+          <ShiftsEditor form={form} presets={[{ label: "Los de siempre", shifts: defaultShifts }]} chooseFormat />
         </div>
       </section>
 
@@ -276,6 +276,7 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
 
 <script>
   import { toast } from "@/scripts/dialogs";
+  import { parseTime } from "@/lib/dates";
   import { clearDraft, collect, formDraftKey, readDraft, snapshotOf, writeDraft, type Saved } from "@/scripts/drafts";
   import { onPage } from "@/scripts/refresh";
 
@@ -304,14 +305,17 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
         Object.fromEntries(names.map((n) => [n, row.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value ?? ""])),
       );
     const initial = snapshotOf(fields().map((f) => ({ id: f.id, name: f.name, type: f.type, value: f.defaultValue ?? "", checked: f.defaultChecked })));
-    const initialShifts = JSON.stringify(rowsOf(shiftRows, SHIFT_FIELDS));
+    // Los turnos se comparan con las horas en HH:MM: ver en 12 o 24 horas no es un cambio.
+    const canonical = (rows: Row[]) =>
+      JSON.stringify(rows.map((r) => ({ ...r, shiftStart: parseTime(r.shiftStart) ?? r.shiftStart, shiftEnd: parseTime(r.shiftEnd) ?? r.shiftEnd })));
+    const initialShifts = canonical(rowsOf(shiftRows, SHIFT_FIELDS));
 
     let restoring = false;
     const save = () => {
       if (restoring) return;
       const out: Saved = collect(fields(), initial);
-      const shifts = JSON.stringify(rowsOf(shiftRows, SHIFT_FIELDS));
-      if (shifts !== initialShifts) out["@shifts"] = shifts;
+      const shifts = rowsOf(shiftRows, SHIFT_FIELDS);
+      if (canonical(shifts) !== initialShifts) out["@shifts"] = JSON.stringify(shifts);
       if (teamRows.children.length) out["@team"] = JSON.stringify(rowsOf(teamRows, TEAM_FIELDS));
       writeDraft(key, out);
       reset.hidden = Object.keys(out).length === 0;

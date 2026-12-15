@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, boliviaNow, inShiftWindow, inRange, lastWeek, openFrom, openUntil, parseRange, parseTime, periodStart, shiftProgress, toneOf } from "./dates";
+import { addDays, boliviaNow, inShiftWindow, inRange, formatTime, lastWeek, openFrom, openUntil, parseRange, parseTime, periodStart, shiftProgress, toneOf } from "./dates";
 
 const at = (minutes: number) => ({ date: "2026-11-03", minutes });
 const params = (q: string) => new URLSearchParams(q);
@@ -121,6 +121,27 @@ describe("parseTime", () => {
   });
 
   it("rechaza lo que no es una hora del día", () => {
-    for (const text of ["", "24", "25:00", "8:60", "abc", "12345"]) expect(parseTime(text)).toBeNull();
+    for (const text of ["", "24", "25:00", "8:60", "abc", "12345", "13 pm", "0 am", "a. m."]) expect(parseTime(text)).toBeNull();
+  });
+
+  it("entiende las horas de 12 horas con a. m. y p. m.", () => {
+    expect(parseTime("8 pm")).toBe("20:00");
+    expect(parseTime("8:30 p. m.")).toBe("20:30");
+    expect(parseTime("8:30p.m.")).toBe("20:30");
+    expect(parseTime("830 am")).toBe("08:30");
+    expect(parseTime("12 a. m.")).toBe("00:00");
+    expect(parseTime("12:15 p. m.")).toBe("12:15");
+    expect(parseTime("11:59 P.M.")).toBe("23:59");
+    expect(parseTime("7 a")).toBe("07:00");
+  });
+});
+
+describe("formatTime", () => {
+  it("muestra la hora en 12 o 24 horas y vuelve a leerse igual", () => {
+    expect(formatTime("14:30", "12")).toBe("2:30 p. m.");
+    expect(formatTime("00:05", "12")).toBe("12:05 a. m.");
+    expect(formatTime("12:00", "12")).toBe("12:00 p. m.");
+    expect(formatTime("08:00", "24")).toBe("08:00");
+    for (const t of ["00:00", "06:45", "12:00", "19:15", "23:59"]) expect(parseTime(formatTime(t, "12"))).toBe(t);
   });
 });

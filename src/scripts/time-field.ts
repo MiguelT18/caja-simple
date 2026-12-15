@@ -3,12 +3,17 @@
 // <input type="time"> del navegador. Todo va delegado en document: sirve en filas clonadas de un <template>, en las
 // regiones que se cambian y en las islas React (el valor se escribe con el setter nativo y avisa con input/change, así
 // el onChange de React lo ve).
-import { parseTime } from "@/lib/dates";
+// Formato: dentro de un contenedor con data-time-format="12" las horas se ven y se escriben en 12 horas («2:00 p. m.»);
+// si no, en 24 («14:00»). Quien lee el valor lo pasa por parseTime, que entiende las dos.
+import { formatTime, parseTime, type TimeFormat } from "@/lib/dates";
 
 const FIELD = "input[data-time-field]";
 const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
 
 let current: { input: HTMLInputElement; panel: HTMLElement } | null = null;
+
+const formatOf = (input: HTMLInputElement): TimeFormat =>
+  input.closest<HTMLElement>("[data-time-format]")?.dataset.timeFormat === "12" ? "12" : "24";
 let counter = 0;
 
 /** La lista de un campo: dentro de su diálogo (fuera de él, un diálogo modal la dejaría inerte) o al final del body. */
@@ -49,13 +54,14 @@ function highlight(input: HTMLInputElement, panel: HTMLElement, option: HTMLElem
   option.scrollIntoView({ block: "nearest" });
 }
 
-/** Lo escrito: la hora exacta, la siguiente de la lista o la primera que empieza igual («1» → 10:00). */
+/** Lo escrito: la hora exacta, la siguiente de la lista o la primera que empieza igual («1» → 10:00 o 1:00 a. m.). */
 function nearest(panel: HTMLElement, text: string) {
   const all = options(panel);
   const time = parseTime(text);
   if (time) return all.find((o) => o.dataset.time! >= time) ?? all.at(-1);
-  const typed = text.trim();
-  return typed ? all.find((o) => o.dataset.time!.startsWith(typed.padStart(2, "0"))) : undefined;
+  const typed = text.trim().toLowerCase();
+  if (!typed) return undefined;
+  return all.find((o) => o.dataset.time!.startsWith(typed.padStart(2, "0"))) ?? all.find((o) => o.textContent!.startsWith(typed));
 }
 
 function place(input: HTMLInputElement, panel: HTMLElement) {
@@ -74,6 +80,12 @@ function open(input: HTMLInputElement) {
   if (current?.input === input) return;
   close();
   const panel = panelOf(input);
+  // La lista dice las horas en el formato del campo (puede haber cambiado desde la última vez).
+  const format = formatOf(input);
+  if (panel.dataset.format !== format) {
+    for (const o of options(panel)) o.textContent = formatTime(o.dataset.time!, format);
+    panel.dataset.format = format;
+  }
   panel.showPopover();
   place(input, panel);
   input.setAttribute("aria-expanded", "true");
@@ -104,7 +116,7 @@ function normalize(input: HTMLInputElement) {
   const time = parseTime(text);
   if (time) {
     input.removeAttribute("aria-invalid");
-    write(input, time);
+    write(input, formatTime(time, formatOf(input)));
   } else if (text) input.setAttribute("aria-invalid", "true");
   else input.removeAttribute("aria-invalid");
 }
@@ -129,7 +141,7 @@ if (typeof document !== "undefined") {
     const option = target.closest?.<HTMLElement>(".time-panel [role='option']");
     if (option && current) {
       const { input } = current;
-      write(input, option.dataset.time!);
+      write(input, formatTime(option.dataset.time!, formatOf(input)));
       input.removeAttribute("aria-invalid");
       close();
     }
@@ -168,7 +180,7 @@ if (typeof document !== "undefined") {
     else if (event.key === "Enter" && at >= 0) {
       // Enter elige la hora resaltada; sin lista abierta, envía el formulario como siempre.
       event.preventDefault();
-      write(input, all[at].dataset.time!);
+      write(input, formatTime(all[at].dataset.time!, formatOf(input)));
       input.removeAttribute("aria-invalid");
       close();
     } else if (event.key === "Escape") {

@@ -19,6 +19,8 @@ import { ShiftBadge } from "./ShiftBadge";
 import { Avatar } from "./Avatar";
 import { Field, safeAction, useActionForm } from "./products/form";
 import { refreshRegions } from "@/scripts/refresh";
+import { type TimeFormat } from "@/lib/dates";
+import { shiftHours } from "@/lib/format";
 import { confirmDialog, flashToast, toast } from "@/scripts/dialogs";
 
 export interface EmployeeRow {
@@ -63,9 +65,11 @@ interface Props {
   pageSize?: number;
   /** En un restaurante se elige si la persona es de caja o mesero. */
   restaurant?: boolean;
+  /** Cómo ve las horas la persona (Tu cuenta › Formato de hora). */
+  timeFormat?: TimeFormat;
 }
 
-export default function EmployeesTable({ rows, business, branches, shifts, pageSize = 10, restaurant }: Props) {
+export default function EmployeesTable({ rows, business, branches, shifts, pageSize = 10, restaurant, timeFormat = "24" }: Props) {
   const pager = usePage(rows, pageSize);
   // Persona y sucursal elegidas en el menú: abre el diálogo para elegir sus turnos.
   const [moving, setMoving] = useState<{ employee: EmployeeRow; branch: BranchOption } | null>(null);
@@ -210,6 +214,7 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
           key={`${moving.employee.id}-${moving.branch.id}`}
           employee={moving.employee}
           restaurant={restaurant}
+          timeFormat={timeFormat}
           branch={moving.branch}
           shifts={shifts.filter((s) => s.branchId === moving.branch.id)}
           onClose={() => setMoving(null)}
@@ -220,7 +225,7 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
 }
 
 /** Elige los turnos (uno o más) de la persona en la sucursal: la suya, para cambiar solo los turnos, u otra, para pasarla ahí. */
-function AssignDialog({ employee, branch, shifts, restaurant, onClose }: { employee: EmployeeRow; branch: BranchOption; shifts: ShiftOption[]; restaurant?: boolean; onClose: () => void }) {
+function AssignDialog({ employee, branch, shifts, restaurant, timeFormat, onClose }: { employee: EmployeeRow; branch: BranchOption; shifts: ShiftOption[]; restaurant?: boolean; timeFormat: TimeFormat; onClose: () => void }) {
   const save = useActionForm((form) => actions.reassignEmployee(form) as never, onClose, `Cambios de ${employee.name} guardados.`);
   const same = branch.id === employee.branchId;
   // En su sucursal, marca sus turnos; si cambia, los del mismo momento del día (o el primero).
@@ -263,7 +268,7 @@ function AssignDialog({ employee, branch, shifts, restaurant, onClose }: { emplo
               {shifts.map((s) => (
                 <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                   <input type="checkbox" name="shiftIds" value={s.id} defaultChecked={checked.has(s.id)} className="size-5 shrink-0" />
-                  {s.name} <span className="text-muted-foreground num">· {s.start}–{s.end}</span>
+                  {s.name} <span className="text-muted-foreground num">· {shiftHours(s, false, timeFormat)}</span>
                 </label>
               ))}
               {save.errors.shiftIds && <p id="assign-shifts-error" className="field-error">{save.errors.shiftIds}</p>}

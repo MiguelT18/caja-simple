@@ -9,14 +9,15 @@ import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import RangeFilter from "@/components/app/RangeFilter.astro";
 import Layout from "@/layouts/Layout.astro";
-import { branchContext, branchHref, branchOvertime, businessHref, closesBetween, floor, CLOSES_PAGE_SIZE, membership, OVERTIME_STATUSES, shiftBarData, fullName } from "@/data/queries";
+import { timeFormatOf, branchContext, branchHref, branchOvertime, businessHref, closesBetween, floor, CLOSES_PAGE_SIZE, membership, OVERTIME_STATUSES, shiftBarData, fullName } from "@/data/queries";
 import { ArrowLeft, ArrowRight } from "@lucide/astro";
 import { pageList } from "@/components/app/Pager";
 import { differenceLabel, formatBs, hoursLabel, overnight, plural, shiftHours } from "@/lib/format";
-import { addDays, longDate, openFrom, openUntil, parseRange, shortDate, stamp, today as todayIn } from "@/lib/dates";
+import { addDays, formatTime, longDate, openFrom, openUntil, parseRange, shortDate, stamp, today as todayIn } from "@/lib/dates";
 import { closedReason, DAY_NAMES, isoDow } from "@/lib/schedule";
 
 const { negocio, sucursal } = Astro.params;
+const tf = timeFormatOf(Astro.locals);
 const branchId = membership(Astro.locals, negocio!)?.branches.find((b) => b.slug === sucursal)?.id;
 if (!branchId) return Astro.rewrite("/404");
 const range = parseRange(Astro.url.searchParams, todayIn());
@@ -96,7 +97,7 @@ const daysLabel = (weekdays: number[] | null) =>
         const staff = employees.filter((e) => e.shiftIds.includes(shift.id));
         // Dentro de su margen (o con horas extra aceptadas) abre; fuera, pide horas extra. La base decide igual (check_shift_schedule).
         const onSchedule = ctx.canOpenNow(shift);
-        const schedule = `${openFrom(shift, ctx.margins)} a ${openUntil(shift, ctx.margins)}`;
+        const schedule = `${formatTime(openFrom(shift, ctx.margins), tf)} a ${formatTime(openUntil(shift, ctx.margins), tf)}`;
         // Días hábiles (horario semanal, días del turno y cierres): ese día solo con horas extra aceptadas.
         // En Libreta la dueña abre sin horario ni días hábiles (private.owner_runs_cash).
         const closed = ownerRuns || ctx.extraAccepted.has(shift.id) ? null : closedNow(shift);
@@ -112,7 +113,7 @@ const daysLabel = (weekdays: number[] | null) =>
               <div class="shift-id">
                 <ShiftChip shift={shift} />
                 <span class="hours num">
-                  {shiftHours(shift, true)}
+                  {shiftHours(shift, true, tf)}
                   {daysLabel(shift.weekdays) && <span> · {daysLabel(shift.weekdays)}</span>}
                 </span>
               </div>
@@ -380,7 +381,7 @@ const daysLabel = (weekdays: number[] | null) =>
           {shifts.map((s) => (
             <li>
               <ShiftChip shift={s} />
-              <span class="legend-time num"><Clock size={14} stroke-width={1.75} aria-hidden="true" />{shiftHours(s)}</span>
+              <span class="legend-time num"><Clock size={14} stroke-width={1.75} aria-hidden="true" />{shiftHours(s, false, tf)}</span>
             </li>
           ))}
         </ul>
@@ -424,7 +425,7 @@ const daysLabel = (weekdays: number[] | null) =>
                 <>
                   <span class="state">{open ? "Abre" : "Cerrado"}</span>
                   {open ? (
-                    <span class="times num"><Clock class="times-icon" size={16} stroke-width={1.75} aria-hidden="true" />{h?.open ? `${h.open} a ${h.close}` : "Todo el día"}</span>
+                    <span class="times num"><Clock class="times-icon" size={16} stroke-width={1.75} aria-hidden="true" />{h?.open ? `${formatTime(h.open, tf)} a ${formatTime(h.close ?? "", tf)}` : "Todo el día"}</span>
                   ) : <span class="times" />}
                 </>
               )}
@@ -458,7 +459,7 @@ const daysLabel = (weekdays: number[] | null) =>
         {isOwner ? "Cierra un día suelto, como un feriado o un día de inventario, sin cambiar el horario de la semana." : "Días sueltos en que la sucursal no abre, aparte del horario de la semana."}
       </p>
     </div>
-    <ClosuresCalendar client:load branchId={branch.id} today={today} isOwner={isOwner} shifts={shifts} hours={hours} closures={closures} />
+    <ClosuresCalendar client:load timeFormat={tf} branchId={branch.id} today={today} isOwner={isOwner} shifts={shifts} hours={hours} closures={closures} />
   </section>
   </div>
 

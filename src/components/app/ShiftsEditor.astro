@@ -1,6 +1,7 @@
 ---
 import { GripVertical, Plus, Trash } from "@lucide/astro";
 import { toneOf } from "@/lib/dates";
+import { timeFormatOf } from "@/data/queries";
 import SelectMenu from "./SelectMenu.astro";
 import TimeInput from "./TimeInput.astro";
 
@@ -16,21 +17,41 @@ interface Props {
   form: string;
   /** Puntos de partida: el primero se muestra al abrir. Ej.: «Los de siempre», «Copiar de Sucursal Norte». */
   presets: { label: string; shifts: ShiftDraft[] }[];
+  /** Pregunta cómo ver las horas (24 o 12) y lo manda como `timeFormat`: al crear el primer negocio. Después se cambia en Tu cuenta. */
+  chooseFormat?: boolean;
 }
 
-const { form, presets } = Astro.props;
+const { form, presets, chooseFormat = false } = Astro.props;
+const format = timeFormatOf(Astro.locals);
 // El momento del día no se elige: sale de la hora de inicio (toneOf), y el chip lo dice escrito junto al color.
 const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
 ---
 
 <!-- Lista de turnos de una sucursal nueva. Los campos se repiten (shiftName, shiftStart…), uno por fila, como espera la acción. -->
-<fieldset class="shifts-editor" data-shifts-editor data-presets={JSON.stringify(presets.map((p) => p.shifts))}>
+<fieldset class="shifts-editor" data-shifts-editor data-time-format={format} data-presets={JSON.stringify(presets.map((p) => p.shifts))}>
   <legend class="field-label">Turnos</legend>
   <p class="field-hint" id={`${form}-shifts-hint`}>
     Los horarios de esta sucursal, en el orden en que los quieres ver. Arrastra un turno desde
     <GripVertical size={14} stroke-width={1.75} class="inline-icon" /> para moverlo, o usa las flechas del teclado sobre él.
     Si termina después de medianoche (por ejemplo 22:00 a 06:00), cuenta para el día en que se abre.
   </p>
+
+  {
+    chooseFormat && (
+      <div class="time-format" role="radiogroup" aria-labelledby={`${form}-time-format-label`} aria-describedby={`${form}-time-format-hint`}>
+        <span class="time-format-label" id={`${form}-time-format-label`}>Ver las horas en</span>
+        <label class="time-format-option">
+          <input type="radio" form={form} name="timeFormat" value="24" checked={format === "24"} data-time-format-choice />
+          <span>24 horas <span class="time-format-example num">14:00</span></span>
+        </label>
+        <label class="time-format-option">
+          <input type="radio" form={form} name="timeFormat" value="12" checked={format === "12"} data-time-format-choice />
+          <span>12 horas <span class="time-format-example num">2:00 p. m.</span></span>
+        </label>
+        <span class="time-format-hint" id={`${form}-time-format-hint`}>Así ves los turnos y horarios en toda la app. Lo cambias cuando quieras en Tu cuenta.</span>
+      </div>
+    )
+  }
 
   {
     presets.length > 1 && (
@@ -119,6 +140,36 @@ const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
 </fieldset>
 
 <style>
+  .time-format {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+
+  .time-format-label {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+
+  .time-format-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+
+  .time-format-example {
+    color: var(--color-text-muted);
+  }
+
+  .time-format-hint {
+    flex-basis: 100%;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+
   .shifts-editor {
     container-type: inline-size;
     display: grid;
@@ -309,7 +360,7 @@ const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
 </style>
 
 <script>
-  import { toneOf } from "@/lib/dates";
+  import { formatTime, parseTime, toneOf, type TimeFormat } from "@/lib/dates";
   import { confirmDialog } from "@/scripts/dialogs";
   import { sortable } from "@/scripts/sortable";
   import { onPage } from "@/scripts/refresh";
@@ -334,9 +385,13 @@ const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
         });
       };
 
+      const format = (): TimeFormat => (editor.dataset.timeFormat === "12" ? "12" : "24");
+      const show = (time: string | undefined) => (time ? formatTime(time, format()) : "");
+
       const syncRow = (row: HTMLElement) => {
-        const start = row.querySelector<HTMLInputElement>("[name=shiftStart]")!.value;
-        const end = row.querySelector<HTMLInputElement>("[name=shiftEnd]")!.value;
+        // Lo escrito puede estar en 12 o 24 horas: se compara ya pasado a HH:MM.
+        const start = parseTime(row.querySelector<HTMLInputElement>("[name=shiftStart]")!.value) ?? "";
+        const end = parseTime(row.querySelector<HTMLInputElement>("[name=shiftEnd]")!.value) ?? "";
         const name = row.querySelector<HTMLInputElement>("[name=shiftName]")!.value;
         row.querySelector<HTMLElement>("[data-overnight]")!.hidden = !(start && end && end < start);
         row.querySelector<HTMLElement>("[data-remove]")!.setAttribute("aria-label", name ? `Quitar turno ${name}` : "Quitar turno");
@@ -359,13 +414,29 @@ const toneLabels = { morning: "Mañana", afternoon: "Tarde", night: "Noche" };
         }
         const row = fragment.querySelector<HTMLElement>("[data-row]")!;
         row.querySelector<HTMLInputElement>("[name=shiftName]")!.value = draft?.name ?? "";
-        row.querySelector<HTMLInputElement>("[name=shiftStart]")!.value = draft?.start ?? "";
-        row.querySelector<HTMLInputElement>("[name=shiftEnd]")!.value = draft?.end ?? "";
+        row.querySelector<HTMLInputElement>("[name=shiftStart]")!.value = show(draft?.start);
+        row.querySelector<HTMLInputElement>("[name=shiftEnd]")!.value = show(draft?.end);
+        for (const input of row.querySelectorAll<HTMLInputElement>("[data-time-field]")) input.placeholder = format() === "12" ? "h:mm a. m." : "HH:MM";
         rows.append(row);
         syncRow(row);
         renumber();
         return row;
       };
+
+      // Formato de las horas: rescribe las que ya están (sin avisar con input: el valor es el mismo, solo se ve distinto).
+      const choices = [...editor.querySelectorAll<HTMLInputElement>("[data-time-format-choice]")];
+      const applyFormat = (next: TimeFormat) => {
+        editor.dataset.timeFormat = next;
+        for (const choice of choices) choice.checked = choice.value === next;
+        for (const input of rows.querySelectorAll<HTMLInputElement>("[data-time-field]")) {
+          input.placeholder = next === "12" ? "h:mm a. m." : "HH:MM";
+          const time = parseTime(input.value);
+          if (time) input.value = formatTime(time, next);
+        }
+      };
+      for (const choice of choices) {
+        choice.addEventListener("change", () => choice.checked && applyFormat(choice.value === "12" ? "12" : "24"));
+      }
 
       editor.querySelector("[data-add]")!.addEventListener("click", () => {
         addRow().querySelector<HTMLInputElement>("[name=shiftName]")!.focus();
