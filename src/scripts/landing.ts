@@ -102,32 +102,13 @@ if (toTop && hero && "IntersectionObserver" in window) {
   });
 }
 
-// Alto real del encabezado (con la promo de fundadores, que se corta en una o dos líneas): lo usan los anclajes
-// (scroll-padding) para quedar justo debajo.
+// Alto real de la barra de navegación (siempre fija arriba): lo usan los anclajes (scroll-padding) para quedar justo
+// debajo.
 const header = document.querySelector<HTMLElement>(".site-header");
 if (header && "ResizeObserver" in window) {
   new ResizeObserver(() => document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`)).observe(header);
 }
 
-// Barra: se esconde al bajar y aparece al subir. Ignora movimientos pequeños para no parpadear.
-let lastY = window.scrollY;
-window.addEventListener(
-  "scroll",
-  () => {
-    const y = window.scrollY;
-    if (y < 80) {
-      delete document.body.dataset.header;
-    } else if (y > lastY + 6) {
-      document.body.dataset.header = "hidden";
-    } else if (y < lastY - 6) {
-      delete document.body.dataset.header;
-    } else {
-      return;
-    }
-    lastY = y;
-  },
-  { passive: true },
-);
 
 if (!reduceMotion) {
   // Montos de la tarjeta del hero: cuentan desde 0 hasta el valor que ya trae el HTML.

@@ -32,13 +32,13 @@ const promo = await founderPromo(Astro.locals.supabase, undefined, Astro.cookies
   </head>
   <body class="landing">
     <a class="skip-link" href="#main">Saltar al contenido</a>
+    {/* La promo va arriba de todo, en el flujo: se queda al principio de la página y la barra de navegación (sticky) sigue. */}
+    {
+      promo && (
+        <PromoBar promo={promo} href={signedIn ? "/planes#pagar" : "/auth/crear-cuenta"} label={signedIn ? "Ver planes" : "Empieza gratis"} />
+      )
+    }
     <header class="site-header">
-      {/* Dentro del encabezado fijo: la promo baja con la barra y se esconde con ella. */}
-      {
-        promo && (
-          <PromoBar promo={promo} href={signedIn ? "/planes#pagar" : "/auth/crear-cuenta"} label={signedIn ? "Ver planes" : "Empieza gratis"} />
-        )
-      }
       <div class="wrap header-inner">
         <a href="/" class="brand" aria-label="Caja Simple, inicio">
           <Logo class="brand-logo" />

@@ -319,6 +319,10 @@ const day = [
       font-size: var(--text-3xl);
       line-height: var(--text-3xl-lh);
     }
+    /* El halo se recorta en <main>; en el celular además es más chico, así no pinta de más. */
+    .halo {
+      width: min(130%, 32rem);
+    }
   }
 
   @media (max-width: 480px) {

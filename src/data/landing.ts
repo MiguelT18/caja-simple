@@ -29,6 +29,8 @@ export interface KindPanel {
   key: "tienda" | "ropa" | "restaurante";
   /** Igual que src/data/kinds.ts. */
   label: string;
+  /** Para la pestaña en el celular, donde van las tres en una fila. */
+  short: string;
   icon: Icon;
   title: string;
   points: { text: string; plan?: Exclude<PlanName, "Gratis"> }[];
@@ -39,6 +41,7 @@ export const kindPanels: KindPanel[] = [
   {
     key: "tienda",
     label: "Tienda o almacén",
+    short: "Tienda",
     icon: Store,
     title: "Tu stock, al día en cada sucursal",
     points: [
@@ -51,6 +54,7 @@ export const kindPanels: KindPanel[] = [
   {
     key: "ropa",
     label: "Ropa americana",
+    short: "Ropa",
     icon: Shirt,
     title: "Cada prenda, a su precio",
     points: [
@@ -63,6 +67,7 @@ export const kindPanels: KindPanel[] = [
   {
     key: "restaurante",
     label: "Restaurante",
+    short: "Restaurante",
     icon: UtensilsCrossed,
     title: "Mesas, pedidos y cocina, conectados",
     points: [
