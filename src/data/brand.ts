@@ -6,11 +6,12 @@
 // legible; en claro, el relleno es ese mismo tono con texto blanco, salvo los colores naturalmente luminosos (`fill`),
 // que se rellenan brillantes con texto oscuro (oscurecidos para aguantar blanco se ven café o apagados). En oscuro,
 // el relleno es `dark` con texto oscuro. Grafito es el neutro, para marcas en blanco y negro.
+// Violeta va a ~322° (morado rojizo) para no confundirse con el índigo de Caja Simple (~277°) ni con el turno noche (~297°).
 export const brandColors = [
   { key: "ambar", label: "Ámbar", light: "#9c4708", dark: "#f0a04b", fill: "#f5a524" },
   { key: "rojo", label: "Rojo", light: "#ca0221", dark: "#ff6b65" },
   { key: "fucsia", label: "Fucsia", light: "#be048a", dark: "#ff5dc4" },
-  { key: "violeta", label: "Violeta", light: "#8c06fe", dark: "#b086fe" },
+  { key: "violeta", label: "Violeta", light: "#ad01c3", dark: "#d96fea" },
   { key: "azul", label: "Azul", light: "#124fff", dark: "#6a99fe" },
   { key: "celeste", label: "Celeste", light: "#046d98", dark: "#02a5e4", fill: "#2bb8f0" },
   { key: "turquesa", label: "Turquesa", light: "#02736e", dark: "#05ada7", fill: "#17c3bc" },

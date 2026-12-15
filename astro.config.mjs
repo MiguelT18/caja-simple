@@ -41,6 +41,8 @@ const localDatabaseOnly = {
 
 // https://astro.build/config
 export default defineConfig({
+  // Dominio de producción: canonical, og:image, robots.txt y sitemap.xml lo usan para escribir URLs absolutas.
+  site: 'https://caja-simple-lemon.vercel.app',
   // Las páginas se renderizan en el servidor (sesión de Supabase); la landing se prerenderiza.
   output: 'server',
   adapter: vercel(),

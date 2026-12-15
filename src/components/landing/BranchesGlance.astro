@@ -1,10 +1,35 @@
 ---
-// Varias sucursales de un vistazo: filas como la biblioteca de la app (arte cuadrado en el color de cada
-// sucursal) con el estado de la caja, y el aviso push que llega cuando un cierre no cuadra. Todo es ejemplo.
-// El aviso entra al verse en pantalla (landing.ts); sin JS o con movimiento reducido ya está ahí.
-import { CircleCheck, Store, TriangleAlert } from "@lucide/astro";
+// «Tu equipo y tus sucursales»: filas como la biblioteca de la app (arte cuadrado en el color de cada sucursal) con el
+// estado de la caja, el aviso push que llega cuando un cierre no cuadra y, debajo, lo que cambia al trabajar en equipo.
+// Las sucursales y el aviso son ejemplo. El aviso entra al verse en pantalla (landing.ts); sin JS o con movimiento
+// reducido ya está ahí. Fuentes de los puntos: notas de Tus negocios, invitar, horas extra y Bandeja; plans.ts.
+import { BellRing, CircleCheck, Clock, Store, TriangleAlert, UserRoundCheck, Users } from "@lucide/astro";
 import Logo from "../Logo.astro";
 import { differenceLabel, formatBs } from "../../lib/format";
+import { planLabel } from "../../data/plans";
+
+const team = [
+  {
+    icon: Users,
+    title: "Cada quien con su cuenta",
+    text: "Invitas a tu equipo por correo. Cada persona ve solo la sucursal donde trabaja, y su turno cuadra por separado.",
+  },
+  {
+    icon: UserRoundCheck,
+    title: "Una cuenta, dos papeles",
+    text: "Con el mismo acceso trabajas en un negocio ajeno y llevas el tuyo: cada uno aparece con tu papel en él.",
+  },
+  {
+    icon: BellRing,
+    title: "Avisos en tu celular",
+    text: "Te llega un aviso si la caja no cuadra o un producto se acaba, y queda en tu Bandeja.",
+  },
+  {
+    icon: Clock,
+    title: "Fuera de horario, con tu visto bueno",
+    text: "Si alguien necesita abrir un turno fuera de horario, te lo pide y tú decides. Sin respuesta, el pedido vence a las 2 horas.",
+  },
+];
 
 const branches = [
   { name: "Sucursal Centro", where: "Av. 16 de Julio", color: "--color-branch-1", shift: "Tarde", chip: "chip-afternoon", sales: 950, state: "live" },
@@ -16,8 +41,9 @@ const short = branches.find((b) => b.state === "short")!;
 
 <section class="wrap glance" aria-labelledby="glance-title">
   <header class="section-head">
+    <p class="eyebrow">Tu equipo y tus sucursales</p>
     <h2 id="glance-title">Todas tus sucursales, sin ir a cada una</h2>
-    <p>Cada local cierra su turno y tú ves cuál cuadró. Si uno no cuadra, te llega un aviso al celular.</p>
+    <p>Cada local cierra su turno y tú ves la caja en vivo y cuál cuadró. Si uno no cuadra, te llega un aviso al celular.</p>
   </header>
 
   <div class="glance-stage">
@@ -61,11 +87,78 @@ const short = branches.find((b) => b.state === "short")!;
       </span>
     </aside>
   </div>
+
+  <ul class="team" role="list">
+    {
+      team.map(({ icon: Icon, title, text }) => (
+        <li>
+          <span class="team-icon" aria-hidden="true"><Icon size={20} stroke-width={1.75} /></span>
+          <h3>{title}</h3>
+          <p>{text}</p>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="team-note">Sumar a tu equipo es parte del plan {planLabel.Negocio} (hasta 3 personas) y {planLabel.Pro} (sin límite). Quien trabaja contigo nunca paga.</p>
 </section>
 
 <style>
   .glance {
     padding-block: var(--section-gap);
+  }
+
+  .team {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.75rem clamp(1.25rem, 1rem + 1.5vw, 2.5rem);
+    margin: clamp(2.5rem, 1.5rem + 3vw, 4rem) 0 0;
+    padding: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem) 0 0;
+    border-top: 1px solid var(--color-border);
+    list-style: none;
+  }
+
+  .team-icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-bottom: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .team h3 {
+    margin: 0;
+    font-size: var(--text-base);
+    line-height: var(--text-base-lh);
+    font-weight: var(--font-bold);
+  }
+
+  .team p {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-muted);
+  }
+
+  .team-note {
+    max-width: 44rem;
+    margin: 1.75rem 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+  }
+
+  @media (max-width: 960px) {
+    .team {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .team {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .glance-stage {
@@ -137,7 +230,7 @@ const short = branches.find((b) => b.state === "short")!;
     border-radius: 1.25rem;
     background: color-mix(in srgb, var(--color-surface) 94%, transparent);
     box-shadow:
-      0 18px 40px -12px light-dark(rgb(31 26 23 / 0.28), rgb(0 0 0 / 0.7)),
+      0 18px 40px -12px light-dark(rgb(20 22 26 / 0.28), rgb(0 0 0 / 0.7)),
       var(--shadow-sm);
     backdrop-filter: blur(12px);
     font-size: var(--text-sm);

@@ -1,0 +1,205 @@
+---
+// «Tu negocio, con tu marca»: el color y el logo del negocio se ven en toda su app (nota 1.2.0). Tres miniaturas con
+// las variables reales de brandStyle() (las mismas que Layout.astro pone en <body> dentro de un negocio), en ámbar, azul
+// y verde. Son decorativas y van rotuladas «Ejemplo».
+import { Check, Receipt, Store, Wallet } from "@lucide/astro";
+import { brandColors, brandStyle } from "@/data/brand";
+
+const samples = [
+  { key: "ambar", name: "Almacén", monogram: "A" },
+  { key: "azul", name: "Boutique", monogram: "B" },
+  { key: "verde", name: "Pollería", monogram: "P" },
+];
+const points = [
+  `${brandColors.length} colores pensados para leerse bien en tema claro y oscuro.`,
+  "Botones, menú y encabezados toman el color de tu negocio.",
+  "En el menú aparece tu logo o tu inicial.",
+  "Lo pruebas en una vista previa antes de guardarlo.",
+];
+---
+
+<section class="your-brand" aria-labelledby="brand-title">
+  <div class="wrap brand-grid">
+    <div>
+      <header class="section-head">
+        <p class="eyebrow">Tu marca</p>
+        <h2 id="brand-title">Tu negocio, con tu color y tu logo</h2>
+        <p>Cada negocio tiene su propio color. Así tu equipo sabe en cuál está, sobre todo si trabaja en más de uno.</p>
+      </header>
+      <ul class="points" role="list">
+        {
+          points.map((p) => (
+            <li>
+              <Check size={18} stroke-width={2} />
+              {p}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <figure class="samples" aria-labelledby="brand-samples-title">
+      <figcaption class="samples-head">
+        <span id="brand-samples-title" class="demo-title">El mismo Caja Simple, tres negocios</span>
+        <span class="sample">Ejemplo</span>
+      </figcaption>
+      <div class="mocks" aria-hidden="true">
+        {
+          samples.map((s) => (
+            <div class="mock" style={brandStyle(s.key)}>
+              <span class="mock-business">
+                <span class="mock-art">{s.monogram}</span>
+                <span class="mock-name">{s.name}</span>
+              </span>
+              <span class="mock-link active">
+                <Store size={14} stroke-width={1.75} /> Resumen
+              </span>
+              <span class="mock-link">
+                <Receipt size={14} stroke-width={1.75} /> Ventas
+              </span>
+              <span class="mock-link">
+                <Wallet size={14} stroke-width={1.75} /> Gastos
+              </span>
+              <span class="mock-btn">Registrar venta</span>
+            </div>
+          ))
+        }
+      </div>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .your-brand {
+    padding-block: var(--section-gap);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .brand-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: clamp(2rem, 1rem + 4vw, 5rem);
+  }
+
+  .points {
+    display: grid;
+    gap: 0.875rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .points :global(svg) {
+    flex-shrink: 0;
+    margin-top: 0.2em;
+    color: var(--color-income);
+  }
+
+  .samples {
+    margin: 0;
+  }
+
+  .samples-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .mocks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  /* Un menú de la app en miniatura: usa las variables que brandStyle() deja en su `style`. */
+  .mock {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.875rem;
+    background: var(--color-surface);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+  }
+
+  .mock-business {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    min-width: 0;
+  }
+
+  .mock-art {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.375rem;
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-weight: var(--font-extrabold);
+  }
+
+  .mock-name {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    font-weight: var(--font-bold);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .mock-link {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.375rem;
+    color: var(--color-text-muted);
+    font-weight: var(--font-medium);
+  }
+
+  .mock-link.active {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-weight: var(--font-bold);
+  }
+
+  .mock-btn {
+    margin-top: 0.75rem;
+    padding: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-weight: var(--font-bold);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 960px) {
+    .brand-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .mocks {
+      grid-template-columns: repeat(3, minmax(7.5rem, 1fr));
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+    }
+  }
+</style>

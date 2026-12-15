@@ -26,8 +26,9 @@ const promo = await founderPromo(Astro.locals.supabase, undefined, Astro.cookies
 
 <html lang="es">
   <head>
-    <BaseHead title={title} />
-    <meta name="description" content={description} />
+    <BaseHead title={title} description={description} />
+    {/* Lo propio de cada página en <head>, como el JSON-LD de la landing. */}
+    <slot name="head" />
   </head>
   <body class="landing">
     <a class="skip-link" href="#main">Saltar al contenido</a>

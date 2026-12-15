@@ -11,11 +11,13 @@ interface Props {
   collapseAfter?: number;
   /** Tarjeta elegida en la calculadora (anillo del color del plan). */
   picked?: boolean;
-  /** Nivel del título: h2 en las dos páginas. */
   id: string;
+  /** Nivel del título: h2 en /planes y en la página del plan; h3 en la landing, bajo el h2 «Planes». */
+  level?: 2 | 3;
 }
 
-const { plan, collapseAfter, picked, id } = Astro.props;
+const { plan, collapseAfter, picked, id, level = 2 } = Astro.props;
+const Heading = level === 3 ? "h3" : "h2";
 const tone = { Gratis: "libreta", Negocio: "caja", Pro: "fuerte" }[plan.name];
 const Icon = { Gratis: NotebookPen, Negocio: Wallet, Pro: Vault }[plan.name];
 const shown = collapseAfter ? plan.features.slice(0, collapseAfter) : plan.features;
@@ -26,7 +28,7 @@ const rest = collapseAfter ? plan.features.slice(collapseAfter) : [];
   <header class="plan-head">
     <span class="plan-icon" aria-hidden="true"><Icon size={22} stroke-width={1.75} /></span>
     <div class="plan-title">
-      <h2 id={id}>{planLabel[plan.name]}</h2>
+      <Heading id={id}>{planLabel[plan.name]}</Heading>
       {plan.featured && <span class="featured-chip">Más elegido</span>}
     </div>
   </header>
@@ -127,7 +129,7 @@ const rest = collapseAfter ? plan.features.slice(collapseAfter) : [];
     min-width: 0;
   }
 
-  .plan-title h2 {
+  .plan-title :is(h2, h3) {
     margin: 0;
     color: var(--plan);
     font-size: var(--text-xl);

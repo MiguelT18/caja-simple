@@ -1,6 +1,5 @@
 import { formatBs } from "@/lib/format";
 import { mountDemo } from "./demo-play";
-import { SKY_END, SKY_START, skyPoint } from "./sky";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const easeOutExpo = (t: number) => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
@@ -8,8 +7,7 @@ const easeOutExpo = (t: number) => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
 // Los turnos se encienden al entrar en vista y se apagan al salir, así vuelven a encenderse
 // cada vez que se pasa por ahí; sin JS quedan encendidos. `is-seen` no se quita: el contenido
 // de cada pieza aparece una vez y no se vuelve a ocultar.
-// La banda de encendido va del 25% al 65% de la pantalla. El borde inferior es la línea de lectura:
-// un turno se enciende al cruzarla, y el cielo usa la misma línea para saber en qué turno está.
+// La banda de encendido va del 25% al 65% de la pantalla: un turno se enciende al cruzar su borde inferior.
 const LIT_TOP = 0.25;
 const LIT_LINE = 0.65;
 const shifts = [...document.querySelectorAll<HTMLElement>(".day .shift")];
@@ -70,8 +68,8 @@ if (toTop && hero && "IntersectionObserver" in window) {
   });
 }
 
-// Alto real del encabezado (con la promo de fundadores, que se corta en una o dos líneas): lo usan la franja del cielo
-// y los anclajes (scroll-padding) para quedar justo debajo.
+// Alto real del encabezado (con la promo de fundadores, que se corta en una o dos líneas): lo usan los anclajes
+// (scroll-padding) para quedar justo debajo.
 const header = document.querySelector<HTMLElement>(".site-header");
 if (header && "ResizeObserver" in window) {
   new ResizeObserver(() => document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`)).observe(header);
@@ -113,51 +111,5 @@ if (!reduceMotion) {
       if (t < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  }
-
-  // Arco del día: cada turno ocupa un tercio del arco. El turno activo es el último que cruzó la línea
-  // de lectura (el último que se encendió); el astro avanza dentro de su tercio según cuánto de ese
-  // turno ya pasó la línea, y la fase (sol, atardecer, luna) es la de ese turno.
-  const phases = ["morning", "afternoon", "night"];
-  const sky = document.querySelector<HTMLElement>(".sky");
-  if (sky && shifts.length) {
-    let shown = SKY_START;
-    let running = false;
-
-    const target = () => {
-      const line = window.innerHeight * LIT_LINE;
-      let active = 0;
-      shifts.forEach((shift, i) => {
-        if (shift.getBoundingClientRect().top <= line) active = i;
-      });
-      const rect = shifts[active].getBoundingClientRect();
-      const within = Math.min(1, Math.max(0, (line - rect.top) / rect.height));
-      return {
-        day: SKY_START + ((active + within) / shifts.length) * (SKY_END - SKY_START),
-        phase: phases[Math.min(active, phases.length - 1)],
-      };
-    };
-
-    const frame = () => {
-      const goal = target();
-      shown += (goal.day - shown) * 0.08;
-      if (Math.abs(goal.day - shown) < 0.0005) shown = goal.day;
-      const { x, y } = skyPoint(shown);
-      sky.style.setProperty("--x", x.toFixed(3));
-      sky.style.setProperty("--y", y.toFixed(3));
-      sky.dataset.phase = goal.phase;
-      running = shown !== goal.day;
-      if (running) requestAnimationFrame(frame);
-    };
-
-    const wake = () => {
-      if (running) return;
-      running = true;
-      requestAnimationFrame(frame);
-    };
-
-    window.addEventListener("scroll", wake, { passive: true });
-    window.addEventListener("resize", wake, { passive: true });
-    wake();
   }
 }
