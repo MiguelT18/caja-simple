@@ -7,6 +7,10 @@
   /* Como en /app: títulos grandes y cifras en 800. */
   --font-extrabold: 800;
   --section-gap: clamp(4rem, 2.25rem + 6vw, 7.5rem);
+  /* La pieza principal de cada bloque flota; las secundarias llevan solo borde. */
+  --shadow-float:
+    0 28px 56px -20px light-dark(rgb(20 22 26 / 0.22), rgb(0 0 0 / 0.7)),
+    0 2px 6px light-dark(rgb(20 22 26 / 0.05), rgb(0 0 0 / 0.35));
 }
 
 /* Volver arriba */
@@ -164,14 +168,25 @@ html:has(.landing) {
 
 /* Secciones */
 
-/* Rótulo corto sobre el título de cada sección («Cómo funciona», «Planes»). */
+/* Rótulo corto sobre el título de cada sección («Cómo funciona», «Planes»): ancla cada bloque con el acento. */
 .eyebrow {
-  margin: 0 0 0.75rem;
-  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0 0 1rem;
+  color: var(--color-primary);
   font-size: var(--text-sm);
   line-height: var(--text-sm-lh);
-  font-weight: var(--font-semibold);
-  letter-spacing: 0.02em;
+  font-weight: var(--font-bold);
+  letter-spacing: 0.01em;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 1.5rem;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
 
 /* Plan desde el que está una función («Caja», «Caja Fuerte»), o «Próximamente». Va escrito: el color no lo dice solo. */
@@ -195,20 +210,23 @@ html:has(.landing) {
 }
 
 .section-head {
-  max-width: 40rem;
-  margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem);
+  max-width: 44rem;
+  margin-bottom: clamp(2.5rem, 1.75rem + 3vw, 4.5rem);
 }
 
+/* El título de cada bloque manda: grande y en 800, muy por encima de los h3 de adentro. */
 .section-head h2 {
-  font-size: clamp(1.75rem, 1.29rem + 2.07vw, 2.625rem);
-  line-height: 1.12;
-  font-weight: var(--font-bold);
-  letter-spacing: -0.025em;
+  margin: 0;
+  font-size: clamp(2.125rem, 1.35rem + 3.3vw, 3.5rem);
+  line-height: 1.04;
+  font-weight: var(--font-extrabold);
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
-.section-head p {
-  margin: 1rem 0 0;
+.section-head p:not(.eyebrow) {
+  max-width: 38rem;
+  margin: 1.25rem 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-lg);
   line-height: var(--text-lg-lh);
@@ -319,7 +337,7 @@ html:has(.landing) {
   .section-head {
     margin-bottom: 1.75rem;
   }
-  .section-head p {
+  .section-head p:not(.eyebrow) {
     font-size: var(--text-base);
     line-height: var(--text-base-lh);
   }

@@ -4,40 +4,74 @@ import { mountDemo } from "./demo-play";
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const easeOutExpo = (t: number) => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
 
-// Los turnos se encienden al entrar en vista y se apagan al salir, así vuelven a encenderse
-// cada vez que se pasa por ahí; sin JS quedan encendidos. `is-seen` no se quita: el contenido
-// de cada pieza aparece una vez y no se vuelve a ocultar.
-// La banda de encendido va del 25% al 65% de la pantalla: un turno se enciende al cruzar su borde inferior.
-const LIT_TOP = 0.25;
-const LIT_LINE = 0.65;
-const shifts = [...document.querySelectorAll<HTMLElement>(".day .shift")];
-if ("IntersectionObserver" in window) {
-  // La tarjeta de cada turno se opera sola la primera vez que se enciende, y se pausa si el turno se apaga a medias.
-  // Con movimiento reducido no se arma: queda el estado final del HTML.
-  const demos = new Map<Element, { wake(): void }>();
-  if (!reduceMotion) {
-    for (const shift of shifts) {
-      const card = shift.querySelector<HTMLElement>("[data-demo]");
-      if (card) demos.set(shift, mountDemo(card, () => shift.classList.contains("is-lit")));
-    }
-  }
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        entry.target.classList.toggle("is-lit", entry.isIntersecting);
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-seen");
-          demos.get(entry.target)?.wake();
-        }
+// «Un día en el local» sigue al scroll en los dos sentidos. La línea de lectura está al 60% de la pantalla:
+// - cada turno se enciende cuando la línea pasa su punto y se apaga cuando vuelve a quedar arriba;
+// - el relleno de la línea del día (--fill, 0–1) baja con el scroll hasta el turno siguiente y se recoge al subir;
+// - la tarjeta de cada turno avanza mientras está encendido y se rebobina al apagarse (demo-play.ts);
+// - el turno actual (el último encendido) lleva `is-current`: su tarjeta brilla como neón en el color del turno.
+// Sin JS o con movimiento reducido todo queda encendido, con el estado final del HTML.
+const READ_LINE = 0.6;
+const shifts = [...document.querySelectorAll<HTMLElement>("section.day .shift")];
+const day = document.querySelector<HTMLElement>("section.day");
+if (day && shifts.length && !reduceMotion && "IntersectionObserver" in window) {
+  const dots = shifts.map((shift) => shift.querySelector<HTMLElement>(".shift-dot")!);
+  const demos = shifts.map((shift) => {
+    const card = shift.querySelector<HTMLElement>("[data-demo]");
+    return card ? mountDemo(card, () => shift.classList.contains("is-lit")) : null;
+  });
+  let queued = false;
+
+  const update = () => {
+    queued = false;
+    const line = window.innerHeight * READ_LINE;
+    // Primero se lee todo el layout y después se escribe, para no forzar cálculos en cada turno.
+    const centers = dots.map((dot) => {
+      const r = dot.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+    const current = centers.findLastIndex((center) => center <= line);
+    shifts.forEach((shift, i) => {
+      const lit = centers[i] <= line;
+      shift.classList.toggle("is-current", i === current);
+      const next = centers[i + 1];
+      const fill = next === undefined ? 0 : Math.min(1, Math.max(0, (line - centers[i]) / (next - centers[i])));
+      shift.style.setProperty("--fill", fill.toFixed(4));
+      if (lit !== shift.classList.contains("is-lit")) {
+        shift.classList.toggle("is-lit", lit);
+        demos[i]?.wake();
+      }
+    });
+  };
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(update);
+  };
+
+  for (const shift of shifts) shift.classList.add("is-armed");
+  update();
+
+  // Solo escucha el scroll mientras la sección está cerca de la pantalla.
+  let listening = false;
+  new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting === listening) return;
+      listening = entry.isIntersecting;
+      if (listening) {
+        window.addEventListener("scroll", schedule, { passive: true });
+        window.addEventListener("resize", schedule, { passive: true });
+        schedule();
+      } else {
+        window.removeEventListener("scroll", schedule);
+        window.removeEventListener("resize", schedule);
+        schedule(); // deja el estado justo al salir (todo encendido abajo, todo apagado arriba)
       }
     },
-    { rootMargin: `-${LIT_TOP * 100}% 0px -${(1 - LIT_LINE) * 100}% 0px` },
-  );
-  for (const shift of shifts) {
-    shift.classList.add("is-armed");
-    observer.observe(shift);
-  }
+    { rootMargin: "50% 0px" },
+  ).observe(day);
+}
 
+if ("IntersectionObserver" in window) {
   // El aviso push de ejemplo llega una vez, cuando su sección entra en vista; sin JS ya está ahí.
   const push = document.querySelector<HTMLElement>("[data-push]");
   if (push) {

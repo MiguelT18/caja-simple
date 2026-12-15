@@ -1,7 +1,9 @@
 ---
 // «Un día en el local»: los tres turnos en una línea, cada uno con una pieza de la app que se opera sola (MiniDemo +
-// src/scripts/demo-play.ts). landing.ts enciende cada turno al entrar en vista (`.day .shift`, `is-lit`); sin JS o con
-// movimiento reducido quedan encendidos y con el estado final. Las cifras se encadenan: la leche de la mañana explica el
+// src/scripts/demo-play.ts). landing.ts lo ata al scroll en los dos sentidos: enciende cada turno (`is-lit`) cuando la
+// línea de lectura pasa su punto, rellena la línea del día con `--fill` y, al subir, todo se deshace al revés. El turno
+// actual (`is-current`) brilla como neón en su color. Sin JS o con movimiento reducido quedan encendidos, sin neón y con
+// el estado final. Las cifras se encadenan: la leche de la mañana explica el
 // «quedan 3» de la tarde, y los gastos de la tarde son los que descuenta el cuadre de la noche.
 import { Moon, Sun, Sunset } from "@lucide/astro";
 import DemoSale from "./DemoSale.astro";
@@ -100,7 +102,7 @@ const shifts = [
 
   /*
    * La línea del día une los turnos y se corta en el último. Encima de la base gris, un relleno con el color del turno
-   * baja hasta el siguiente cuando el turno se enciende, y se recoge cuando se apaga.
+   * sigue al scroll (`--fill`, de 0 a 1, lo pone landing.ts): baja hasta el siguiente turno y se recoge al subir.
    */
   .shift:not(:last-child) .shift-rail::before,
   .shift:not(:last-child) .shift-rail::after {
@@ -116,11 +118,7 @@ const shifts = [
     z-index: 1;
     background: var(--shift);
     transform-origin: top;
-    transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .shift.is-armed:not(.is-lit) .shift-rail::before {
-    transform: scaleY(0);
+    transform: scaleY(var(--fill, 1));
   }
 
   .shift-dot {
@@ -136,7 +134,8 @@ const shifts = [
     color: var(--shift);
     transition:
       background-color 600ms cubic-bezier(0.16, 1, 0.3, 1),
-      color 600ms cubic-bezier(0.16, 1, 0.3, 1);
+      color 600ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 600ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .shift.is-armed .shift-dot {
@@ -155,37 +154,93 @@ const shifts = [
     padding-top: 0.5rem;
   }
 
+  /* El nombre del turno, como el chip de la app: su color sobre su -soft. */
   .shift-name {
-    margin: 0 0 0.5rem;
+    display: inline-flex;
+    margin: 0 0 0.875rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: 999px;
+    background: var(--shift-soft);
     color: var(--shift);
     font-size: var(--text-sm);
     line-height: var(--text-sm-lh);
-    font-weight: var(--font-semibold);
+    font-weight: var(--font-bold);
   }
 
   h3 {
     margin: 0;
-    font-size: var(--text-2xl);
-    line-height: var(--text-2xl-lh);
-    font-weight: var(--font-bold);
-    letter-spacing: -0.01em;
+    font-size: var(--text-3xl);
+    line-height: 1.15;
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 
   .shift-copy p:last-child {
     max-width: 30rem;
-    margin: 0.75rem 0 0;
+    margin: 1rem 0 0;
     color: var(--color-text-muted);
+    font-size: var(--text-lg);
+    line-height: var(--text-lg-lh);
   }
 
   .shift :global(.mini) {
-    transition: border-color 600ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition:
+      border-color 600ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 600ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  /* Con el turno encendido, la pieza toma su color en el borde. */
+  /* Con el turno encendido, la pieza flota y toma su color en el borde; apagada, queda atrás. */
   .shift:not(.is-armed) :global(.mini),
   .shift.is-lit :global(.mini) {
     border-color: color-mix(in oklab, var(--shift) 55%, var(--color-border));
+    box-shadow: var(--shadow-float);
+  }
+
+  /*
+   * Neón del turno actual: una capa sobre el borde con el color del turno, un halo cercano y uno amplio. Entra con un
+   * fundido al llegar al turno, se va al pasar al siguiente y, mientras dura, respira (solo opacidad).
+   */
+  .shift :global(.mini) {
+    position: relative;
+  }
+
+  .shift :global(.mini)::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1.5px solid var(--shift);
+    border-radius: inherit;
+    box-shadow:
+      0 0 4px color-mix(in oklab, var(--shift) 80%, transparent),
+      0 0 16px color-mix(in oklab, var(--shift) 55%, transparent),
+      0 0 44px -4px color-mix(in oklab, var(--shift) 50%, transparent),
+      inset 0 0 14px -6px color-mix(in oklab, var(--shift) 60%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .shift.is-current :global(.mini)::after {
+    opacity: 1;
+  }
+
+  .shift.is-current .shift-dot {
+    box-shadow:
+      0 0 0 4px color-mix(in oklab, var(--shift) 20%, transparent),
+      0 0 18px color-mix(in oklab, var(--shift) 60%, transparent);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .shift.is-current :global(.mini)::after {
+      animation: neon 2.8s ease-in-out 500ms infinite;
+    }
+  }
+
+  @keyframes neon {
+    50% {
+      opacity: 0.6;
+    }
   }
 
   @media (max-width: 960px) {
@@ -205,8 +260,12 @@ const shifts = [
 
   @media (max-width: 640px) {
     h3 {
-      font-size: var(--text-xl);
-      line-height: var(--text-xl-lh);
+      font-size: var(--text-2xl);
+      line-height: var(--text-2xl-lh);
+    }
+    .shift-copy p:last-child {
+      font-size: var(--text-base);
+      line-height: var(--text-base-lh);
     }
     .shift :global(.mini) {
       max-width: none;

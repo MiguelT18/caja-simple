@@ -1,5 +1,6 @@
 ---
-// Cierre de la landing: una línea y las acciones. Neutro: el índigo queda solo en el botón principal.
+// Cierre de la landing: una línea y las acciones, en un panel del acento (índigo) para que la página termine con
+// fuerza. Encima va --color-on-primary, y los botones se invierten para seguir leyéndose (AA en los dos temas).
 interface Props {
   signedIn: boolean;
 }
@@ -42,26 +43,28 @@ const { signedIn } = Astro.props;
     flex-direction: column;
     align-items: center;
     padding: clamp(2.5rem, 1.5rem + 5vw, 5rem) clamp(1.25rem, 1rem + 3vw, 4rem);
-    border: 1px solid var(--color-border);
-    border-radius: 1.5rem;
-    background: var(--color-surface);
+    border-radius: 2rem;
+    background:
+      radial-gradient(40rem 20rem at 50% 0%, color-mix(in oklab, var(--color-on-primary) 12%, transparent), transparent 70%),
+      var(--color-primary);
+    color: var(--color-on-primary);
     text-align: center;
   }
 
   h2 {
-    max-width: 18ch;
+    max-width: 16ch;
     margin: 0;
-    font-size: clamp(2rem, 1.3rem + 3vw, 3.25rem);
-    line-height: 1.05;
-    font-weight: var(--font-bold);
-    letter-spacing: -0.035em;
+    font-size: clamp(2.375rem, 1.4rem + 4.2vw, 4.25rem);
+    line-height: 1;
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.04em;
     text-wrap: balance;
   }
 
   p {
     max-width: 34rem;
-    margin: 1rem 0 0;
-    color: var(--color-text-muted);
+    margin: 1.25rem 0 0;
+    color: inherit;
     font-size: var(--text-lg);
     line-height: var(--text-lg-lh);
   }
@@ -72,6 +75,29 @@ const { signedIn } = Astro.props;
     justify-content: center;
     gap: 0.75rem;
     margin-top: 2rem;
+  }
+
+  /* Botones invertidos sobre el panel del acento. */
+  .actions .btn-primary,
+  .actions .btn-primary:hover:not(:disabled) {
+    border-color: var(--color-on-primary);
+    background: var(--color-on-primary);
+    color: var(--color-primary);
+  }
+
+  .actions .btn-secondary,
+  .actions .btn-secondary:hover:not(:disabled) {
+    border-color: color-mix(in oklab, var(--color-on-primary) 60%, transparent);
+    background: transparent;
+    color: var(--color-on-primary);
+  }
+
+  .actions .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-on-primary);
+  }
+
+  .actions :global(:focus-visible) {
+    outline-color: var(--color-on-primary);
   }
 
   @media (max-width: 640px) {

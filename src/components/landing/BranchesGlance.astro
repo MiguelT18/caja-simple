@@ -39,7 +39,8 @@ const branches = [
 const short = branches.find((b) => b.state === "short")!;
 ---
 
-<section class="wrap glance" aria-labelledby="glance-title">
+<section class="glance" aria-labelledby="glance-title">
+  <div class="wrap">
   <header class="section-head">
     <p class="eyebrow">Tu equipo y tus sucursales</p>
     <h2 id="glance-title">Todas tus sucursales, sin ir a cada una</h2>
@@ -100,11 +101,19 @@ const short = branches.find((b) => b.state === "short")!;
     }
   </ul>
   <p class="team-note">Sumar a tu equipo es parte del plan {planLabel.Negocio} (hasta 3 personas) y {planLabel.Pro} (sin límite). Quien trabaja contigo nunca paga.</p>
+  </div>
 </section>
 
 <style>
   .glance {
     padding-block: var(--section-gap);
+    border-block: 1px solid var(--color-border);
+    background: var(--color-surface-muted);
+  }
+
+  .glance-list {
+    border-color: transparent;
+    box-shadow: var(--shadow-float);
   }
 
   .team {
@@ -131,8 +140,8 @@ const short = branches.find((b) => b.state === "short")!;
 
   .team h3 {
     margin: 0;
-    font-size: var(--text-base);
-    line-height: var(--text-base-lh);
+    font-size: var(--text-lg);
+    line-height: var(--text-lg-lh);
     font-weight: var(--font-bold);
   }
 

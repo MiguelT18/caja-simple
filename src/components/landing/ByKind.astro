@@ -36,6 +36,7 @@ const stateLabel = { free: "Libre", busy: "Ocupada", bill: "Por cobrar" };
       <p>Eliges el rubro al crear tu negocio y la app cambia sus textos y secciones: no es lo mismo vender arroz que prendas o platos.</p>
     </header>
 
+    <div class="kind-stage">
     <div class="kind-tabs" data-kind-tabs hidden>
       {
         kindPanels.map((k, i) => (
@@ -139,6 +140,7 @@ const stateLabel = { free: "Libre", busy: "Ocupada", bill: "Por cobrar" };
         ))
       }
     </div>
+    </div>
   </div>
 </section>
 
@@ -147,15 +149,22 @@ const stateLabel = { free: "Libre", busy: "Ocupada", bill: "Por cobrar" };
     padding-block: var(--section-gap);
   }
 
+  /* Pestañas y panel en una sola pieza enmarcada. */
+  .kind-stage {
+    padding: clamp(1.25rem, 0.75rem + 2.5vw, 3rem);
+    border: 1px solid var(--color-border);
+    border-radius: 1.75rem;
+    background: var(--color-surface);
+  }
+
   .kind-tabs {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 0.25rem;
-    margin-bottom: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    margin-bottom: clamp(2rem, 1.25rem + 2.5vw, 3rem);
     padding: 0.25rem;
-    border: 1px solid var(--color-border);
     border-radius: 999px;
-    background: var(--color-surface);
+    background: var(--color-surface-muted);
   }
 
   .kind-tabs[hidden] {
@@ -191,7 +200,12 @@ const stateLabel = { free: "Libre", busy: "Ocupada", bill: "Por cobrar" };
 
   .kind-panels {
     display: grid;
-    gap: var(--section-gap);
+    gap: clamp(3rem, 2rem + 3vw, 5rem);
+  }
+
+  .kind-demo {
+    border-color: transparent;
+    box-shadow: var(--shadow-float);
   }
 
   /* Con las pestañas, un panel a la vez. */
@@ -217,10 +231,10 @@ const stateLabel = { free: "Libre", busy: "Ocupada", bill: "Por cobrar" };
 
   h3 {
     margin: 0;
-    font-size: var(--text-2xl);
-    line-height: var(--text-2xl-lh);
-    font-weight: var(--font-bold);
-    letter-spacing: -0.015em;
+    font-size: var(--text-4xl);
+    line-height: 1.1;
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
 

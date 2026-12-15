@@ -45,6 +45,7 @@ const day = [
     </ul>
   </div>
 
+  <div class="halo" aria-hidden="true"></div>
   <figure class="demo till-card" aria-labelledby="till-title">
     <figcaption class="demo-head">
       <span id="till-title" class="demo-title">Hoy en Sucursal Centro</span>
@@ -66,7 +67,7 @@ const day = [
       <div class="till-total"><dt>Esperado en caja</dt><dd class="num" data-count={expected} data-delay="420">{formatBs(expected)}</dd></div>
     </dl>
 
-    <ul class="day" role="list" aria-label="Ventas de hoy por turno">
+    <ul class="today" role="list" aria-label="Ventas de hoy por turno">
       {
         day.map(({ name, icon: Icon, chip, amount, note }) => (
           <li>
@@ -89,6 +90,8 @@ const day = [
 
 <style>
   .hero {
+    position: relative;
+    isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: center;
@@ -96,22 +99,52 @@ const day = [
     padding-block: clamp(3rem, 2rem + 5vw, 7rem) clamp(1rem, 0.5rem + 2vw, 2.5rem);
   }
 
+  .hero-copy {
+    grid-area: 1 / 1;
+  }
+
+  /*
+   * Halo del acento detrás de la tarjeta: el ojo va primero al título y después a la cuenta. Comparte la celda de la
+   * tarjeta y la desborda; el degradado se apaga antes de su propio borde (closest-side), así nunca se ve cortado.
+   */
+  .halo {
+    grid-area: 1 / 2;
+    place-self: center;
+    z-index: -1;
+    width: min(160%, 56rem);
+    aspect-ratio: 1.25;
+    background: radial-gradient(
+      closest-side,
+      light-dark(color-mix(in oklab, var(--color-primary) 30%, transparent), color-mix(in oklab, var(--color-primary) 26%, transparent)),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  .till-card {
+    grid-area: 1 / 2;
+  }
+
   h1 {
-    max-width: 16ch;
+    max-width: 14ch;
     margin: 0;
-    font-size: clamp(2.375rem, 1.3rem + 4.4vw, 4.25rem);
-    line-height: 1.02;
-    font-weight: var(--font-bold);
-    letter-spacing: -0.04em;
+    font-size: clamp(2.75rem, 1.5rem + 4.4vw, 4.5rem);
+    line-height: 0.98;
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.045em;
     text-wrap: balance;
   }
 
+  .eyebrow {
+    margin-bottom: 1.25rem;
+  }
+
   .lede {
-    max-width: 34rem;
-    margin: 1.5rem 0 0;
+    max-width: 32rem;
+    margin: 1.75rem 0 0;
     color: var(--color-text-muted);
-    font-size: var(--text-lg);
-    line-height: var(--text-lg-lh);
+    font-size: var(--text-xl);
+    line-height: var(--text-xl-lh);
   }
 
   .actions {
@@ -148,6 +181,8 @@ const day = [
   /* Tarjeta: la barra del turno de la app, en vertical. */
   .till-card {
     padding: 1.5rem;
+    border-color: transparent;
+    box-shadow: var(--shadow-float);
   }
 
   .now {
@@ -201,7 +236,7 @@ const day = [
   }
 
   .till div,
-  .day li {
+  .today li {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -234,7 +269,7 @@ const day = [
     letter-spacing: -0.03em;
   }
 
-  .day {
+  .today {
     display: grid;
     gap: 0.625rem;
     margin: 1.25rem 0 0;
@@ -254,6 +289,13 @@ const day = [
   @media (max-width: 960px) {
     .hero {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .halo,
+    .till-card {
+      grid-area: 2 / 1;
+    }
+    .halo {
+      width: min(150%, 44rem);
     }
     .till-card {
       max-width: 30rem;
