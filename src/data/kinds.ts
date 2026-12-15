@@ -1,4 +1,5 @@
-// Rubros de negocio: cambian textos y secciones de la app, nunca lo que permite la base (ver docs/modelo-de-datos.md › Rubros).
+// Rubros de negocio: arman textos y secciones de la app. Se eligen al crear el negocio y no cambian (trigger en la base;
+// ver docs/modelo-de-datos.md › Negocio).
 import type { BusinessKind } from "./types";
 
 export const businessKinds: { value: BusinessKind; label: string; hint: string }[] = [

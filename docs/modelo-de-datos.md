@@ -30,7 +30,7 @@ erDiagram
 | Entidad | Pertenece a | Campos clave |
 |---|---|---|
 | Persona | — | nombre, correo, foto. Es la cuenta: un solo acceso para todos sus negocios. Se edita en `/app/cuenta`. |
-| Negocio | su dueña (Persona) | nombre, slug, plan (`Gratis` / `Negocio` / `Pro`: Libreta, Caja y Caja Fuerte; `Sucursales` solo en cobros viejos), descripción (obligatoria al crear; los de antes la agregan al volver a guardar), en Buscar (`listed`, apagado por defecto). |
+| Negocio | su dueña (Persona) | nombre, slug, plan (`Gratis` / `Negocio` / `Pro`: Libreta, Caja y Caja Fuerte; `Sucursales` solo en cobros viejos), descripción (obligatoria al crear; los de antes la agregan al volver a guardar), en Buscar (`listed`, apagado por defecto) y rubro (`kind`: tienda, ropa o restaurante; se elige al crear y **no cambia**: el trigger `businesses_keep_kind` lo impide con sesión, porque de él dependen secciones y datos como mesas, cocina y menú; `saveBusiness` no lo recibe). |
 | Sucursal | Negocio | nombre, slug, dirección. |
 | Turno | Sucursal | nombre, inicio, fin, tono (mañana / tarde / noche), días de la semana (`weekdays`, null = todos), archivado. Cada sucursal define los suyos. Si el fin es menor que el inicio, termina al día siguiente. |
 | Horario semanal | Sucursal | día ISO, abre, cierra (`branch_hours`). Sin fila: abre todo el día; con las horas vacías: ese día no abre. |

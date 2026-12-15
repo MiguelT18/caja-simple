@@ -172,12 +172,12 @@ export const businesses = {
 
   saveBusiness: defineAction({
     accept: "form",
-    input: z.object({ id: uuid, name: name(80, "Ingresa el nombre del negocio"), kind, ...profile, image: imageFile, removeImage: z.coerce.boolean().default(false) }),
-    handler: async ({ id, name, kind, description, listed, color, image, removeImage }, context) => {
+    input: z.object({ id: uuid, name: name(80, "Ingresa el nombre del negocio"), ...profile, image: imageFile, removeImage: z.coerce.boolean().default(false) }),
+    handler: async ({ id, name, description, listed, color, image, removeImage }, context) => {
       await uploadLimit(context, image);
       const sb = db(context);
-      // El slug no cambia: los enlaces guardados siguen funcionando.
-      const { data, error } = await sb.from("businesses").update({ name, kind, description, listed, color }).eq("id", id).select("id, image_path").single();
+      // El slug no cambia: los enlaces guardados siguen funcionando. El rubro tampoco: se elige al crear (la base lo impide).
+      const { data, error } = await sb.from("businesses").update({ name, description, listed, color }).eq("id", id).select("id, image_path").single();
       check(error);
       await storeImage(sb, "businesses", id, data!, image, removeImage);
       return { id };

@@ -8,9 +8,8 @@ import BusinessProfileFields from "@/components/app/BusinessProfileFields.astro"
 import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import PhotoField from "@/components/app/PhotoField.astro";
-import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
-import { businessKinds, catalogLabel } from "@/data/kinds";
+import { businessKinds } from "@/data/kinds";
 import { branchColor, businessContext, businessHref, businessImages, currentUser } from "@/data/queries";
 import { planLabel, planLimits, untilLabel } from "@/data/plans";
 import { today } from "@/lib/dates";
@@ -48,10 +47,10 @@ const sections = [
 ];
 const user = currentUser(Astro.locals);
 const logo = (await businessImages(Astro.locals, [business])).get(business.id);
-// Lo único que cambia el rubro en la app: cómo se llama el catálogo (ver docs/modelo-de-datos.md › Rubros).
+// El rubro se elige al crear el negocio y no cambia: arma secciones y datos (mesas, cocina, menú). La base lo impide.
 const kindIcons = { tienda: Store, ropa: Shirt, restaurante: UtensilsCrossed };
-const kindChoices = businessKinds.map((k) => ({ ...k, keywords: k.hint }));
-const catalogLabels = JSON.stringify(Object.fromEntries(businessKinds.map((k) => [k.value, catalogLabel(k.value)])));
+const kind = businessKinds.find((k) => k.value === business.kind) ?? businessKinds[0];
+const KindIcon = kindIcons[kind.value];
 // Modalidades en línea del SIN; vacía = todavía no factura.
 const invoicingModes = [
   { value: "", label: "Todavía no facturo", selected: !business.invoicing.mode },
@@ -119,8 +118,6 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
           data-reload
           data-track-changes
           data-success="Cambios guardados."
-          data-kind-from={business.kind}
-          data-catalog-labels={catalogLabels}
           enctype="multipart/form-data"
           novalidate
         >
@@ -132,23 +129,18 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
             <div class="business-fields">
               <FormInput form="business-form" name="name" label="Nombre del negocio" value={business.name} required maxlength={80} />
               <div class="kind-field">
-                <SelectMenu form="business-form" name="kind" label="Rubro" options={kindChoices} value={business.kind} searchPlaceholder="Buscar rubro" noun="rubros" required requiredMessage="Elige el rubro.">
-                  {(o: (typeof kindChoices)[number]) => {
-                    const Icon = kindIcons[o.value];
-                    return (
-                      <span class="kind-option">
-                        <Icon size={18} stroke-width={1.75} aria-hidden="true" />
-                        <span class="kind-text">
-                          <span class="kind-name">{o.label}</span>
-                          <span class="kind-hint">{o.hint}</span>
-                        </span>
-                      </span>
-                    );
-                  }}
-                </SelectMenu>
-                <p class="field-hint">Solo cambia cómo se llaman algunas secciones. Tus productos, precios, stock y ventas no cambian.</p>
+                <span class="field-label" id="business-kind-label">Rubro</span>
+                <p class="kind-option kind-fixed" aria-labelledby="business-kind-label" aria-describedby="business-kind-hint">
+                  <KindIcon size={18} stroke-width={1.75} aria-hidden="true" />
+                  <span class="kind-text">
+                    <span class="kind-name">{kind.label}</span>
+                    <span class="kind-hint">{kind.hint}</span>
+                  </span>
+                </p>
+                <p class="field-hint" id="business-kind-hint">
+                  El rubro se elige al crear el negocio y no se puede cambiar: de él dependen las secciones y cómo se guardan tus datos. Si necesitas otro, crea un negocio nuevo.
+                </p>
               </div>
-              <p class="notice kind-effect" aria-live="polite" data-kind-effect></p>
             </div>
           </div>
           <BrandColorField form="business-form" value={business.color} name={business.name} />
@@ -416,30 +408,6 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
   import { onPage } from "@/scripts/refresh";
 
   onPage((signal) => {
-    // Qué pasa al cambiar el rubro: se dice antes de guardar, y solo si de verdad cambia algo.
-    const form = document.querySelector<HTMLFormElement>("#business-form");
-    const effect = form?.querySelector<HTMLElement>("[data-kind-effect]");
-    const kind = form?.querySelector<HTMLInputElement>("[name=kind]");
-    if (form && effect && kind) {
-      const from = form.dataset.kindFrom!;
-      const labels: Record<string, string> = JSON.parse(form.dataset.catalogLabels!);
-      const show = () => {
-        const to = kind.value;
-        const lines =
-          to === from
-            ? []
-            : [
-                labels[to] !== labels[from]
-                  ? `Al guardar, «${labels[from]}» pasa a llamarse «${labels[to]}» en el menú lateral y en su página. Tus productos, precios, stock y ventas siguen igual.`
-                  : "Al guardar, solo cambia el rubro del negocio: las secciones y tus datos siguen igual.",
-                ...(to === "ropa" ? ["Los tipos de prenda de ejemplo solo se crean al abrir un negocio nuevo; agrégalos en el catálogo si los necesitas."] : []),
-              ];
-        effect.replaceChildren(...lines.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
-      };
-      form.addEventListener("formchange", show);
-      show();
-    }
-
     // Índice: marca la sección que se está leyendo (la que ocupa la franja alta del panel).
     const links = new Map([...document.querySelectorAll<HTMLAnchorElement>("[data-index-link]")].map((a) => [a.dataset.indexLink!, a]));
     if (links.size === 0) return;
@@ -869,14 +837,12 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
     color: var(--color-text-muted);
   }
 
-  /* En el campo basta el nombre: la descripción se lee en la lista. */
-  :global(.select-trigger) .kind-hint {
-    display: none;
-  }
-
-  .kind-effect:not(:empty) {
-    display: grid;
-    gap: 0.25rem;
+  /* Rubro fijo: se lee como un dato, no como un campo que se edita. */
+  .kind-fixed {
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
   }
 
   /* --- Sucursales: filas de biblioteca con la foto de la fachada --- */
