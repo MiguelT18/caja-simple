@@ -82,7 +82,8 @@
 	--font-bold: 700;
 
 	/*
-	 * Escala fluida: cada tamaño crece de forma lineal entre un viewport de 360px y uno de 1600px (más grande en monitores).
+	 * Escala fluida: cada tamaño crece de forma lineal entre un viewport de 360px y uno de 1600px; desde 1440px sigue
+	 * creciendo con el segundo tramo de abajo (monitores grandes).
 	 * Los tamaños chicos tienen como piso su valor base (legibilidad; inputs nunca < 16px) y crecen de 1,5 a 2px en pantallas grandes.
 	 * Los títulos y las cifras se reducen en móvil. Los interlineados no tienen unidad para escalar junto con el tamaño.
 	 */
@@ -102,6 +103,23 @@
 	--text-3xl-lh: 1.2;
 	--text-4xl: clamp(1.75rem, 1.5323rem + 0.9677vw, 2.5rem); /* 28 → 40px */
 	--text-4xl-lh: 1.1;
+}
+
+/*
+ * Monitores grandes: desde 1440px la escala toma un segundo tramo y sigue creciendo hasta 1920px, así el texto no se
+ * queda chico en pantallas anchas. Arranca del valor que el primer tramo tiene a 1440px: no hay salto.
+ */
+@media (min-width: 90rem) {
+	:root {
+		--text-xs: clamp(0.8317rem, 0.6079rem + 0.2487vw, 0.9063rem); /* 13.3 → 14.5px */
+		--text-sm: clamp(0.9839rem, 0.6542rem + 0.3663vw, 1.0938rem); /* 15.7 → 17.5px */
+		--text-base: clamp(1.1089rem, 0.6855rem + 0.4704vw, 1.25rem); /* 17.7 → 20px */
+		--text-lg: clamp(1.1986rem, 0.7631rem + 0.4839vw, 1.3438rem); /* 19.2 → 21.5px */
+		--text-xl: clamp(1.3427rem, 0.6835rem + 0.7325vw, 1.5625rem); /* 21.5 → 25px */
+		--text-2xl: clamp(1.5766rem, 0.6815rem + 0.9946vw, 1.875rem); /* 25.2 → 30px */
+		--text-3xl: clamp(1.9355rem, 0.8044rem + 1.2567vw, 2.3125rem); /* 31 → 37px */
+		--text-4xl: clamp(2.4032rem, 0.9879rem + 1.5726vw, 2.875rem); /* 38.5 → 46px */
+	}
 }
 
 :root[data-theme='light'] {
