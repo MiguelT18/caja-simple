@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, boliviaNow, inShiftWindow, inRange, formatTime, lastWeek, openFrom, openUntil, parseRange, parseTime, periodStart, shiftProgress, toneOf } from "./dates";
+import { addDays, boliviaNow, inShiftWindow, inRange, formatTime, lastWeek, openFrom, openUntil, parseRange, parseTime, shiftNames, shiftPeriod, periodStart, shiftProgress, toneOf } from "./dates";
 
 const at = (minutes: number) => ({ date: "2026-11-03", minutes });
 const params = (q: string) => new URLSearchParams(q);
@@ -143,5 +143,24 @@ describe("formatTime", () => {
     expect(formatTime("12:00", "12")).toBe("12:00 p. m.");
     expect(formatTime("08:00", "24")).toBe("08:00");
     for (const t of ["00:00", "06:45", "12:00", "19:15", "23:59"]) expect(parseTime(formatTime(t, "12"))).toBe(t);
+  });
+});
+
+describe("shiftPeriod y shiftNames", () => {
+  it("nombra el turno por su hora de inicio", () => {
+    expect(shiftPeriod("00:00")).toBe("Madrugada");
+    expect(shiftPeriod("04:59")).toBe("Madrugada");
+    expect(shiftPeriod("05:00")).toBe("Mañana");
+    expect(shiftPeriod("11:59")).toBe("Mañana");
+    expect(shiftPeriod("12:00")).toBe("Tarde");
+    expect(shiftPeriod("18:59")).toBe("Tarde");
+    expect(shiftPeriod("19:00")).toBe("Noche");
+    expect(shiftPeriod("23:30")).toBe("Noche");
+  });
+
+  it("agrega la hora solo cuando dos caen en la misma franja", () => {
+    expect(shiftNames(["07:00", "14:00", "21:00"])).toEqual(["Mañana", "Tarde", "Noche"]);
+    expect(shiftNames(["07:00", "10:00", "15:00"])).toEqual(["Mañana 07:00", "Mañana 10:00", "Tarde"]);
+    expect(shiftNames(["02:00", "22:00"])).toEqual(["Madrugada", "Noche"]);
   });
 });

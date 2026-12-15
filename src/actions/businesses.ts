@@ -98,7 +98,7 @@ export const businesses = {
     handler: async (input, context) => {
       await uploadLimit(context, input.image, input.branchImage);
       // Sin el editor (el diálogo de «Crear negocio»), la sucursal arranca con los turnos de siempre.
-      const shifts = input.shiftName.length ? shiftsFrom(input) : defaultShifts;
+      const shifts = input.shiftStart.length ? shiftsFrom(input) : defaultShifts;
       const invites = invitesFrom(input, shifts.map((s) => s.name));
       // Cada invitación a un correo sin cuenta manda un correo: el mismo límite que en Empleados.
       for (const _ of invites) await limit(context, "invite", 10, 60 * 60);

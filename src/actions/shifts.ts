@@ -4,7 +4,7 @@ import { z } from "astro/zod";
 import { cents, shiftCash } from "@/data/cash";
 import { movements } from "@/data/shared";
 import { formatBs } from "@/lib/format";
-import { parseTime, toneOf } from "@/lib/dates";
+import { parseTime, shiftPeriod, toneOf } from "@/lib/dates";
 import { check, db, money, name, optional, time, uuid } from "./shared";
 
 /** Días ISO marcados en el formulario; los 7 (o ninguno marcado: el formulario lo impide) = null, todos los días. */
@@ -21,33 +21,19 @@ export const shifts = {
     input: z.object({
       branchId: uuid,
       id: uuid.optional(),
-      name: name(40, "Ingresa el nombre del turno"),
       start: time,
       end: time,
       weekdays,
     }).refine((s) => s.start !== s.end, { message: "La hora de fin no puede ser igual a la de inicio", path: ["end"] }),
-    handler: async ({ branchId, id, name, start, end, weekdays }, context) => {
+    handler: async ({ branchId, id, start, end, weekdays }, context) => {
       const sb = db(context);
-      // El color sale de la hora de inicio (toneOf), igual que al crear la sucursal.
-      const fields = { name, start_time: start, end_time: end, tone: toneOf(start), weekdays };
+      // El color y el nombre salen de la hora de inicio: toneOf aquí y private.name_shifts en la base (que también
+      // renombra a los demás turnos de la franja). El nombre de aquí es provisional.
+      const fields = { name: shiftPeriod(start), start_time: start, end_time: end, tone: toneOf(start), weekdays };
       const { error } = id
         ? await sb.from("shifts").update(fields).eq("id", id).select("id").single()
         : await sb.from("shifts").insert({ branch_id: branchId, ...fields }).select("id").single();
-      check(error, `Ya hay un turno llamado «${name}» en esta sucursal.`);
-      return { ok: true };
-    },
-  }),
-
-  /** Orden de los turnos de una sucursal, arrastrándolos en Turnos. RLS deja solo a la dueña. */
-  reorderShifts: defineAction({
-    input: z.object({ branchId: uuid, ids: z.array(uuid).min(1).max(50) }),
-    handler: async ({ branchId, ids }, context) => {
-      const sb = db(context);
-      // shortcut: una actualización por turno (son pocos); si una falla, el orden queda a medias hasta el próximo arrastre.
-      const results = await Promise.all(
-        ids.map((id, position) => sb.from("shifts").update({ position }).eq("id", id).eq("branch_id", branchId).select("id").single()),
-      );
-      for (const { error } of results) check(error);
+      check(error);
       return { ok: true };
     },
   }),

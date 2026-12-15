@@ -1,5 +1,5 @@
 ---
-import { CalendarX2, CircleCheck, Clock, GripVertical, Hourglass, LockOpen, MessageSquareText, Pencil, Plus, RotateCcw, Trash, TriangleAlert } from "@lucide/astro";
+import { CalendarX2, CircleCheck, Clock, Hourglass, LockOpen, MessageSquareText, Pencil, Plus, RotateCcw, Trash, TriangleAlert } from "@lucide/astro";
 import Avatar from "@/components/Avatar.astro";
 import ClosuresCalendar from "@/components/app/ClosuresCalendar";
 import PageHeader from "@/components/PageHeader.astro";
@@ -90,7 +90,7 @@ const daysLabel = (weekdays: number[] | null) =>
     )
   }
 
-  <div class="shift-list" data-shift-list={isOwner && shifts.length > 1 ? branch.id : undefined}>
+  <div class="shift-list">
     {
       shifts.map((shift) => {
         const t = shiftTotals(shift.id);
@@ -104,11 +104,6 @@ const daysLabel = (weekdays: number[] | null) =>
         return (
           <article class:list={["card shift", { live: t.close.status === "en-curso" }]} aria-labelledby={`shift-${shift.id}-title`} data-shift-id={shift.id}>
             <header class="shift-head">
-              {isOwner && shifts.length > 1 && (
-                <button type="button" class="drag" data-drag aria-label={`Mover turno ${shift.name}`} aria-describedby="shift-order-hint">
-                  <GripVertical size={18} stroke-width={1.75} />
-                </button>
-              )}
               <h3 class="sr-only" id={`shift-${shift.id}-title`}>Turno {shift.name}</h3>
               <div class="shift-id">
                 <ShiftChip shift={shift} />
@@ -363,10 +358,6 @@ const daysLabel = (weekdays: number[] | null) =>
     }
   </div>
   </section>
-  {isOwner && shifts.length > 1 && (
-    <p class="sr-only" id="shift-order-hint">Arrástralo o usa las flechas arriba y abajo para cambiar el orden de los turnos.</p>
-  )}
-  <p class="sr-only" aria-live="polite" data-order-status></p>
 
   <div data-region="calendar">
   <section class="week-section" aria-labelledby="week-title">
@@ -668,7 +659,9 @@ const daysLabel = (weekdays: number[] | null) =>
             submitLabel="Guardar"
             hidden={{ branchId: branch.id, id: shift?.id }}
           >
-            <FormInput form={`${id}-form`} name="name" label="Nombre" value={shift?.name} required maxlength={40} />
+            <p class="field-hint">
+              El nombre sale de la hora de inicio: Madrugada (desde las 00:00), Mañana (05:00), Tarde (12:00) o Noche (19:00). Si dos turnos caen en la misma franja, llevan su hora.
+            </p>
             <div class="field-row-2">
               <FormInput form={`${id}-form`} name="start" type="time" label="Empieza" value={shift?.start ?? "07:00"} required />
               <FormInput form={`${id}-form`} name="end" type="time" label="Termina" value={shift?.end ?? "14:00"} required />
@@ -711,35 +704,6 @@ const daysLabel = (weekdays: number[] | null) =>
   }
   </div>
 </Layout>
-
-<script>
-  import { actions } from "astro:actions";
-  import { toast } from "@/scripts/dialogs";
-  import { onRegions, refreshRegions } from "@/scripts/refresh";
-  import { sortable } from "@/scripts/sortable";
-
-  // La dueña ordena los turnos arrastrando el asa de cada tarjeta; el orden se guarda al soltar.
-  onRegions((root) => {
-    const list = root.querySelector<HTMLElement>("[data-shift-list]");
-    if (!list || list.dataset.sortable) return;
-    list.dataset.sortable = "true";
-    const status = document.querySelector<HTMLElement>("[data-order-status]")!;
-    sortable(list, {
-      item: "[data-shift-id]",
-      onDrop: async (card, changed) => {
-        if (!changed) return;
-        const cards = [...list.querySelectorAll<HTMLElement>("[data-shift-id]")];
-        const name = card.querySelector("h3")?.textContent ?? "Turno";
-        status.textContent = `${name}: posición ${cards.indexOf(card) + 1} de ${cards.length}.`;
-        const { error } = await actions.reorderShifts({ branchId: list.dataset.shiftList!, ids: cards.map((c) => c.dataset.shiftId!) });
-        if (error) {
-          toast("No se pudo guardar el orden de los turnos. Intenta de nuevo.", "error");
-          await refreshRegions(["shifts"]);
-        }
-      },
-    });
-  });
-</script>
 
 <style>
   .unpaid {
@@ -1116,44 +1080,6 @@ const daysLabel = (weekdays: number[] | null) =>
   /* El chip neutro es del tono de la tarjeta: sobre ella, el del panel para que se vea. */
   .shift .chip-neutral {
     background: var(--color-surface);
-  }
-
-  /* Asa para ordenar (solo la dueña, con dos turnos o más); sortable.ts mueve la tarjeta con transform. */
-  .drag {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    margin: 0 -0.5rem 0 -0.5rem;
-    padding: 0;
-    border: 0;
-    border-radius: 0.375rem;
-    background: none;
-    color: var(--color-text-muted);
-    cursor: grab;
-    touch-action: none;
-  }
-
-  .drag:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
-
-  @media (pointer: coarse) {
-    .drag {
-      width: 2.75rem;
-      height: 2.75rem;
-    }
-  }
-
-  .shift.dragging {
-    position: relative;
-    z-index: 2;
-    box-shadow: var(--shadow-md);
-  }
-
-  .shift.dragging .drag {
-    cursor: grabbing;
   }
 
   .hours {

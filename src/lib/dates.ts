@@ -168,6 +168,25 @@ export function parseTime(text: string): string | null {
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
 }
 
+/**
+ * El nombre de un turno sale de su hora de inicio (no se escribe): Madrugada (00:00–04:59), Mañana (05:00–11:59), Tarde
+ * (12:00–18:59) o Noche (19:00–23:59). Es la misma regla que private.shift_period en la base.
+ */
+export function shiftPeriod(start: string): "Madrugada" | "Mañana" | "Tarde" | "Noche" {
+  const hour = Number(start.slice(0, 2));
+  return hour < 5 ? "Madrugada" : hour < 12 ? "Mañana" : hour < 19 ? "Tarde" : "Noche";
+}
+
+/**
+ * Los nombres de los turnos de una sucursal, en el mismo orden que sus horas de inicio («HH:MM»). Si dos caen en la
+ * misma franja llevan la hora: «Mañana 07:00» y «Mañana 10:00». Igual que private.name_shifts en la base.
+ */
+export function shiftNames(starts: string[]): string[] {
+  const count = new Map<string, number>();
+  for (const s of starts) count.set(shiftPeriod(s), (count.get(shiftPeriod(s)) ?? 0) + 1);
+  return starts.map((s) => (count.get(shiftPeriod(s))! > 1 ? `${shiftPeriod(s)} ${s}` : shiftPeriod(s)));
+}
+
 /** Cómo se ven las horas en los campos de hora: «14:00» o «2:00 p. m.». Lo que se guarda es siempre «HH:MM». */
 export type TimeFormat = "24" | "12";
 
