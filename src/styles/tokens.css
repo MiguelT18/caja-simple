@@ -82,25 +82,25 @@
 	--font-bold: 700;
 
 	/*
-	 * Escala fluida: cada tamaño crece de forma lineal entre un viewport de 360px y uno de 1280px.
-	 * Los tamaños chicos tienen como piso su valor base (legibilidad; inputs nunca < 16px) y crecen 1px en pantallas grandes.
+	 * Escala fluida: cada tamaño crece de forma lineal entre un viewport de 360px y uno de 1600px (más grande en monitores).
+	 * Los tamaños chicos tienen como piso su valor base (legibilidad; inputs nunca < 16px) y crecen de 1,5 a 2px en pantallas grandes.
 	 * Los títulos y las cifras se reducen en móvil. Los interlineados no tienen unidad para escalar junto con el tamaño.
 	 */
-	--text-xs: clamp(0.75rem, 0.7255rem + 0.1087vw, 0.8125rem); /* 12 → 13px */
+	--text-xs: clamp(0.75rem, 0.7228rem + 0.1210vw, 0.84375rem); /* 12 → 13.5px */
 	--text-xs-lh: 1.33;
-	--text-sm: clamp(0.875rem, 0.8505rem + 0.1087vw, 0.9375rem); /* 14 → 15px */
+	--text-sm: clamp(0.875rem, 0.8387rem + 0.1613vw, 1rem); /* 14 → 16px */
 	--text-sm-lh: 1.43;
-	--text-base: clamp(1rem, 0.9755rem + 0.1087vw, 1.0625rem); /* 16 → 17px */
+	--text-base: clamp(1rem, 0.9637rem + 0.1613vw, 1.125rem); /* 16 → 18px */
 	--text-base-lh: 1.5;
-	--text-lg: clamp(1.0625rem, 1.038rem + 0.1087vw, 1.125rem); /* 17 → 18px */
+	--text-lg: clamp(1.0625rem, 1.0171rem + 0.2016vw, 1.21875rem); /* 17 → 19.5px */
 	--text-lg-lh: 1.55;
-	--text-xl: clamp(1.125rem, 1.0761rem + 0.2174vw, 1.25rem); /* 18 → 20px */
+	--text-xl: clamp(1.125rem, 1.0524rem + 0.3226vw, 1.375rem); /* 18 → 22px */
 	--text-xl-lh: 1.4;
-	--text-2xl: clamp(1.25rem, 1.1522rem + 0.4348vw, 1.5rem); /* 20 → 24px */
+	--text-2xl: clamp(1.25rem, 1.1411rem + 0.4839vw, 1.625rem); /* 20 → 26px */
 	--text-2xl-lh: 1.33;
-	--text-3xl: clamp(1.5rem, 1.3533rem + 0.6522vw, 1.875rem); /* 24 → 30px */
+	--text-3xl: clamp(1.5rem, 1.3548rem + 0.6452vw, 2rem); /* 24 → 32px */
 	--text-3xl-lh: 1.2;
-	--text-4xl: clamp(1.75rem, 1.5543rem + 0.8696vw, 2.25rem); /* 28 → 36px */
+	--text-4xl: clamp(1.75rem, 1.5323rem + 0.9677vw, 2.5rem); /* 28 → 40px */
 	--text-4xl-lh: 1.1;
 }
 
