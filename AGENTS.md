@@ -9,6 +9,7 @@ App web para llevar la caja de negocios pequeños con una o varias sucursales: v
 | `AGENTS.md` (este) | Siempre: mapa del código, comandos y convenciones. |
 | [`PRODUCT.md`](PRODUCT.md) | Antes de decidir qué construir o cómo redactar: usuarios, propósito, voz, principios. |
 | [`DESIGN.md`](DESIGN.md) | Antes de tocar UI: tokens, color, tipografía, íconos, navegación y el mundo de las páginas de acceso. |
+| «SEO y Web Vitals» (abajo, en este archivo) | Siempre que toques algo que se ve o se carga en el navegador, sobre todo en las páginas públicas. |
 | [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md) | Antes de tocar `src/data/` o `/app/*`: persona → negocios → sucursales → inventario, roles y rutas. |
 | [`docs/planes-de-suscripcion.md`](docs/planes-de-suscripcion.md) | Si tocas precios, planes o sus límites (`src/data/plans.ts`, migración `plan_limits`). |
 | [`docs/plan-mvp.md`](docs/plan-mvp.md) | Antes de elegir qué construir: pendientes hacia el MVP, por prioridad. |
@@ -143,6 +144,45 @@ Fuera de `src/`: `scripts/release/` (notas de la versión actual para el aviso; 
 - **Componentes propios, no nativos:** donde exista un componente de la casa, úsalo en vez del control nativo. Listas para elegir: `SelectMenu` (con `scope` para acotar opciones según otro campo, `allowCustom` para aceptar lo escrito y `select:options` para opciones que cambian en el navegador; nunca `<select>` ni `<datalist>`; `FormInput options` ya lo usa). Campos: `FormInput`. Diálogos: `Modal`/`AppDialog`. Fechas: `DatePicker` (un día) y `DateRangePicker` (rango); nunca `type="date"`. Horas: `TimeInput` (`.astro` y `.tsx`; `FormInput type="time"` ya lo usa); nunca `type="time"`. Casillas y opciones: el `<input type="checkbox|radio">` real ya se dibuja con los tokens (`app.css`, capa base); con etiqueta, `Checkbox`. En islas React, los de `src/components/ui/`. Si no hay uno, créalo como componente reutilizable antes de usar el nativo. Funciona también en filas clonadas de un `<template>`: cambia `__i__` en `id`, `for` y `aria-*`, como hace Invitar en `empleados.astro`.
 - **Formularios de /app:** en páginas Astro, `<form data-action="nombreDeLaAccion">` con `FormInput` y `Modal` (`src/components/app/`); en islas React, `actions.x()` directo.
 - **Después de guardar, sin recargar:** marca con `data-region="nombre"` cada bloque de la página que muestra datos que cambian (totales, tablas, la isla, `PageHeader live`). `action-forms.ts` y las islas llaman a `refreshRegions()` (`src/scripts/refresh.ts`), que vuelve a pedir la página y cambia solo esas regiones; las islas conservan su estado y reciben los props nuevos. Un script que se ata a elementos al cargar usa `onRegions(init)`. `data-reload` (o `reload` en `Modal`) recarga entera: solo cuando cambia el Sidebar o la sesión.
+
+## SEO y Web Vitals (siempre)
+
+Toda tarea que toque una página, un layout, un componente visible, estilos, fuentes, imágenes o scripts de cliente cuida el SEO y las Core Web Vitals. La meta es el umbral «Bueno» de Google en el percentil 75, en móvil: **LCP ≤ 2,5 s**, **INP ≤ 200 ms** y **CLS ≤ 0,1**. En Lighthouse móvil: **Rendimiento ≥ 90** y **SEO, Accesibilidad y Buenas prácticas = 100** en las páginas públicas. Un cambio nunca empeora estas cifras sin decirlo y explicar por qué.
+
+- **Qué se indexa:**
+  - Las páginas públicas (`/`, `/planes`, `/privacidad`, `/terminos`) se indexan.
+  - `/app/*`, `/auth/*`, `/api/*`, `/pantalla` y `/r/*` llevan `noindex` y quedan fuera del sitemap.
+  - Una página pública nueva se agrega al sitemap y a los enlaces del pie.
+- **Metadatos:**
+  - Cada página pública tiene su propio `title` (≤ 60 caracteres, con la intención de búsqueda primero y «· Caja Simple» al final) y su `description` (120–155 caracteres), vía `SiteLayout`.
+  - Lleva canonical absoluto, Open Graph (`og:title`, `og:description`, `og:url`, `og:image` 1200×630) y `twitter:card`. Todo sale de `BaseHead.astro`: no se escriben `<meta>` sueltos en las páginas.
+- **Estructura:**
+  - Un solo `<h1>` por página. Los encabezados van en orden (h2 → h3), sin saltar niveles para lograr un estilo.
+  - Usa HTML semántico (`header`, `main`, `nav`, `section` con `aria-labelledby`, `footer`).
+  - Los enlaces llevan texto que dice adónde van, nunca «clic aquí».
+  - El texto importante para buscar se renderiza en el servidor, nunca solo con JS.
+- **Datos estructurados:** JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`, `FAQPage`) solo con datos verdaderos y los mismos que se ven en la página. Nunca calificaciones, reseñas ni cifras inventadas (ver «Datos falsos»).
+- **LCP:**
+  - Lo que se ve primero (título del hero y CTA) es HTML del servidor que no espera JS, fuentes ni datos lentos.
+  - Una imagen grande arriba usa `<Image>` / `<Picture>` de `astro:assets` (AVIF/WebP, `width` y `height`), con `loading="eager"` y `fetchpriority="high"` solo en esa. Las demás van `lazy`.
+  - En las páginas públicas no hay consultas lentas que bloqueen el render. Lo que depende de la base o de la sesión se cachea, o se resuelve después sin mover lo de arriba.
+- **CLS:**
+  - Toda imagen, iframe, video o embed tiene dimensiones o `aspect-ratio`.
+  - Todo lo que aparece después (barra de promo, avisos, esqueletos, contadores) tiene su espacio reservado.
+  - Nunca se inserta contenido encima de lo ya pintado.
+  - Las animaciones usan solo `transform` y `opacity`, nunca `width`, `height`, `top` o `margin`.
+- **INP:**
+  - JS mínimo en las páginas públicas.
+  - Islas solo si hacen falta, con `client:visible` o `client:idle` antes que `client:load`.
+  - Los handlers hacen poco y ceden el hilo: el trabajo pesado va a `requestIdleCallback` / `scheduler.yield()` o a después de pintar.
+  - Los listeners de scroll y toque son `passive`.
+  - Nada de leer y escribir el layout en bucle.
+- **Fuentes:** locales con `@fontsource` (nunca de un CDN externo), solo los pesos y subconjuntos que se usan, `font-display: swap` y `preload` solo de la que pinta arriba.
+- **Terceros:** no se agregan scripts de terceros (analítica, chat, píxeles) sin pedirlo. Si se pide uno, va `defer`, `async` o después de la interacción.
+- **Peso:** todo recurso nuevo de las páginas públicas (imagen, librería, fuente) justifica su tamaño. Revisa el peso del bundle tras `pnpm build`.
+- **Cómo se verifica:**
+  - Al cambiar una página pública, corre Lighthouse en modo móvil sobre esa página: en local, con `pnpm astro dev` solo como referencia de SEO y CLS; las cifras de rendimiento valen en el deploy de vista previa.
+  - Al terminar, informa las cifras de antes y después (LCP, CLS, INP o TBT, y las puntuaciones). Si alguna empeora o no llega a la meta, dilo.
 
 ## Herramientas
 
