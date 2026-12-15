@@ -62,10 +62,17 @@ const info = !error ? Astro.url.searchParams.get("aviso") : null;
 </script>
 
 <style>
+  /* Pizarra y formulario son una sola composición de hasta 78rem, centrada: en pantallas anchas la pared sobra a
+     los lados, no entre los dos. En pantallas altas, la fila se centra en vertical. */
   body {
+    --auth-max: 78rem;
+    --auth-side: max(0px, (100vw - var(--auth-max)) / 2);
+
     display: grid;
-    grid-template-columns: minmax(22rem, 37.5rem) 1fr;
+    grid-template-columns: minmax(22rem, 37.5rem) minmax(0, 1fr);
+    align-content: center;
     min-height: 100dvh;
+    padding-inline: var(--auth-side);
   }
 
   /* Formulario */
@@ -79,8 +86,10 @@ const info = !error ? Astro.url.searchParams.get("aviso") : null;
   /* Fijo en la esquina superior derecha: siempre a mano, también si el formulario hace scroll. */
   .auth-main .auth-theme {
     position: fixed;
-    top: 1.25rem;
-    right: 1.25rem;
+    /* En la esquina de la composición, no de la ventana: a la altura del borde de arriba de la pizarra, que en
+       pantallas altas queda centrada (60rem de pizarra + 0.625rem de repisa, ver Board.astro). */
+    top: max(1.25rem, (100dvh - 60.625rem) / 2);
+    right: calc(var(--auth-side) + 1.25rem);
     z-index: 10;
     border: 1px solid var(--color-border);
     background: var(--color-surface);
@@ -188,6 +197,8 @@ const info = !error ? Astro.url.searchParams.get("aviso") : null;
     body {
       grid-template-columns: 1fr;
       grid-template-rows: auto 1fr;
+      align-content: normal;
+      padding-inline: 0;
     }
 
     .auth-main {
