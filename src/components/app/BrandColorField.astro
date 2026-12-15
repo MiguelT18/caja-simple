@@ -1,7 +1,8 @@
 ---
-// «Color del negocio»: una muestra por color de la paleta (src/data/brand.ts), con su nombre escrito. Al elegir, la
-// página y la miniatura (BrandPreview) toman el color en vivo para verlo antes de guardar; con un color ya guardado se
-// puede volver a él. Con un logo recién elegido en el mismo formulario (PhotoField name="image"), sugiere el color más
+// «Color del negocio»: una muestra por color de la paleta (src/data/brand.ts), con su nombre escrito. Al elegir, el
+// color se ve en vivo antes de guardar. Con un color guardado (Configuración, dentro del negocio) lo toma toda la
+// página y se puede volver a él. Al crear un negocio (sin color guardado) la página sigue con el índigo de Caja Simple:
+// el color lo toman solo la miniatura (BrandPreview) y lo marcado con `data-brand-scope` (p. ej. «Así se verá»). Con un logo recién elegido en el mismo formulario (PhotoField name="image"), sugiere el color más
 // parecido; nunca lo cambia solo.
 import { Check, Sparkles, Undo2 } from "@lucide/astro";
 import BrandPreview from "./BrandPreview.astro";
@@ -23,7 +24,9 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
 
 <fieldset class="brand-field" data-brand-field data-form={form} data-styles={styles} data-labels={labels} data-saved={saved}>
   <legend class="field-label">Color del negocio</legend>
-  <p class="field-hint" id={`${form}-color-hint`}>El acento de tu negocio en la app: botones, menú y encabezados. Lo ves en vivo al elegirlo.</p>
+  <p class="field-hint" id={`${form}-color-hint`}>
+    El acento de tu negocio en la app: botones, menú y encabezados. {saved ? "Lo ves en vivo al elegirlo." : "Lo ves en la vista previa al elegirlo."}
+  </p>
   <p class="suggestion" data-suggestion hidden aria-live="polite">
     <Sparkles size={16} stroke-width={1.75} />
     <span>De tu logo: <strong data-suggestion-name></strong>.</span>
@@ -64,15 +67,24 @@ const labels = JSON.stringify(Object.fromEntries(brandColors.map((c) => [c.key, 
       const labels: Record<string, string> = JSON.parse(field.dataset.labels!);
       const radios = [...field.querySelectorAll<HTMLInputElement>('input[name="color"]')];
 
-      // Vista previa: el acento de toda la página. Si no se guarda, al recargar vuelve el de antes.
-      const apply = (key: string) => {
-        for (const decl of styles[key].split("; ")) {
-          const at = decl.indexOf(":");
-          document.body.style.setProperty(decl.slice(0, at).trim(), decl.slice(at + 1).trim());
-        }
-      };
       const undo = field.querySelector<HTMLButtonElement>("[data-undo]")!;
       const saved = field.dataset.saved;
+      // Vista previa. Con un color guardado (dentro del negocio), el acento de toda la página; si no se guarda, al
+      // recargar vuelve el de antes. Al crear un negocio, solo las vistas previas: la página sigue en índigo.
+      const targets = (): HTMLElement[] =>
+        saved
+          ? [document.body]
+          : [...field.querySelectorAll<HTMLElement>("[data-brand-preview]"), ...document.querySelectorAll<HTMLElement>("[data-brand-scope]")];
+      const apply = (key: string) => {
+        for (const target of targets()) {
+          for (const decl of styles[key].split("; ")) {
+            const at = decl.indexOf(":");
+            target.style.setProperty(decl.slice(0, at).trim(), decl.slice(at + 1).trim());
+          }
+        }
+      };
+      // Al crear, las vistas previas parten del color marcado (ámbar), no del índigo que heredan de la página.
+      if (!saved) apply(radios.find((r) => r.checked)?.value ?? "ambar");
       field.addEventListener("change", (event) => {
         const radio = event.target as HTMLInputElement;
         if (radio.name === "color") {

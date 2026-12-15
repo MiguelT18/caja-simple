@@ -1,6 +1,7 @@
 ---
 // Miniatura de la app con el color elegido, para juzgarlo antes de guardar. No tiene nada propio de color: hereda las
-// variables de <body> (BrandColorField las cambia en vivo) y el conmutador solo fija `color-scheme`, así light-dark()
+// variables de color de <body> (en Configuración) o las recibe en su propio `[data-brand-preview]` (al crear un
+// negocio); BrandColorField las cambia en vivo. El conmutador solo fija `color-scheme`, así light-dark()
 // pinta el tema pedido. La miniatura es decorativa; los datos son de ejemplo.
 import { Play, Receipt, Store, Wallet } from "@lucide/astro";
 
