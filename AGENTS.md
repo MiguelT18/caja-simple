@@ -32,7 +32,7 @@ Supabase: **se desarrolla y se prueba contra la base local** (Docker); la de pro
 ```sh
 pnpm db:start        # levanta Supabase local (la primera vez baja las imágenes). Studio: http://127.0.0.1:44323 · correos: :44324
 pnpm db:status       # URL y claves locales: van en .env.development.local (ver .env.example)
-pnpm db:reset        # base local desde cero: todas las migraciones + supabase/seed.sql (cuentas *@ejemplo.test, clave ejemplo123)
+pnpm db:reset        # base local desde cero: todas las migraciones + supabase/seed.sql (cuentas *@ejemplo.test, clave ejemplo123); al final reinicia PostgREST y Kong: si quedan los de antes, las consultas tardan o fallan con «An unexpected error occurred»
 pnpm db:types        # tipos desde la base local → src/lib/database.types.ts
 pnpm db:stop
 pnpm fn:ideas        # Edge Functions en local (el edge runtime está apagado): ideas, send-push, send-invite, whatsapp. Siempre junto con `astro dev`, en otro proceso en segundo plano (`astro dev` no lo arranca). Después de `db:start` o `db:stop`, vuelve a levantarlo. Necesita GROQ_API_KEY en .env.functions.local

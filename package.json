@@ -16,7 +16,7 @@
     "db:stop": "pnpm dlx supabase@3.0.0 stop",
     "redis:start": "docker compose -f compose.redis.yml up -d",
     "redis:stop": "docker compose -f compose.redis.yml stop",
-    "db:reset": "pnpm dlx supabase@3.0.0 db reset",
+    "db:reset": "pnpm dlx supabase@3.0.0 db reset && docker restart supabase_rest_caja-simple supabase_kong_caja-simple",
     "db:status": "pnpm dlx supabase@3.0.0 status",
     "fn:ideas": "pnpm dlx supabase@3.0.0 functions serve ideas --env-file .env.functions.local",
     "db:types": "pnpm dlx supabase@3.0.0 gen types typescript --local --schema public > src/lib/database.types.ts"
