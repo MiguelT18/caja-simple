@@ -63,8 +63,8 @@ const hasActions = Astro.slots.has("default");
     grid-template-columns: minmax(0, 1fr);
     align-items: end;
     gap: 1.25rem 1.5rem;
-    margin: 0 calc(-1 * var(--main-pad)) 1.75rem;
-    padding: clamp(2.5rem, 6vw, 4.5rem) var(--main-pad) 1.5rem;
+    margin: 0 calc(-1 * var(--bleed)) 1.75rem;
+    padding: clamp(2.5rem, 6vw, 4.5rem) var(--bleed) 1.5rem;
     background: linear-gradient(
       180deg,
       color-mix(in oklab, var(--tint) 40%, var(--color-surface)) 0%,

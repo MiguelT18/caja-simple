@@ -2199,9 +2199,11 @@ const colorOf = (categoryId?: string) => {
   }
 
   /* Vista de tabla: una fila por producto (miniatura, nombre, stock y precio); el + y el stepper, a la derecha. */
+  /* En pantallas anchas, las filas van en dos o tres columnas: una sola fila de punta a punta deja el nombre lejos del
+     precio y del botón. */
   .product-grid[data-view="table"] {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+    gap: 0 1.5rem;
   }
 
   [data-view="table"] .product {

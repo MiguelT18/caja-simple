@@ -284,6 +284,8 @@ const joinId = (b: DirectoryBusiness) => `join-${b.id}`;
   .search-bar {
     display: flex;
     align-items: stretch;
+    /* En pantallas anchas no cruza toda la página: lo que se escribe es corto. */
+    max-width: 48rem;
     min-height: 4rem;
     margin-top: 0.5rem;
     border: 1px solid var(--color-input-border);

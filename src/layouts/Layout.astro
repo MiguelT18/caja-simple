@@ -13,14 +13,17 @@ import ConnectionBar from '../components/app/ConnectionBar.astro';
 import type { Branch } from '../data/types';
 import { currentUser, timeFormatOf, type Membership, type ShiftBarData } from '../data/queries';
 import { brandStyle } from '../data/brand';
+import { pageWidth, type PageWidth } from '../lib/page-width';
 
 interface Props {
 	title: string;
 	/** Negocio (y sucursal) de la página; se omite en «Tus negocios». `shift` muestra la barra del turno. */
 	context?: { membership: Membership; branch?: Branch; shift?: ShiftBarData };
+	/** Ancho máximo del contenido; por defecto, el de la ruta (src/lib/page-width.ts). */
+	width?: PageWidth;
 }
 
-const { title, context } = Astro.props;
+const { title, context, width = pageWidth(Astro.url.pathname) } = Astro.props;
 // Ancho del menú lateral y si está oculto (SidebarResizer): en <html>, así llega pintado y sin parpadeo.
 const menuW = menuWidth(Astro.cookies.get(MENU_WIDTH_COOKIE)?.value);
 const menuHidden = Astro.cookies.get(MENU_HIDDEN_COOKIE)?.value === '1';
@@ -44,7 +47,14 @@ const menuHidden = Astro.cookies.get(MENU_HIDDEN_COOKIE)?.value === '1';
 		<SidebarResizer width={menuW} />
 		<!-- data-rendered-at: sin red, la barra de conexión dice de cuándo es la copia que se ve. -->
 		<main id="main" tabindex="-1" data-rendered-at={new Date().toISOString()}>
-			<slot />
+			<!-- La columna de la página: centrada y con un ancho máximo según la ruta (DESIGN.md › Ancho de las páginas).
+			     El esqueleto de navegación cambia lo de adentro y su data-width (scripts/nav-skeleton.ts). -->
+			<!-- .page-frame mide el ancho útil de main sin su barra de desplazamiento (main mismo la incluiría en 100cqw). -->
+			<div class="page-frame">
+				<div class="page" data-page data-width={width}>
+					<slot />
+				</div>
+			</div>
 		</main>
 		{context?.shift && <ShiftBar data={context.shift} />}
 		<PageSkeleton />
@@ -125,6 +135,46 @@ const menuHidden = Astro.cookies.get(MENU_HIDDEN_COOKIE)?.value === '1';
 		border-radius: var(--radius-panel);
 		background: var(--color-surface);
 		scrollbar-width: thin;
+	}
+
+	/* Columna de la página: en pantallas grandes el contenido no se estira; queda centrado con un ancho máximo por tipo
+	   de página. Lo que llega de borde a borde del panel (encabezado, barras sticky) usa --bleed: el margen de main más
+	   el aire a cada lado de la columna. Se registra para que se calcule aquí (cqw de .page-frame) y baje en px a los hijos,
+	   aunque estén dentro de otro contenedor. */
+	@property --bleed {
+		syntax: '<length>';
+		inherits: true;
+		initial-value: 0px;
+	}
+
+	.page {
+		--page-max: 84rem;
+		max-width: var(--page-max);
+		margin-inline: auto;
+		--bleed: var(--main-pad);
+	}
+
+	.page[data-width='narrow'] {
+		--page-max: 68rem;
+	}
+
+	.page[data-width='wide'] {
+		--page-max: 104rem;
+	}
+
+	.page[data-width='full'] {
+		/* Sin tope: un largo y no 100%, para que --bleed (un <length>) se pueda calcular. */
+		--page-max: 999rem;
+	}
+
+	@media (min-width: 769px) {
+		.page-frame {
+			container-type: inline-size;
+		}
+
+		.page {
+			--bleed: calc((100cqw - min(100cqw, var(--page-max))) / 2 + var(--main-pad));
+		}
 	}
 
 	/* Escala un poco más compacta en escritorio (1rem = 15px) y controles más bajos con mouse;

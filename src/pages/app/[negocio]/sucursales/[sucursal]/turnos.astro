@@ -731,6 +731,11 @@ const daysLabel = (weekdays: number[] | null) =>
     margin: 0;
   }
 
+  /* La ayuda de cada sección se lee en una línea cómoda, aunque la página sea ancha. */
+  .section-head p {
+    max-width: 65ch;
+  }
+
   .today .section-head {
     margin-top: 0.5rem;
   }

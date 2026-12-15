@@ -130,6 +130,13 @@ El mundo de la app es el de un reproductor de música con la marca de Caja Simpl
 - **Shell** (`Layout.astro`): `<body>` es una grilla de `18.5rem | 1fr` a toda la altura (`100dvh`) sobre `--color-bg`, con `0.5rem` de separación y de margen. A la izquierda la navegación; a la derecha `<main>`, un panel `--color-surface` con `--radius-panel` (8px) y su propio scroll. En una sucursal se suma abajo, a todo el ancho, la barra del turno.
 - **Sin bordes ni sombras en los paneles:** se separan por el tono del suelo. Las sombras quedan para lo que flota: popovers, modales, la barra del turno en móvil y el arte de tarjetas y portadas.
 - **Móvil (≤768px):** desaparece el suelo; todo queda sobre `--color-surface`, la navegación pasa a barra superior fija y la barra del turno a mini-reproductor fijo abajo.
+- **Ancho de las páginas:** en pantallas grandes el contenido no se estira. Dentro de `<main>` va la columna `.page` (`data-page`), centrada y con un ancho máximo según la ruta: `pageWidth()` de `src/lib/page-width.ts` (la usan `Layout.astro` y el esqueleto de navegación; `Layout` acepta `width` para un caso especial).
+  - `narrow` (68rem): formularios y listas cortas (Tu cuenta, Configuración, Ayuda, Novedades, Equipo, Hoy, Pedidos, Cobro, Mesas › Configurar).
+  - `default` (84rem): resúmenes y datos (resúmenes, Ventas, Gastos, Reportes, Turnos, Por pagar, Equipo del negocio, Planes, el editor de producto, la cuenta de una mesa).
+  - `wide` (104rem): galerías de tarjetas (Tus negocios, Buscar, Catálogo, Inventario, Sucursales, Promociones).
+  - `full` (sin tope): superficies de trabajo que ganan con el ancho (Vender y el salón de Mesas); lo que adentro se estiraría va en columnas (`auto-fill`).
+  - Lo que llega de borde a borde del panel (el degradado de `PageHeader`, el esqueleto, barras sticky) usa `var(--bleed)`, nunca `--main-pad`: es el margen de `main` más el aire a cada lado de la columna, y como padding alinea el texto con ella. En móvil vale lo mismo que `--main-pad`.
+  - Una página nueva se agrega a `pageWidth()` (y a su test). Los párrafos de ayuda largos llevan `max-width: 65ch`.
 
 ## Navegación
 

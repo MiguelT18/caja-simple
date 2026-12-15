@@ -94,7 +94,7 @@ src/
 │   ├── navigation.ts # enlaces del Sidebar según rol (agrega aquí las rutas nuevas de /app)
 │   ├── types.ts      # tipos de dominio (Business, Branch, Product…)
 │   └── plans.ts      # planes, precios en US$ y la cuenta a Bs (bsTotal)
-├── lib/              # csv.ts (importar productos), supabase.ts (cliente de servidor), cache.ts (Redis de Upstash; opcional), mail.ts (correos para el equipo vía Resend; opcional), database.types.ts (generado), auth.ts, format.ts (dinero y texto), dates.ts (hora de Bolivia)
+├── lib/              # page-width.ts (ancho máximo de cada página de /app: DESIGN.md › Estructura), csv.ts (importar productos), supabase.ts (cliente de servidor), cache.ts (Redis de Upstash; opcional), mail.ts (correos para el equipo vía Resend; opcional), database.types.ts (generado), auth.ts, format.ts (dinero y texto), dates.ts (hora de Bolivia)
 ├── scripts/          # JS del navegador: auth-form.ts (validación y envío), action-forms.ts (formularios → Actions), sale-queue.ts (ventas sin conexión), nav-skeleton.ts (esqueleto al navegar en /app), auth-board.ts
 └── styles/
     ├── tokens.css    # todos los valores de diseño; colores con light-dark()

@@ -371,7 +371,8 @@ const rateText = (c: (typeof charges)[number]) =>
   /* Tarjetas de plan (PlanCard): cada plan con su color; la elegida, con el anillo de su color. */
   .plan-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    /* auto-fill y no auto-fit: en pantallas anchas sobran columnas vacías en vez de estirar las tres tarjetas. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
     gap: 1rem;
   }
 

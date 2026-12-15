@@ -790,7 +790,7 @@ export default function ProductEditor({
           mano en el celular) y, al final, en su lugar. El margen negativo de abajo se come el padding de <main>
           (3rem; 2rem a ≤768px) para que quede al ras del borde; en escritorio <main> es el que desplaza y sticky
           respeta su padding, así que bottom también lo descuenta. Borrar va aparte, a la izquierda. */}
-      <div className="sticky bottom-0 z-10 min-[769px]:-bottom-12 -mx-[var(--main-pad)] -mb-12 flex min-w-0 items-center gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-[var(--main-pad)] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-[769px]:-mb-8">
+      <div className="sticky bottom-0 z-10 min-[769px]:-bottom-12 -mx-[var(--bleed)] -mb-12 flex min-w-0 items-center gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-[var(--bleed)] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-[769px]:-mb-8">
         {product && (
           <Button type="button" variant="ghost" className="h-11 text-destructive hover:text-destructive max-sm:w-11 max-sm:px-0" onClick={remove}>
             <Trash2 strokeWidth={1.75} aria-hidden="true" />
