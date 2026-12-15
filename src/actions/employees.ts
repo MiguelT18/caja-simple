@@ -160,7 +160,8 @@ export const employees = {
     accept: "form",
     input: z.object({
       businessId: uuid,
-      branchId: z.union([uuid, z.literal("")]).optional().transform((v) => v || undefined),
+      // nullish: sin el campo (negocio de una sola sucursal) o con «La que necesiten» (""), Astro manda null.
+      branchId: z.union([uuid, z.literal("")]).nullish().transform((v) => v || undefined),
       message: z.string().trim().max(300, "Usa 300 caracteres o menos").nullish().transform((v) => v || undefined),
     }),
     handler: async ({ businessId, branchId, message }, context) => {

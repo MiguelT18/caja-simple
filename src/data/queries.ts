@@ -12,7 +12,7 @@ export { currentQuote, founderPromo, ownedBusinesses, type FounderPromo, payment
 export { affiliateSummary, commissionsByPeriod, type Commission } from "./affiliate"; // programa de afiliados
 export { branchOvertime, OVERTIME_STATUSES, type Overtime } from "./overtime"; // horas extra de la sucursal
 export { pendingOrders, type PendingOrder } from "./orders"; // pedidos pendientes: encargos y envíos
-export { DIRECTORY_PAGE_SIZE, joinRequests, searchBusinesses, type DirectoryBusiness, type JoinRequest } from "./directory"; // Buscar y pedidos para unirse
+export { DIRECTORY_PAGE_SIZE, directoryBusiness, joinRequests, searchBusinesses, type DirectoryBusiness, type DirectoryProfile, type JoinRequest } from "./directory"; // Buscar y pedidos para unirse
 export { aiIdeas, businessStats, statsPeriods, statsRange, type AiIdea, type BusinessStats } from "./stats"; // estadísticas del Resumen
 export { daysSince, hourSpan, peakHour, trend, weekdayName, weekdayRange } from "./insights";
 export { today } from "@/lib/dates";

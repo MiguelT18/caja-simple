@@ -1,0 +1,135 @@
+---
+// Qué puede hacer la persona con un negocio de Buscar: pedir unirse, ver que ya lo pidió, entrar si ya es suyo o de su
+// equipo, o saber que no recibe pedidos (sin lugar en su equipo; no se dice el plan). Lo usan la tarjeta y la ficha.
+import { ArrowRight, BadgeCheck, Crown, Hourglass, Mail, UserPlus, UserX } from "@lucide/astro";
+import FormInput from "@/components/app/FormInput.astro";
+import Modal from "@/components/app/Modal.astro";
+import { myBusinesses, type DirectoryBusiness } from "@/data/queries";
+
+interface Props {
+  business: Pick<DirectoryBusiness, "id" | "name" | "relation" | "acceptsRequests">;
+  branches: { id: string; name: string }[];
+}
+
+const { business: b, branches } = Astro.props;
+const joinId = `join-${b.id}`;
+const canJoin = b.relation === null && b.acceptsRequests;
+const slug = myBusinesses(Astro.locals).find((m) => m.business.id === b.id)?.business.slug;
+---
+
+<div class="join-action">
+  {
+    canJoin && (
+      <button type="button" class="btn btn-primary" data-open-dialog={joinId} aria-label={`Pedir unirme a ${b.name}`}>
+        <UserPlus size={18} stroke-width={1.75} aria-hidden="true" />
+        Pedir unirme
+      </button>
+    )
+  }
+  {
+    b.relation === null && !b.acceptsRequests && (
+      <p class="status muted">
+        <UserX size={16} stroke-width={1.75} aria-hidden="true" />
+        No recibe pedidos por ahora
+      </p>
+    )
+  }
+  {
+    b.relation === "pendiente" && (
+      <p class="status">
+        <Hourglass size={16} stroke-width={1.75} aria-hidden="true" />
+        Pedido enviado · esperando respuesta
+      </p>
+    )
+  }
+  {
+    b.relation === "invitado" && (
+      <p class="status">
+        <Mail size={16} stroke-width={1.75} aria-hidden="true" />
+        Te invitaron: revisa tus avisos.
+      </p>
+    )
+  }
+  {
+    (b.relation === "dueño" || b.relation === "equipo") && (
+      <>
+        <p class="status">
+          {b.relation === "dueño" ? <Crown size={16} stroke-width={1.75} aria-hidden="true" /> : <BadgeCheck size={16} stroke-width={1.75} aria-hidden="true" />}
+          {b.relation === "dueño" ? "Es tu negocio" : "Ya trabajas aquí"}
+        </p>
+        {slug && (
+          <a class="btn btn-secondary" href={`/app/${slug}`} aria-label={`Entrar a ${b.name}`}>
+            Entrar
+            <ArrowRight size={16} stroke-width={1.75} aria-hidden="true" />
+          </a>
+        )}
+      </>
+    )
+  }
+  {
+    canJoin && (
+      <Modal
+        id={joinId}
+        title={`Pedir unirme a ${b.name}`}
+        description="Le llega un aviso a quien lo administra. Si acepta, elige tu sucursal, tu turno y tu puesto, y entras al equipo."
+        action="requestJoin"
+        submitLabel="Enviar pedido"
+        success="Pedido enviado. Te avisamos cuando respondan."
+        hidden={{ businessId: b.id }}
+      >
+        {branches.length > 1 && (
+          <FormInput
+            form={`${joinId}-form`}
+            name="branchId"
+            label="Sucursal"
+            hint="Opcional. Quien administra decide al aceptar."
+            options={[{ value: "", label: "La que necesiten" }, ...branches.map((br) => ({ value: br.id, label: br.name }))]}
+          />
+        )}
+        <FormInput
+          form={`${joinId}-form`}
+          name="message"
+          label="Mensaje"
+          rows={3}
+          maxlength={300}
+          placeholder="Ej.: Hola, trabajo en caja hace 2 años y puedo en el turno de la tarde."
+          hint="Opcional. Cuéntales quién eres y en qué puedes ayudar."
+        />
+      </Modal>
+    )
+  }
+</div>
+
+<style>
+  .join-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .join-action > .btn-primary {
+    flex: 1;
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0;
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+  }
+
+  .status.muted {
+    color: var(--color-text-muted);
+    font-weight: var(--font-medium);
+  }
+
+  .status :global(svg) {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+  }
+</style>

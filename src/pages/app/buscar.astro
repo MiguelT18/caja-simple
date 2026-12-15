@@ -1,12 +1,11 @@
 ---
-import { ArrowLeft, ArrowRight, BadgeCheck, Crown, Hourglass, LayoutGrid, Mail, MapPin, Search, SearchX, Shirt, Store, UserPlus, UtensilsCrossed, X } from "@lucide/astro";
+import { ArrowLeft, ArrowRight, LayoutGrid, MapPin, Search, SearchX, Shirt, Store, UtensilsCrossed, X } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
-import FormInput from "@/components/app/FormInput.astro";
-import Modal from "@/components/app/Modal.astro";
+import JoinAction from "@/components/app/JoinAction.astro";
 import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
 import { businessKinds } from "@/data/kinds";
-import { DIRECTORY_PAGE_SIZE, myBusinesses, searchBusinesses, type DirectoryBusiness } from "@/data/queries";
+import { DIRECTORY_PAGE_SIZE, searchBusinesses } from "@/data/queries";
 import type { BusinessKind } from "@/data/types";
 import { plural } from "@/lib/format";
 
@@ -29,8 +28,6 @@ const context = [q && `Para «${q}»`, kind && kindLabel(kind)].filter(Boolean).
 // Las primeras sucursales bastan para ubicar el negocio; el resto, contado.
 const SHOWN_BRANCHES = 3;
 
-// Para «Entrar» en los negocios donde ya está la persona.
-const mine = new Map(myBusinesses(Astro.locals).map((m) => [m.business.id, m.business.slug]));
 const pageHref = (n: number) => {
   const next = new URLSearchParams();
   if (q) next.set("q", q);
@@ -46,7 +43,6 @@ const monogram = (name: string) =>
     .map((w) => w[0] ?? "")
     .join("")
     .toUpperCase();
-const joinId = (b: DirectoryBusiness) => `join-${b.id}`;
 ---
 
 <Layout title="Buscar negocios">
@@ -118,7 +114,10 @@ const joinId = (b: DirectoryBusiness) => `join-${b.id}`;
                     <span class="logo-initials">{monogram(b.name)}</span>
                   </span>
                   <div class="result-name">
-                    <h3>{b.name}</h3>
+                    {/* El enlace cubre toda la tarjeta (::after); el botón de la acción queda encima. */}
+                    <h3>
+                      <a class="result-link" href={`/app/buscar/${b.slug}`}>{b.name}</a>
+                    </h3>
                     <span class="kind-chip">
                       <KindIcon size={14} stroke-width={1.75} aria-hidden="true" />
                       {kindLabel(b.kind)}
@@ -144,69 +143,8 @@ const joinId = (b: DirectoryBusiness) => `join-${b.id}`;
                   </div>
                 )}
                 <div class="result-action">
-                  {b.relation === null && (
-                    <button type="button" class="btn btn-primary" data-open-dialog={joinId(b)} aria-label={`Pedir unirme a ${b.name}`}>
-                      <UserPlus size={18} stroke-width={1.75} aria-hidden="true" />
-                      Pedir unirme
-                    </button>
-                  )}
-                  {b.relation === "pendiente" && (
-                    <p class="status">
-                      <Hourglass size={16} stroke-width={1.75} aria-hidden="true" />
-                      Pedido enviado · esperando respuesta
-                    </p>
-                  )}
-                  {b.relation === "invitado" && (
-                    <p class="status">
-                      <Mail size={16} stroke-width={1.75} aria-hidden="true" />
-                      Te invitaron: revisa tus avisos.
-                    </p>
-                  )}
-                  {(b.relation === "dueño" || b.relation === "equipo") && (
-                    <>
-                      <p class="status">
-                        {b.relation === "dueño" ? <Crown size={16} stroke-width={1.75} aria-hidden="true" /> : <BadgeCheck size={16} stroke-width={1.75} aria-hidden="true" />}
-                        {b.relation === "dueño" ? "Es tu negocio" : "Ya trabajas aquí"}
-                      </p>
-                      {mine.has(b.id) && (
-                        <a class="btn btn-secondary" href={`/app/${mine.get(b.id)}`} aria-label={`Entrar a ${b.name}`}>
-                          Entrar
-                          <ArrowRight size={16} stroke-width={1.75} aria-hidden="true" />
-                        </a>
-                      )}
-                    </>
-                  )}
+                  <JoinAction business={b} branches={b.branches} />
                 </div>
-                {b.relation === null && (
-                  <Modal
-                    id={joinId(b)}
-                    title={`Pedir unirme a ${b.name}`}
-                    description="Le llega un aviso a quien lo administra. Si acepta, elige tu sucursal, tu turno y tu puesto, y entras al equipo."
-                    action="requestJoin"
-                    submitLabel="Enviar pedido"
-                    success="Pedido enviado. Te avisamos cuando respondan."
-                    hidden={{ businessId: b.id }}
-                  >
-                    {b.branches.length > 1 && (
-                      <FormInput
-                        form={`${joinId(b)}-form`}
-                        name="branchId"
-                        label="Sucursal"
-                        hint="Opcional. Quien administra decide al aceptar."
-                        options={[{ value: "", label: "La que necesiten" }, ...b.branches.map((br) => ({ value: br.id, label: br.name }))]}
-                      />
-                    )}
-                    <FormInput
-                      form={`${joinId(b)}-form`}
-                      name="message"
-                      label="Mensaje"
-                      rows={3}
-                      maxlength={300}
-                      placeholder="Ej.: Hola, trabajo en caja hace 2 años y puedo en el turno de la tarde."
-                      hint="Opcional. Cuéntales quién eres y en qué puedes ayudar."
-                    />
-                  </Modal>
-                )}
               </li>
             );
           })}
@@ -504,11 +442,47 @@ const joinId = (b: DirectoryBusiness) => `join-${b.id}`;
   }
 
   .result {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 1rem;
     min-width: 0;
     padding: 1.25rem;
+    transition:
+      border-color 150ms,
+      box-shadow 150ms;
+  }
+
+  /* Toda la tarjeta abre la ficha del negocio. */
+  .result:hover {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-md);
+  }
+
+  .result:has(.result-link:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .result-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .result-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .result-link:focus-visible {
+    outline: none;
+  }
+
+  .result:hover .result-link {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   .result-head {
@@ -659,33 +633,15 @@ const joinId = (b: DirectoryBusiness) => `join-${b.id}`;
   }
 
   .result-action {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
     margin-top: auto;
     padding-top: 1rem;
     border-top: 1px solid var(--color-border);
   }
 
-  .result-action .btn-primary {
-    flex: 1;
-  }
-
-  .status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    margin: 0;
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
-  }
-
-  .status :global(svg) {
-    flex-shrink: 0;
-    color: var(--color-text-muted);
+  /* La acción (y su diálogo) queda por encima del enlace que cubre la tarjeta. */
+  .result-action > :global(*) {
+    position: relative;
+    z-index: 1;
   }
 
   .empty {

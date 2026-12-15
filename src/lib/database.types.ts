@@ -1880,6 +1880,9 @@ isOneToOne: false
 "deliver_items":
 { Args: { "p_item"?: string,"p_order": string }; Returns: undefined
                            },
+"directory_business":
+{ Args: { "p_slug": string }; Returns: Json
+                           },
 "founder_promo":
 { Args: { "p_business"?: string,"p_referred"?: boolean }; Returns: {
               "active": boolean,"discount": number,"founder_until": string,"months": number,"referred": boolean,"slots": number,"taken": number
@@ -1976,7 +1979,7 @@ isOneToOne: false
                            },
 "search_businesses":
 { Args: { "p_kind"?: Database["public"]['Enums']["business_kind"],"p_page"?: number,"p_query"?: string }; Returns: {
-              "branches": Json,"description": string,"id": string,"image_path": string,"kind": Database["public"]['Enums']["business_kind"],"name": string,"relation": string,"total": number
+              "accepts_requests": boolean,"branches": Json,"description": string,"id": string,"image_path": string,"kind": Database["public"]['Enums']["business_kind"],"name": string,"relation": string,"slug": string,"total": number
             }[]
                            },
 "search_people":
