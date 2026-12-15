@@ -3,7 +3,7 @@ title: "Buscar negocios, más claro"
 date: "2026-12-15"
 summary: "Buscar negocios tiene una barra más clara y el rubro se elige directo, sin otro buscador."
 para: todos
-version: "3.0.5"
+version: "1.0.0"
 tipo: mejora
 ---
 

@@ -3,7 +3,7 @@ title: Afiliados ganan un bono por negocio
 date: "2026-12-09"
 summary: "Programa de afiliados: ahora ganas Bs 120 de una vez por cada negocio que traes y se queda."
 para: todos
-version: "0.9.0"
+version: "1.0.0"
 tipo: nuevo
 ---
 

@@ -3,7 +3,7 @@ title: "Página de inicio más clara"
 date: "2026-12-14"
 summary: "La página de inicio se lee mejor, y «Un día en el local» acompaña el scroll hacia abajo y hacia arriba."
 para: todos
-version: "3.0.2"
+version: "1.0.0"
 tipo: mejora
 ---
 

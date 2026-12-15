@@ -3,7 +3,7 @@ title: "Los turnos se nombran y se ordenan solos"
 date: "2026-12-14"
 summary: "El nombre de cada turno sale de su hora de inicio (Madrugada, Mañana, Tarde o Noche) y se ordenan por hora."
 para: todos
-version: "3.0.0"
+version: "1.0.0"
 tipo: mejora
 ---
 

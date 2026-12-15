@@ -3,7 +3,7 @@ title: Datos para facturar en el Portal del SIN
 date: "2026-12-09"
 summary: "Anota quién pide factura al vender y copia sus datos en el Portal del SIN desde Ventas."
 para: todos
-version: "0.8.0"
+version: "1.0.0"
 tipo: nuevo
 ---
 

@@ -3,7 +3,7 @@ title: "Texto más grande en pantallas grandes"
 date: "2026-12-15"
 summary: "En monitores y laptops grandes los textos se ven un poco más grandes y se leen mejor."
 para: todos
-version: "3.0.4"
+version: "1.0.0"
 tipo: mejora
 ---
 

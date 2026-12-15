@@ -3,7 +3,7 @@ title: "La página de inicio, cómoda en el celular y la tablet"
 date: "2026-12-15"
 summary: "La página de inicio se ve bien en el celular y la tablet: sin moverse de lado y con la barra siempre arriba."
 para: todos
-version: "3.0.9"
+version: "1.0.0"
 tipo: mejora
 ---
 

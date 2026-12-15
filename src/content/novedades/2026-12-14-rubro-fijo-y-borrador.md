@@ -3,7 +3,7 @@ title: "El rubro se elige una vez, y crear tu negocio ya no se pierde"
 date: "2026-12-14"
 summary: "El rubro se elige al crear el negocio y queda fijo; lo que escribes al crearlo se guarda si se recarga la página."
 para: dueña
-version: "2.0.0"
+version: "1.0.0"
 tipo: mejora
 ---
 

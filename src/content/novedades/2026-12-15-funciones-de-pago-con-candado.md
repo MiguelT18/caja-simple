@@ -3,7 +3,7 @@ title: "Lo de los planes pagos, con candado al centro"
 date: "2026-12-15"
 summary: "Lo que es de un plan pago se ve detrás, un poco desenfocado, con un candado al centro y el plan que lo incluye."
 para: dueña
-version: "3.0.8"
+version: "1.0.0"
 tipo: mejora
 ---
 

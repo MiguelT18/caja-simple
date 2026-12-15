@@ -3,7 +3,7 @@ title: "Mira cómo es cada función antes de cambiar de plan"
 date: "2026-12-12"
 summary: "Ahora puedes ver cómo son las funciones de los planes Caja y Caja Fuerte antes de pagar."
 para: dueña
-version: "1.1.0"
+version: "1.0.0"
 tipo: mejora
 ---
 

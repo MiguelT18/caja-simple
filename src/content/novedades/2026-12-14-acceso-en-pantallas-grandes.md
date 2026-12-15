@@ -3,7 +3,7 @@ title: "Iniciar sesión se ve mejor en pantallas grandes"
 date: "2026-12-14"
 summary: "En monitores anchos, la pizarra y el formulario de acceso quedan juntos y centrados."
 para: todos
-version: "2.2.0"
+version: "1.0.0"
 tipo: arreglo
 ---
 

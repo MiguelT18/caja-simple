@@ -3,7 +3,7 @@ title: "Caja Simple estrena colores y página de inicio"
 date: "2026-12-14"
 summary: "Caja Simple ahora es índigo, con grises más limpios, y la página de inicio cuenta todo lo que la app hace hoy."
 para: todos
-version: "2.2.0"
+version: "1.0.0"
 tipo: mejora
 ---
 

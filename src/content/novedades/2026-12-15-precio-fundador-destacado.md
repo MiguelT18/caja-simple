@@ -3,7 +3,7 @@ title: "El precio fundador se nota más"
 date: "2026-12-15"
 summary: "La tarjeta del precio fundador en el menú lateral ahora tiene un fondo con degradado."
 para: dueña
-version: "3.0.3"
+version: "1.0.0"
 tipo: mejora
 ---
 

@@ -3,7 +3,7 @@ title: Las fotos te avisan que se pueden ver en grande
 date: "2026-12-08"
 summary: "Al pasar el cursor por la vista previa de una foto, crece un poco y aparece el ícono para verla en grande."
 para: todos
-version: "0.7.3"
+version: "1.0.0"
 tipo: mejora
 ---
 

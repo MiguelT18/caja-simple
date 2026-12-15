@@ -3,7 +3,7 @@ title: "El color de tu primer negocio, solo en la vista previa"
 date: "2026-12-14"
 summary: "Al crear tu negocio, el color que eliges se ve en la vista previa y el resto de la app no cambia."
 para: dueña
-version: "2.2.0"
+version: "1.0.0"
 tipo: arreglo
 ---
 

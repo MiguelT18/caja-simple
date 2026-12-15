@@ -3,7 +3,7 @@ title: Los pedidos de horas extra vencen a las 2 horas
 date: "2026-12-08"
 summary: "Si nadie responde un pedido para abrir fuera de horario en 2 horas, vence y se puede volver a pedir."
 para: todos
-version: "0.7.1"
+version: "1.0.0"
 tipo: mejora
 ---
 

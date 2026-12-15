@@ -3,7 +3,7 @@ title: "Restaurantes: mesas, pedidos desde el celular y cocina"
 date: "2026-12-13"
 summary: "En un restaurante ya puedes abrir la cuenta de cada mesa, anotar el pedido en el celular y enviarlo a la cocina."
 para: todos
-version: "1.2.0"
+version: "1.0.0"
 tipo: nuevo
 ---
 

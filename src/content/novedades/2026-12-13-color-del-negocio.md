@@ -3,7 +3,7 @@ title: "El color de tu negocio ahora se nota"
 date: "2026-12-13"
 summary: "El color de tu negocio se ve en toda la app, el ámbar ya es ámbar y puedes probarlo antes de guardar."
 para: todos
-version: "1.2.0"
+version: "1.0.0"
 tipo: mejora
 ---
 

@@ -3,7 +3,7 @@ title: "Turnos y Resumen cargan más rápido"
 date: "2026-12-11"
 summary: "Turnos y el Resumen del negocio cargan más rápido."
 para: todos
-version: "1.0.1"
+version: "1.0.0"
 tipo: mejora
 ---
 

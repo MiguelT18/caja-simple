@@ -3,7 +3,7 @@ title: "El QR de la verificación en dos pasos ya se escanea"
 date: "2026-12-15"
 summary: "Activar la verificación en dos pasos: el código QR se lee bien con Google Authenticator y otras apps."
 para: todos
-version: "3.0.6"
+version: "1.0.0"
 tipo: arreglo
 ---
 

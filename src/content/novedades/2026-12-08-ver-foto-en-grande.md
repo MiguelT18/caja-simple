@@ -3,7 +3,7 @@ title: Toca una foto para verla en grande
 date: "2026-12-08"
 summary: "En Tu cuenta, Configuración y la foto de la sucursal, toca la vista previa para ver la foto entera."
 para: todos
-version: "0.7.2"
+version: "1.0.0"
 tipo: mejora
 ---
 

@@ -3,7 +3,7 @@ title: "Crear tu primer negocio, más claro al final"
 date: "2026-12-14"
 summary: "Al terminar de crear tu primer negocio ves qué se va a crear y un solo botón: «Crear mi negocio»."
 para: dueña
-version: "3.0.1"
+version: "1.0.0"
 tipo: mejora
 ---
 
