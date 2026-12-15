@@ -44,20 +44,20 @@ export function PaidPreview({ feature, planHref, onClose }: { feature: PaidFeatu
   return (
     <AppDialog title={title} description={benefit} size="lg" onClose={onClose}>
       <div className="locked tone-caja m-0">
-        <div className="locked-head">
-          <span className="locked-icon" aria-hidden="true">
-            <Lock className="size-5" strokeWidth={1.75} />
-          </span>
-          <div className="locked-text">
+        <div className="locked-overlay">
+          <div className="locked-lockup">
+            <span className="locked-icon" aria-hidden="true">
+              <Lock className="size-6" strokeWidth={1.75} />
+            </span>
             <p className="locked-plan">Disponible en el plan {planLabel.Negocio}</p>
+            <Button asChild className="h-11">
+              <a href={planHref}>Ver el plan {planLabel.Negocio}</a>
+            </Button>
+            <p className="locked-sample">
+              <span className="chip chip-neutral">Ejemplo</span> Detrás, con datos inventados.
+            </p>
           </div>
-          <Button asChild className="h-11">
-            <a href={planHref}>Ver el plan {planLabel.Negocio}</a>
-          </Button>
         </div>
-        <p className="locked-sample">
-          <span className="chip chip-neutral">Ejemplo</span> Así se ve, con datos inventados.
-        </p>
         <div className="locked-content" inert aria-hidden="true">
           {feature === "combo" ? (
             <div className="grid gap-5">
