@@ -912,14 +912,22 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
       grid-template-columns: minmax(0, 1fr);
     }
 
-    /* El logo chico junto a su botón, como en Tu cuenta. */
-    .identity :global(.cover .photo-row) {
-      grid-template-columns: auto minmax(0, 1fr);
+    /* La portada al centro, con su botón y la ayuda debajo, también centrados. */
+    .identity :global(.cover) {
       align-items: center;
+      text-align: center;
+    }
+
+    .identity :global(.cover .photo-row) {
+      justify-items: center;
+    }
+
+    .identity :global(.cover .photo-actions) {
+      justify-content: center;
     }
 
     .identity :global(.cover .photo-preview) {
-      width: 5rem;
+      width: 8rem;
     }
   }
 </style>

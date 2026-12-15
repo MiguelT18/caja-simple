@@ -241,10 +241,41 @@ const max = round || square ? 512 : 1280;
   }
 
   /* En grande: la foto entera, sin recortar, del tamaño que entre en la pantalla. */
+  /* Centrada también en celular: no es la hoja que sube desde abajo de los demás diálogos (global.css), sino la foto en
+     el medio de la pantalla, que aparece creciendo un poco. */
   .photo-view {
     width: fit-content;
     max-width: calc(100vw - 2rem);
+    margin: auto;
     overflow: hidden;
+    border-radius: 0.75rem;
+  }
+
+  .photo-view:not([open]) {
+    transform: scale(0.97);
+  }
+
+  .photo-view[open] {
+    transform: none;
+  }
+
+  @starting-style {
+    .photo-view[open] {
+      transform: scale(0.97);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .photo-view:not([open]),
+    .photo-view[open] {
+      transform: none;
+    }
+
+    @starting-style {
+      .photo-view[open] {
+        transform: none;
+      }
+    }
   }
 
   .photo-view img {
