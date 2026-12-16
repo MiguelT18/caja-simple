@@ -9,6 +9,31 @@ import { notifyTeam } from "@/lib/mail";
 import { check, confirmName, db, extension, imageFile, limit, name, removeBusinessPhotos, timeFormat, totpCode, uuid, verifyCode, uploadLimit } from "./shared";
 
 export const account = {
+  // El QR con el que un afiliado quiere cobrar (/app/cuenta/afiliado).
+  savePayoutQr: defineAction({
+    accept: "form",
+    input: z.object({ image: imageFile, removeImage: z.coerce.boolean().default(false) }),
+    handler: async ({ image, removeImage }, context) => {
+      await uploadLimit(context, image);
+      const sb = db(context);
+      const userId = context.locals.userId!;
+      const bucket = sb.storage.from("payout-qr");
+      const { data: affiliate, error } = await sb.from("affiliates").select("payout_qr_path").eq("id", userId).single();
+      check(error);
+      let path: string | null = null;
+      if (image && image.size > 0) {
+        path = `${userId}/${Date.now()}.${extension(image.type)}`;
+        const upload = await bucket.upload(path, image, { contentType: image.type, cacheControl: "31536000" });
+        if (upload.error) throw new ActionError({ code: "BAD_REQUEST", message: "No se pudo subir el QR. Intenta de nuevo." });
+      } else if (!removeImage) {
+        throw new ActionError({ code: "BAD_REQUEST", message: "Elige la imagen de tu QR." });
+      }
+      check((await sb.rpc("set_payout_qr", { p_path: path! })).error);
+      if (affiliate!.payout_qr_path) await bucket.remove([affiliate!.payout_qr_path]);
+      return { ok: true };
+    },
+  }),
+
   saveProfile: defineAction({
     accept: "form",
     input: z.object({

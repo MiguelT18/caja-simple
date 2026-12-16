@@ -18,12 +18,13 @@ import {
   Wrench,
 } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
+import PhotoField from "@/components/app/PhotoField.astro";
 import DonutChart from "@/components/app/charts/DonutChart";
 import WeekChart from "@/components/app/charts/WeekChart";
 import RangeFilter from "@/components/app/RangeFilter.astro";
 import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
-import { affiliateSummary, commissionsByPeriod, founderPromo, myAffiliate, referralPerks, referralStatus } from "@/data/queries";
+import { affiliateSummary, commissionsByPeriod, founderPromo, myAffiliate, payoutQrUrl, referralPerks, referralStatus } from "@/data/queries";
 import { bonusStages, daysLeft, planLabel, referralOffer } from "@/data/plans";
 import { addDays, parseRange, shortDate, today as todayOf, type Period } from "@/lib/dates";
 
@@ -40,10 +41,11 @@ const periods: Record<Period, string> = { dia: "Por día", semana: "Por semana",
 const asked = Astro.url.searchParams.get("periodo");
 const period: Period = asked === "dia" || asked === "semana" || asked === "mes" ? asked : range.days > 92 ? "mes" : range.days > 31 ? "semana" : "dia";
 
-const [{ commissions, inRange, totals, range: summary, referrals, pipeline }, founder, perks] = await Promise.all([
+const [{ commissions, inRange, totals, range: summary, referrals, pipeline }, founder, perks, qr] = await Promise.all([
   affiliateSummary(Astro.locals.supabase, range),
   founderPromo(Astro.locals.supabase, undefined, true).catch(() => null),
   referralPerks(Astro.locals.supabase),
+  payoutQrUrl(Astro.locals.supabase, Astro.locals.userId!),
 ]);
 const offer = referralOffer(founder, perks);
 const monthFormat = new Intl.DateTimeFormat("es-BO", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -174,6 +176,18 @@ const funnel = [
           <dd class="kpi-note">Desde que eres afiliado</dd>
         </div>
       </dl>
+    </section>
+
+    <section aria-labelledby="qr-title">
+      <h2 class="section-title" id="qr-title">Dónde te pagamos</h2>
+      <form id="qr-form" class="card qr-form" data-action="savePayoutQr" data-reload data-success="QR guardado." enctype="multipart/form-data" novalidate>
+        <p class="qr-lead">
+          {qr ? "Te pagamos a este QR. Si cambias de cuenta, sube el nuevo." : "Sube el QR de tu banco para que podamos pagarte."} Tiene que estar a tu nombre y sin monto fijo.
+        </p>
+        <PhotoField form="qr-form" label="Tu QR de cobro" image={qr} square cover max={1280} />
+        <p class="notice notice-error" role="alert" data-form-notice></p>
+        <button type="submit" class="btn btn-primary">Guardar QR</button>
+      </form>
     </section>
 
     <section aria-labelledby="steps-title">
@@ -538,6 +552,19 @@ const funnel = [
     height: 100%;
     border-radius: inherit;
     background: var(--color-income);
+  }
+
+  .qr-form {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+    padding: 1.25rem;
+  }
+
+  .qr-lead {
+    max-width: 52ch;
+    margin: 0;
+    color: var(--color-text-muted);
   }
 
   .stages,

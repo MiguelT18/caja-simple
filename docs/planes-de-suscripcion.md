@@ -205,6 +205,7 @@ pnpm dlx supabase db query --db-url "$DB_URL" "select a.code, sum(c.amount_bs) f
 pnpm dlx supabase db query --db-url "$DB_URL" "select private.pay_commissions('<id del afiliado>', 'QR 16/12');"
 ```
 
+- **Dónde cobra:** el afiliado sube su QR en `/app/cuenta/afiliado` (`affiliates.payout_qr_path`, bucket privado `payout-qr`, carpeta con su id). Para pagarle, ábrelo en el panel de Supabase › Storage › `payout-qr`, revisa que el titular sea él y mira `payout_qr_updated_at`: si cambió hace poco, confírmalo por WhatsApp.
 - **Lo que ve el afiliado:** `/app/cuenta/afiliado` (link, totales retenido / por cobrar / cobrado, las tres partes, «En camino» con cada negocio referido (`affiliate_pipeline()`), bonos y comisiones, y condiciones) y, en «Tu cuenta» (`/app/cuenta`), `AffiliateInvite`. Quien no es afiliado recibe 404.
 - **Dar de baja:** `update public.affiliates set active = false where code = '…';`. Los negocios que ya trajo dejan de generar bono y comisión; lo ya creado se paga igual.
 - Sin NIT, los bonos y comisiones salen como gasto personal: confirmarlo con el contador al inscribirse.

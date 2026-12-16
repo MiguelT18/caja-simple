@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "affiliates": {
                   Row: {
-                    "active": boolean,"code": string,"created_at": string,"id": string,"payout_details": string | null,"rate": number
+                    "active": boolean,"code": string,"created_at": string,"id": string,"payout_details": string | null,"payout_qr_path": string | null,"payout_qr_updated_at": string | null,"rate": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"code": string,"created_at"?: string,"id": string,"payout_details"?: string | null,"rate"?: number
+                    "active"?: boolean,"code": string,"created_at"?: string,"id": string,"payout_details"?: string | null,"payout_qr_path"?: string | null,"payout_qr_updated_at"?: string | null,"rate"?: number
                   }
                   Update: {
-                    "active"?: boolean,"code"?: string,"created_at"?: string,"id"?: string,"payout_details"?: string | null,"rate"?: number
+                    "active"?: boolean,"code"?: string,"created_at"?: string,"id"?: string,"payout_details"?: string | null,"payout_qr_path"?: string | null,"payout_qr_updated_at"?: string | null,"rate"?: number
                   }
                   Relationships: [
                     {
@@ -2000,6 +2000,9 @@ isOneToOne: false
                            },
 "set_close_note":
 { Args: { "p_close": string,"p_note": string }; Returns: undefined
+                           },
+"set_payout_qr":
+{ Args: { "p_path": string }; Returns: undefined
                            },
 "set_portions":
 { Args: { "p_branch": string,"p_product": string,"p_total": number }; Returns: undefined
