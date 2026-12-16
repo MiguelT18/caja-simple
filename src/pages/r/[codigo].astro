@@ -6,6 +6,7 @@
 import { actions } from "astro:actions";
 import { CalendarCheck, Gift, Sparkles, Wrench } from "@lucide/astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { TRIAL_DAYS } from "@/data/plans";
 import { founderPromo, referralClaimable, referralInvite, referralPerks } from "@/data/queries";
 import { REFERRAL_COOKIE } from "@/lib/auth";
 import { plural } from "@/lib/format";
@@ -37,7 +38,7 @@ if (invite && code) {
   }
 }
 
-const trialDays = perks?.trialDays ?? 60;
+const trialDays = perks?.trialDays ?? TRIAL_DAYS;
 const freeMonths = perks?.freeMonths ?? 0;
 const pct = promo ? `${Math.round(promo.discount * 100)}%` : "";
 const year = promo && (promo.months === 12 ? "el primer año" : `los primeros ${plural(promo.months, "mes", "meses")}`);
@@ -46,7 +47,7 @@ const benefits = [
   promo && promo.left > 0
     ? { icon: Sparkles, title: `${pct} de descuento ${year}`, text: `Precio fundador asegurado si pagas mientras queden cupos (${promo.left === 1 ? "queda 1" : `quedan ${promo.left}`}).` }
     : freeMonths > 0
-      ? { icon: Gift, title: `${plural(freeMonths, "mes gratis", "meses gratis")} en tu primer pago`, text: "Pagas un mes y usas uno más, o pagas un año y usas trece." }
+      ? { icon: Gift, title: `${plural(freeMonths, "mes gratis", "meses gratis")} en tu segundo pago`, text: "Al pagar tu segundo mes usas uno más. Si pagas el año, usas trece desde el primer pago." }
       : null,
   invite && { icon: Wrench, title: "La app lista para usar", text: `${invite.name} te ayuda a cargar tus productos, armar los turnos e invitar a tu equipo.` },
 ].filter((b) => !!b);
@@ -62,7 +63,7 @@ const title = invite ? `${invite.name} te invita a Caja Simple` : "Este enlace y
           !invite ? (
             <>
               <h1 id="invite-title">Este enlace ya no está activo</h1>
-              <p class="lead">Igual puedes empezar gratis y probar el plan Caja por 30 días.</p>
+              <p class="lead">Igual puedes empezar gratis y probar el plan Caja por {TRIAL_DAYS} días.</p>
               <div class="actions">
                 <a href={signedIn ? "/app" : "/auth/crear-cuenta"} class="btn btn-primary btn-lg">{signedIn ? "Ir a tus negocios" : "Crear mi cuenta gratis"}</a>
                 <a href="/planes" class="btn btn-secondary btn-lg">Ver planes y precios</a>
@@ -75,7 +76,7 @@ const title = invite ? `${invite.name} te invita a Caja Simple` : "Este enlace y
               </h1>
               <p class="lead">
                 {claimed
-                  ? `Tus negocios que todavía no pagaron ya tienen el beneficio. Si estás en la prueba, ahora dura ${trialDays} días.`
+                  ? "Tus negocios que todavía no pagaron ya tienen el beneficio."
                   : claimable === "ya"
                     ? "Sus beneficios ya están en tus negocios."
                     : "Los beneficios de una invitación son para cuentas nuevas que todavía no pagaron un plan. Tus negocios siguen igual."}

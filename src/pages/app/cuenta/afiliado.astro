@@ -23,8 +23,8 @@ import WeekChart from "@/components/app/charts/WeekChart";
 import RangeFilter from "@/components/app/RangeFilter.astro";
 import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
-import { affiliateSummary, commissionsByPeriod, founderPromo, myAffiliate, referralPerks } from "@/data/queries";
-import { referralOffer } from "@/data/plans";
+import { affiliateSummary, commissionsByPeriod, founderPromo, myAffiliate, referralPerks, referralStatus } from "@/data/queries";
+import { bonusStages, daysLeft, planLabel, referralOffer } from "@/data/plans";
 import { addDays, parseRange, shortDate, today as todayOf, type Period } from "@/lib/dates";
 
 const affiliate = myAffiliate(Astro.locals);
@@ -40,7 +40,7 @@ const periods: Record<Period, string> = { dia: "Por día", semana: "Por semana",
 const asked = Astro.url.searchParams.get("periodo");
 const period: Period = asked === "dia" || asked === "semana" || asked === "mes" ? asked : range.days > 92 ? "mes" : range.days > 31 ? "semana" : "dia";
 
-const [{ inRange, totals, range: summary, referrals }, founder, perks] = await Promise.all([
+const [{ commissions, inRange, totals, range: summary, referrals, pipeline }, founder, perks] = await Promise.all([
   affiliateSummary(Astro.locals.supabase, range),
   founderPromo(Astro.locals.supabase, undefined, true).catch(() => null),
   referralPerks(Astro.locals.supabase),
@@ -70,20 +70,47 @@ const rangeText = `del ${shortDate(range.from)} al ${shortDate(range.to)}`;
 const statusTone = { retenida: "chip-neutral", "por pagar": "chip-warning", pagada: "chip-income" } as const;
 const periodOptions = Object.entries(periods).map(([value, label]) => ({ value, label }));
 
-// Te pagamos una vez al mes cuando lo que tienes por cobrar llega a este monto.
-const PAYOUT_MIN = 100;
+// Te pagamos los días 1 y 16, cuando lo que tienes por cobrar llega a este monto.
+const PAYOUT_MIN = perks.payoutMinBs;
 const payoutShare = Math.min(1, totals.payable / PAYOUT_MIN);
 const payoutNote =
   totals.payable >= PAYOUT_MIN
-    ? "Llegaste a Bs 100: entra en el pago de este mes"
+    ? `Llegaste a ${bs(PAYOUT_MIN)}: entra en el próximo pago (día 1 o 16)`
     : totals.payable > 0
-      ? `Te faltan ${bs(PAYOUT_MIN - totals.payable)} para llegar a Bs 100`
-      : "Te pagamos cada mes, desde Bs 100";
+      ? `Te faltan ${bs(PAYOUT_MIN - totals.payable)} para llegar a ${bs(PAYOUT_MIN)}`
+      : `Te pagamos los días 1 y 16, desde ${bs(PAYOUT_MIN)}`;
 const freeMonths = perks.freeMonths === 1 ? "un mes gratis" : `${perks.freeMonths} meses gratis`;
+// Las partes del bono, para Caja y Caja Fuerte, con precio normal y fundador.
+const parts = (total: number) => bonusStages(total, perks.stages);
+const steps = parts(perks.bonus.Negocio.full).map((s, i) => ({
+  ...s,
+  title: i === 0 ? "Paga su primer mes" : s.months === 2 ? "Paga su segundo mes" : `Cumple ${s.months} meses pagados`,
+  small: `Caja Fuerte ${bs(parts(perks.bonus.Pro.full)[i].amount)} · fundador ${bs(parts(perks.bonus.Negocio.founder)[i].amount)} y ${bs(parts(perks.bonus.Pro.founder)[i].amount)}`,
+}));
+const first = bs(steps[0]?.amount ?? 0);
+const lastMonths = steps.at(-1)?.months ?? 4;
+// «En camino»: cada negocio referido, con su estado y la parte que sigue.
+const coming = pipeline.map((r) => {
+  const status = referralStatus(r, commissions, perks);
+  const left = r.trial && r.plan_until ? daysLeft(r.plan_until, today) : 0;
+  const state = r.trial
+    ? `En prueba, ${left <= 1 ? "último día" : `le quedan ${left} días`}`
+    : r.months === 0
+      ? "Todavía no pagó"
+      : `${r.months === 1 ? "1 mes pagado" : `${r.months} meses pagados`}${r.plan === "Gratis" ? " · se fue a Libreta" : ""}`;
+  const when = status.next && (status.next.months === 1 ? "cuando pague su primer mes" : status.next.months === 2 ? "cuando pague su segundo mes" : `cuando cumpla ${status.next.months} meses pagados`);
+  return {
+    ...r,
+    ...status,
+    planName: planLabel[r.plan as keyof typeof planLabel],
+    state,
+    coming: status.next ? `${bs(status.next.amount)} ${when}` : "Bono completo",
+  };
+});
 const funnel = [
   { label: "Cuentas creadas", value: referrals.people },
   { label: "Negocios creados", value: referrals.businesses },
-  { label: pct ? "Negocios que pagaron" : "Negocios que se quedaron", value: referrals.paying },
+  { label: "Negocios que pagaron", value: referrals.paying },
 ];
 ---
 
@@ -131,7 +158,7 @@ const funnel = [
         <div class="kpi">
           <dt class="kpi-label"><Clock size={18} stroke-width={1.75} aria-hidden="true" />Retenido</dt>
           <dd class="kpi-value num">{bs(totals.held)}</dd>
-          <dd class="kpi-note">30 días desde el pago del cliente</dd>
+          <dd class="kpi-note">Se libera a los {perks.holdDays} días del pago del cliente</dd>
         </div>
         <div class="kpi">
           <dt class="kpi-label"><Wallet size={18} stroke-width={1.75} aria-hidden="true" />Por cobrar</dt>
@@ -148,6 +175,37 @@ const funnel = [
         </div>
       </dl>
     </section>
+
+    <section aria-labelledby="steps-title">
+      <h2 class="section-title" id="steps-title">Cómo ganas</h2>
+      <ol class="stages">
+        {steps.map((s) => (
+          <li class="card stage">
+            <span class="stage-title">{s.title}</span>
+            <strong class="stage-amount num">{bs(s.amount)}</strong>
+            <span class="stage-small">{s.small}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    {coming.length > 0 && (
+      <section aria-labelledby="coming-title">
+        <h2 class="section-title" id="coming-title">En camino</h2>
+        <ul class="coming" role="list">
+          {coming.map((r) => (
+            <li class="card referral">
+              <p class="referral-name">
+                <strong>{r.name}</strong>
+                <span class="muted">{r.planName} · {r.state}</span>
+              </p>
+              <p class="referral-next num">{r.coming}</p>
+              <p class="muted num">Ganado {bs(r.earned)}{r.next && ` de ${bs(r.total)}`}{r.setupEarned > 0 && ` · puesta en marcha ${bs(r.setupEarned)}`}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
 
     <section class="performance" aria-labelledby="performance-title" data-region="affiliate-performance">
       <h2 class="section-title" id="performance-title">Rendimiento</h2>
@@ -169,7 +227,7 @@ const funnel = [
           <div class="card empty-state">
             <span class="empty-art" aria-hidden="true"><ChartColumn size={28} stroke-width={1.75} /></span>
             <h3>{referrals.paying === 0 ? "Todavía no te pagó ningún referido" : `Sin pagos ${rangeText}`}</h3>
-            <p>Cuando un negocio que llegó con tu enlace hace su segundo pago (o paga el año), aquí ves tu bono y cuándo lo cobras.</p>
+            <p>Cuando un negocio que llegó con tu enlace paga su primer mes, aquí ves tu bono y cuándo lo cobras.</p>
             <button type="button" class="btn btn-secondary" data-copy-link><Copy size={18} stroke-width={1.75} aria-hidden="true" />Copiar enlace</button>
           </div>
         ) : (
@@ -207,7 +265,7 @@ const funnel = [
                         <td class="end num">{bs(c.chargeBs)}</td>
                         <td class="end num">
                           {bs(c.amountBs)}
-                          <span class="muted"> · {c.kind === "bono" ? "Bono" : `${Math.round((c.rate ?? 0) * 100)}%${(c.months ?? 1) > 1 ? ` × ${c.months} meses` : ""}`}</span>
+                          <span class="muted"> · {c.kind === "bono" ? (c.stage ? `Parte ${c.stage}` : "Bono") : c.kind === "puesta" ? "Puesta en marcha" : `${Math.round((c.rate ?? 0) * 100)}%${(c.months ?? 1) > 1 ? ` × ${c.months} meses` : ""}`}</span>
                         </td>
                         <td>
                           <span class:list={["chip", statusTone[c.status]]}>{c.status === "retenida" ? `Retenida hasta el ${shortDate(c.payableAt.slice(0, 10))}` : statusName[c.status]}</span>
@@ -229,12 +287,12 @@ const funnel = [
         <li class="card rule">
           <span class="rule-icon" aria-hidden="true"><Banknote size={20} stroke-width={1.75} /></span>
           <strong>Ganas {bonus} por negocio</strong>
-          <span>De una vez, por cada negocio que llegó con tu enlace y paga Caja; {proBonus} si paga Caja Fuerte. Con precio fundador, {founderBonus}.{pct && ` Además, el ${pct} de lo que pague durante 12 meses.`}</span>
+          <span>En tres partes, por cada negocio que llegó con tu enlace y paga Caja; {proBonus} si paga Caja Fuerte. Con precio fundador, {founderBonus}.{pct && ` Además, el ${pct} de lo que pague durante 12 meses.`}</span>
         </li>
         <li class="card rule">
           <span class="rule-icon" aria-hidden="true"><CalendarCheck size={20} stroke-width={1.75} /></span>
-          <strong>Cuando se queda</strong>
-          <span>El bono sale con su segundo pago, o con el primero si paga el año.</span>
+          <strong>Desde su primer pago</strong>
+          <span>Ganas {first} con el primer mes y el resto si se queda. Si paga el año, sale todo junto.</span>
         </li>
         <li class="card rule">
           <span class="rule-icon" aria-hidden="true"><Gift size={20} stroke-width={1.75} /></span>
@@ -244,7 +302,7 @@ const funnel = [
         <li class="card rule">
           <span class="rule-icon" aria-hidden="true"><Wrench size={20} stroke-width={1.75} /></span>
           <strong>Cobra la puesta en marcha</strong>
-          <span>Le dejas la app lista (productos, turnos y equipo) y le cobras aparte, por ejemplo Bs 100.</span>
+          <span>En Caja le dejas la app lista y se la cobras (referencia: Bs 120). En Caja Fuerte va incluida y te pagamos {bs(perks.setupBs)}.</span>
         </li>
         <li class="card rule">
           <span class="rule-icon" aria-hidden="true"><UserPlus size={20} stroke-width={1.75} /></span>
@@ -253,21 +311,21 @@ const funnel = [
         </li>
         <li class="card rule">
           <span class="rule-icon" aria-hidden="true"><Banknote size={20} stroke-width={1.75} /></span>
-          <strong>Cobras cada mes</strong>
-          <span>Desde Bs 100, con 30 días de espera por cada bono.</span>
+          <strong>Cobras cada 15 días</strong>
+          <span>Los días 1 y 16, desde {bs(PAYOUT_MIN)}. Cada parte se libera a los {perks.holdDays} días.</span>
         </li>
       </ul>
 
       <details class="fine-print">
         <summary><ScrollText size={18} stroke-width={1.75} aria-hidden="true" />Ver las condiciones completas<ChevronRight class="fine-chevron" size={18} stroke-width={1.75} aria-hidden="true" /></summary>
         <ul>
-          <li>Ganas un bono de {bonus} por cada negocio que llegó con tu enlace y paga el plan Caja, o de {proBonus} si paga Caja Fuerte, una sola vez, cuando hace su segundo pago. Si su primer pago es el plan anual, el bono sale con ese pago. Si ese pago tiene precio fundador, el bono es de {founderBonus}.</li>
+          <li>Por cada negocio que llegó con tu enlace ganas {bonus} si paga el plan Caja, o {proBonus} si paga Caja Fuerte, en tres partes: con su primer mes pagado, con el segundo y cuando cumple {lastMonths} meses pagados. Un pago anual trae las tres. Con precio fundador, el total es de {founderBonus}. Cada parte usa el plan y el descuento del pago que la genera; la prueba y el mes gratis no cuentan como meses pagados.</li>
           {pct && <li>Además ganas el {pct} de lo que paga, en bolivianos, durante los 12 meses que siguen a su primer pago. Un plan anual cuenta solo por los meses que caen dentro de esos 12.</li>}
-          <li>El negocio que llega con tu enlace tiene {offer}.{founder && ` Después del programa fundador, en vez del precio fundador tiene ${freeMonths} en su primer pago.`}</li>
-          <li>Puesta en marcha: a cada negocio que traes le dejas la app lista. Importas sus productos, armas los turnos e invitas a su equipo. Ese trabajo se lo cobras tú directamente al negocio (por ejemplo, Bs 100); Caja Simple no interviene en ese cobro.</li>
+          <li>El negocio que llega con tu enlace tiene {offer}.{founder && ` Después del programa fundador, en vez del precio fundador tiene ${freeMonths} en su segundo pago (o en el primero, si paga el año).`}</li>
+          <li>Puesta en marcha: a cada negocio que traes le dejas la app lista. Importas sus productos, armas los turnos, invitas a su equipo y, si es un restaurante, armas mesas y estaciones. En Caja se lo cobras tú directamente al negocio (precio de referencia: Bs 120). En Caja Fuerte va incluida para el negocio: escríbenos cuando la termines y, si el dueño la confirma, te pagamos {bs(perks.setupBs)} cuando pague su segundo mes.</li>
           <li>Vale para cuentas nuevas: la persona tiene que crear su cuenta con tu enlace (dura 60 días en su navegador) y no haber pagado antes.</li>
           <li>No cuentan tus propios negocios.</li>
-          <li>Cada bono queda retenido 30 días después del pago del cliente. Te pagamos una vez al mes, cuando lo que tienes por cobrar llega a Bs 100.</li>
+          <li>Cada parte se libera {perks.holdDays} días después del pago del cliente. Te pagamos los días 1 y 16, cuando lo que tienes por cobrar llega a {bs(PAYOUT_MIN)}.</li>
         </ul>
       </details>
     </section>
@@ -480,6 +538,65 @@ const funnel = [
     height: 100%;
     border-radius: inherit;
     background: var(--color-income);
+  }
+
+  .stages,
+  .coming {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stages {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+
+  .stage {
+    display: grid;
+    align-content: start;
+    gap: 0.375rem;
+    padding: 1.25rem;
+  }
+
+  .stage-title {
+    font-weight: var(--font-bold);
+  }
+
+  .stage-amount {
+    font-size: var(--text-3xl);
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.03em;
+  }
+
+  .stage-small {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .referral {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+  }
+
+  .referral p {
+    margin: 0;
+  }
+
+  .referral-name {
+    display: grid;
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .referral-next {
+    font-weight: var(--font-bold);
   }
 
   .period-field {

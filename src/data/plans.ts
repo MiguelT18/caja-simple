@@ -126,18 +126,33 @@ export function founderMonthsLeft(until: string, today: string) {
   return Math.min(12, months + (ed !== td ? 1 : 0));
 }
 
+export interface BonusStage {
+  stage: number;
+  /** Meses pagados del negocio con los que se gana. */
+  months: number;
+  share: number;
+}
+
+/** Bono del afiliado en partes (Bs), como private.activate_plan_charge: la última es el total menos las anteriores. */
+export function bonusStages(total: number, stages: BonusStage[]) {
+  const amounts = stages.slice(0, -1).map((s) => Math.round(total * s.share));
+  amounts.push(total - amounts.reduce((sum, n) => sum + n, 0));
+  return stages.map((s, i) => ({ stage: s.stage, months: s.months, amount: amounts[i] }));
+}
+
 /**
  * Lo que recibe quien llega con el enlace de un afiliado, para el texto que comparte y sus condiciones: el precio
- * fundador mientras dure el programa, si no, los meses gratis; siempre la prueba larga y el alta asistida.
+ * fundador mientras dure el programa, si no, los meses gratis; siempre el alta asistida. La prueba solo se anuncia si es
+ * más larga que la de cualquiera.
  */
 export function referralOffer(founder: { discount: number; months: number } | null, perks: { freeMonths: number; trialDays: number }) {
-  const trial = `${perks.trialDays} días de prueba`;
-  if (founder) {
-    const span = founder.months === 12 ? "el primer año" : `los primeros ${founder.months} meses`;
-    return `precio fundador (${Math.round(founder.discount * 100)}% de descuento ${span}), ${trial} y la app configurada`;
-  }
+  const trial = perks.trialDays > TRIAL_DAYS ? [`${perks.trialDays} días de prueba`] : [];
+  const span = founder?.months === 12 ? "el primer año" : `los primeros ${founder?.months} meses`;
   const free = perks.freeMonths === 1 ? "un mes gratis" : `${perks.freeMonths} meses gratis`;
-  return perks.freeMonths > 0 ? `${trial}, ${free} en tu primer pago y la app configurada` : `${trial} y la app configurada`;
+  const first = founder
+    ? [`precio fundador (${Math.round(founder.discount * 100)}% de descuento ${span})`, ...trial]
+    : [...trial, ...(perks.freeMonths > 0 ? [`${free} en tu segundo pago`] : [])];
+  return first.length ? `${first.join(", ")} y la app configurada` : "la app configurada";
 }
 
 const usdFormat = (n: number) => n.toLocaleString("es-BO", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });

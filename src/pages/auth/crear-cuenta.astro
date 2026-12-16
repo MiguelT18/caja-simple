@@ -4,6 +4,7 @@ import AuthDivider from "../../components/auth/AuthDivider.astro";
 import FormField from "../../components/auth/FormField.astro";
 import GoogleButton from "../../components/auth/GoogleButton.astro";
 import PasswordField from "../../components/auth/PasswordField.astro";
+import { TRIAL_DAYS } from "@/data/plans";
 import { referralInvite, referralPerks } from "@/data/queries";
 import { REFERRAL_COOKIE } from "@/lib/auth";
 
@@ -20,7 +21,7 @@ const [invite, perks] = code
   description="Empieza a controlar tu negocio"
   pitch="Abre tu caja hoy. Empezar es gratis."
 >
-  {invite && <p class="notice" role="status">Te invitó {invite.name}: puedes probar el plan Caja {perks?.trialDays ?? 60} días gratis.</p>}
+  {invite && <p class="notice" role="status">Te invitó {invite.name}: puedes probar el plan Caja {perks?.trialDays ?? TRIAL_DAYS} días gratis.</p>}
 
   <GoogleButton label="Registrarse con Google" action="/api/auth/google" />
 

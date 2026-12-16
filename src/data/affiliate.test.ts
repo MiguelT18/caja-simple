@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { commissionsByPeriod, type Commission } from "./affiliate";
+import { commissionsByPeriod, referralStatus, type Commission, type Referral } from "./affiliate";
 
-const c = (date: string, chargeBs: number, amountBs: number) => ({ date, chargeBs, amountBs }) as Commission;
+const c = (date: string, chargeBs: number, amountBs: number) => ({ date, chargeBs, amountBs, chargeId: `${date}-${chargeBs}` }) as Commission;
 
 describe("commissionsByPeriod", () => {
   it("rellena los días vacíos y suma cada día", () => {
@@ -22,5 +22,24 @@ describe("commissionsByPeriod", () => {
     const rows = commissionsByPeriod([c("2026-11-12", 64, 19)], "2026-11-10", "2026-11-20", "semana");
     expect(rows.map((r) => r.date)).toEqual(["2026-11-09", "2026-11-16"]);
     expect(rows[0].expenses).toBe(19);
+  });
+});
+
+describe("referralStatus", () => {
+  const perks = {
+    bonus: { Negocio: { full: 250, founder: 180 }, Pro: { full: 450, founder: 324 } },
+    stages: [
+      { stage: 1, months: 1, share: 0.24 },
+      { stage: 2, months: 2, share: 0.36 },
+      { stage: 3, months: 4, share: 0.4 },
+    ],
+  };
+  const referral = { business_id: "a", plan: "Negocio", founder: true, closed: false } as Referral;
+  const paid = { businessId: "a", kind: "bono", stage: 1, amountBs: 43 } as Commission;
+  it("la parte que sigue, con el total según plan y precio fundador", () => {
+    expect(referralStatus(referral, [paid], perks)).toEqual({ earned: 43, setupEarned: 0, total: 180, next: { stage: 2, months: 2, amount: 65 } });
+  });
+  it("sin partes por venir si el bono ya se cerró", () => {
+    expect(referralStatus({ ...referral, closed: true }, [], perks).next).toBeNull();
   });
 });

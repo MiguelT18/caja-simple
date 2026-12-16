@@ -1,327 +1,329 @@
-# Cuentas abiertas por mesa y comandas a cocina
-
-Especificación de procesos para que Caja Simple reemplace la pizarra de comandas en restaurantes.
-Caso de origen: restaurante de pacú y pollo a la parrilla (Tarija), visitado el 12 de diciembre de 2026.
-Rama base: `dev`. Los nombres de tablas y funciones son propuestas: ajustarlos a los nombres reales del código.
-
+# Afiliados: bono en tres partes, cobrado antes y atado a que el negocio se quede
+ 
+Especificación para cambiar cuándo y cómo cobra el afiliado, sin subir lo que cuesta cada negocio referido.
+Rama base: `dev` (commit `4d9d2cf`, 16 de diciembre de 2026). Tipo de cambio de referencia: **Bs 11,78 por US$**. Sin NIT (`tax_rate = 0`).
+Reemplaza la parte de bonos de `claude/planes-libreta-caja-caja-fuerte.md` (punto 3.6).
+ 
 ## 1. El problema
-
-- Los meseros anotan el pedido en papel, lo llevan a cocina y la comanda termina **clavada en una pizarra de plastoformo**.
-- Cuando el cliente paga, el cajero busca la comanda y la marca con un marcador.
-- Los riesgos: comandas que se caen o se pierden, mesas confundidas, platos servidos y no cobrados, y el cajero buscando el papel mientras la gente espera.
-- El dueño no sabe cuánto vendió cada mesero ni cuánto se anuló.
-
-**Lo que hace la pizarra, y Caja Simple hoy no:** guardar los **pedidos abiertos**, que todavía no son ventas.
-
-### 1.1 El restaurante piloto
-
-| Dato | Valor |
+ 
+Hoy (`20261209210629_planes_libreta_caja_fuerte.sql`, `private.activate_plan_charge`):
+ 
+- El referido tiene **60 días de prueba** (`referral_trial_days`).
+- El bono completo sale en el **segundo pago** (o en el primero si es anual).
+- Fuera del programa fundador, el referido suma **un mes gratis en su primer pago**, lo que empuja el segundo pago un mes más.
+- Cada bono queda **retenido 30 días** y se paga una vez al mes desde **Bs 100**.
+ 
+| Caso (Caja, pago mensual) | El afiliado ve su primera plata |
 |---|---|
-| Mesas | ~10 |
-| Meseros | 2 o 3 (toman pedidos en las mesas) |
-| Cajero | 1 (solo él cobra) |
-| Parrilla | 2 personas (pacú, pollo) |
-| Cocina | 2 personas (papas, mote, acompañamientos) |
-| Otros canales | Pedido en mostrador; reservas frecuentes |
-
-## 2. Alcance
-
-### 2.1 Entra en esta versión
-
-- Mesas del local, configurables por el dueño.
-- **Cuentas abiertas**: por mesa, por nombre (mostrador o para llevar) o por reserva.
-- Cargar platos a una cuenta y **enviar la comanda** a las estaciones.
-- **Estaciones** (Parrilla, Cocina, Bebidas…) con su propia pantalla, que muestra solo lo que le toca.
-- Pedir la cuenta (precuenta), cobrar y que la cuenta se convierta en **venta del turno del cajero**.
-- Anular platos o cuentas con motivo y permiso.
-- Cambiar de mesa y juntar mesas.
-- Reportes: ventas por mesero, anulaciones y tiempos de preparación.
-
-### 2.2 Queda fuera (versiones siguientes)
-
-- **Reservas** (candidatas al asistente de WhatsApp de Caja Fuerte).
-- Dividir una cuenta entre varias personas, más allá de cobrar con varios medios de pago.
-- Propinas.
-- **Impresión térmica** de comandas. La primera versión usa pantallas: imprimir desde una app web en impresoras térmicas es frágil y conviene resolverlo aparte.
-- Modificadores con precio (por ejemplo, "porción extra de yuca +Bs 5"). En esta versión solo hay **notas** de texto libre ("sin ensalada", "bien cocido").
-- Funcionar sin conexión (ver riesgos, sección 10).
-
-## 3. Conceptos
-
-| Concepto | Qué es |
-|---|---|
-| **Mesa** | Lugar físico del local, con nombre o número ("Mesa 4", "Terraza 2"). Pertenece a una sucursal. |
-| **Cuenta** | Lo que debe un grupo de clientes. Puede estar en una mesa, o sin mesa (mostrador, para llevar). Todavía **no es una venta**. |
-| **Ítem** | Un plato o producto dentro de la cuenta, con cantidad, precio congelado y nota. |
-| **Comanda** | Un envío de ítems a cocina. Una cuenta puede tener varias ("después pidieron 2 gaseosas más"). |
-| **Estación** | Lugar donde se prepara: Parrilla, Cocina, Bebidas. Cada producto tiene una estación, o ninguna si no se prepara (por ejemplo, una gaseosa que sirve el mismo mesero). |
-| **Pantalla de estación** | Un celular o tablet en la estación que muestra los ítems pendientes. No es un empleado. |
-
-## 4. Roles y permisos
-
-| Acción | Mesero | Cajero | Dueño | Pantalla de estación |
-|---|---|---|---|---|
-| Ver el mapa de mesas | Sí | Sí | Sí | No |
-| Abrir cuenta, cargar platos, enviar comanda | Sí | Sí | Sí | No |
-| Agregar notas | Sí | Sí | Sí | No |
-| Quitar un ítem **no enviado** | Sí | Sí | Sí | No |
-| Anular un ítem **ya enviado** | No (lo pide) | Sí, con motivo | Sí, con motivo | No |
-| Anular una cuenta entera | No | Sí, con motivo | Sí, con motivo | No |
-| Cambiar o juntar mesas | Sí | Sí | Sí | No |
-| Pedir la cuenta (precuenta) | Sí | Sí | Sí | No |
-| **Cobrar** | No | Sí | Configurable* | No |
-| Marcar ítem "en preparación" / "listo" | No | No | Sí | Sí |
-| Configurar mesas y estaciones | No | No | Sí | No |
-
-\* Hoy el dueño no opera la caja (`owner_does_not_operate_cash`). Se mantiene la regla actual. Si el plan Libreta habilita que el dueño venda (punto 4.3 del documento de planes), aplica lo mismo aquí.
-
-- El **mesero** es un empleado con un rol nuevo, `mesero`, que puede abrir turno de atención pero **no maneja dinero**.
-- El **cajero** es el rol actual de quien abre turno de caja.
-- Un mismo empleado puede tener ambos permisos (negocios chicos donde el mesero también cobra).
-
-## 5. Estados
-
-### 5.1 Cuenta
-
-```
-abierta ──► por_cobrar ──► cobrada
-   │            │
-   │            └──► abierta   (pidieron algo más después de la precuenta)
-   └──────────────► anulada    (con motivo; solo cajero o dueño)
-```
-
-- **abierta**: se pueden cargar ítems y enviar comandas.
-- **por_cobrar**: el cliente pidió la cuenta. Aparece destacada en la pantalla del cajero. Si se carga otro ítem, vuelve a `abierta`.
-- **cobrada**: cerrada y convertida en venta. Ya no se modifica; las correcciones se hacen como hoy se corrigen las ventas.
-- **anulada**: cerrada sin venta. Los ítems que ya se prepararon cuentan como **merma** en el reporte.
-
-### 5.2 Ítem
-
-```
-borrador ──► enviado ──► en_preparacion ──► listo ──► entregado
-   │            │              │              │
-   └─ (se quita)└──────────────┴──────────────┴──► anulado (con motivo)
-```
-
-- **borrador**: cargado, pero todavía no se envió a cocina. Se puede quitar sin dejar rastro.
-- Los ítems **sin estación** (gaseosa, agua) pasan directo de `borrador` a `entregado` al enviar.
-- `en_preparacion` es opcional: la estación puede pasar de `enviado` a `listo` con un solo toque.
-
-## 6. Procesos
-
-### P1. Abrir una cuenta en una mesa
-
-1. El mesero ve el **mapa de mesas**: libres, ocupadas y por cobrar, con el total de cada una.
-2. Toca una mesa libre → se abre una cuenta nueva con esa mesa, el mesero como responsable y la hora.
-3. Opcional: número de personas.
-
-**Reglas**
-- Una mesa tiene como máximo **una cuenta abierta** a la vez (salvo que se junten mesas, P9).
-- Si dos meseros tocan la misma mesa libre al mismo tiempo, gana el primero; el segundo ve la cuenta que ya existe (control en la base con un índice único parcial).
-
-### P2. Cargar el pedido y enviar la comanda
-
-1. En la cuenta, el mesero busca productos (por categoría o buscador) y los agrega con cantidad y nota.
-2. Los ítems quedan en **borrador** y se ven en la cuenta.
-3. Toca **Enviar a cocina** → se crea una **comanda** con todos los ítems en borrador.
-4. Cada ítem aparece en la pantalla de **su estación**: el pacú y el pollo en Parrilla, las papas y el mote en Cocina.
-
-**Reglas**
-- El precio del ítem se **congela** al agregarlo. Si el dueño cambia el precio después, la cuenta no cambia.
-- Si el mesero sale de la cuenta con ítems en borrador, la app le avisa: "Tienes 3 platos sin enviar a cocina".
-- Un plato que va con acompañamiento de otra estación (pacú con papas y mote) se maneja con **productos separados** o con una **nota** en esta versión. Ver pregunta abierta 12.4.
-
-### P3. La estación prepara
-
-1. La pantalla de Parrilla muestra los ítems pendientes **agrupados por comanda**, del más antiguo al más nuevo, con mesa, mesero, hora, cantidad y nota.
-2. El parrillero toca el ítem → `en_preparacion` (opcional).
-3. Cuando está listo, toca **Listo**.
-4. Al mesero responsable le llega un aviso en la app: "Mesa 4: 2 pacú listos".
-
-**Reglas**
-- Una comanda con más de N minutos sin estar lista se marca en color (N configurable; por defecto 15 minutos).
-- La pantalla se actualiza sola (Supabase Realtime). Si se pierde la conexión, muestra un aviso visible.
-- Un ítem anulado que ya estaba en la pantalla se muestra **tachado** unos segundos y luego desaparece, para que la estación sepa que no lo prepare.
-
-### P4. El mesero entrega
-
-1. El mesero ve en la cuenta qué ítems están listos.
-2. Al llevarlos, los marca **entregados** (uno por uno o "entregar todo lo listo").
-
-En el piloto se puede medir si este paso aporta o molesta. Si molesta, `listo` se toma como `entregado`.
-
-### P5. Agregar más a una cuenta abierta
-
-Igual que P2. Cada envío crea una **comanda nueva**, para que la estación vea solo lo nuevo.
-
-### P6. Pedir la cuenta
-
-1. El mesero toca **Pedir la cuenta** → la cuenta pasa a `por_cobrar`.
-2. Se muestra la **precuenta**: ítems, cantidades, precios y total. Se puede mostrar en el celular al cliente, o el cliente va a la caja.
-3. En la pantalla del cajero, la cuenta aparece arriba y destacada.
-
-**Reglas**
-- Una cuenta con ítems que aún no se entregaron muestra un aviso al pedir la cuenta: "Hay 1 plato sin entregar". No lo bloquea.
-
-### P7. Cobrar
-
-1. El cajero abre la cuenta desde **Cuentas por cobrar** o desde el mapa de mesas.
-2. Revisa el total y elige el medio de pago: efectivo, QR u otros que ya existan en la app. Puede combinar medios.
-3. Si es efectivo, ingresa el monto recibido y ve el cambio.
-4. Confirma → la cuenta pasa a `cobrada`, la mesa queda **libre** y se crea una **venta** en el turno del cajero con todos los ítems no anulados.
-
-**Reglas**
-- La venta se registra **al cobrar**, no al abrir la cuenta. Así el cierre del día y el cuadre siguen funcionando igual que hoy.
-- La venta guarda una referencia a la cuenta (`order_id`) y al mesero, para los reportes.
-- El stock se descuenta **al cobrar**, igual que una venta normal. Los ítems anulados después de prepararse se reportan como merma, pero no descuentan stock en esta versión.
-- Solo se puede cobrar con un **turno de caja abierto**.
-- Si se necesita factura, se usan los mismos datos para facturar que en las ventas normales.
-
-### P8. Anular
-
-**Ítem no enviado:** el mesero lo quita sin más.
-
-**Ítem enviado:**
-1. El mesero toca **Pedir anulación** y elige un motivo: "El cliente cambió de idea", "Error del mesero", "Se demoró mucho", "Otro (texto)".
-2. El cajero o el dueño lo aprueba desde su pantalla. En un negocio sin cajero conectado, el dueño lo aprueba desde su celular.
-3. El ítem pasa a `anulado`. Si la estación ya lo había marcado listo, cuenta como merma.
-
-**Cuenta entera:** solo el cajero o el dueño, con motivo. Ejemplo: "El cliente se fue sin consumir".
-
-Todo queda en la **bitácora de la cuenta**: quién, cuándo y por qué.
-
-### P9. Cambiar o juntar mesas
-
-- **Cambiar:** "Mesa 4 → Mesa 7". La cuenta se mueve completa; la mesa 4 queda libre. Solo si la mesa de destino está libre.
-- **Juntar:** dos mesas con cuentas abiertas se unen en una cuenta. Los ítems de la segunda pasan a la primera, y la segunda se cierra como `anulada` con motivo "Unida a la cuenta X" (sin merma).
-- **Una cuenta en varias mesas** (grupo grande que junta mesas físicas): la cuenta tiene una mesa principal y mesas adicionales, que se ven ocupadas en el mapa.
-
-### P10. Mostrador y para llevar
-
-1. El cajero o el mesero toca **Nueva cuenta sin mesa** y escribe un nombre ("Don Carlos", "Para llevar 3").
-2. El resto es igual: cargar, enviar a cocina, cobrar.
-3. Si el cliente paga antes de recibir el pedido (común en mostrador), se puede **cobrar con ítems pendientes**: la cuenta pasa a `cobrada` y los ítems siguen visibles en las estaciones hasta estar listos.
-
-### P11. Turnos, cambio de mesero y cierre del día
-
-- Las cuentas son **del negocio, no del mesero**. Si un mesero termina su turno con cuentas abiertas, se **reasignan** a otro mesero (él mismo elige a quién, o el cajero o el dueño).
-- Si el cajero cierra su turno con cuentas abiertas, las cuentas siguen abiertas y las cobra el siguiente turno de caja. El cierre de turno muestra un aviso: "Quedan 2 cuentas abiertas por Bs 340".
-- **Cierre del día:** no se puede cerrar el día con cuentas abiertas. La app ofrece cobrarlas o anularlas con motivo.
-
-### P12. Configuración inicial (puesta en marcha)
-
-1. El dueño crea las **estaciones**: Parrilla, Cocina, Bebidas.
-2. Asigna una estación a cada producto (o "sin estación").
-3. Crea las **mesas** (número y nombre opcional; orden de presentación).
-4. Invita a los meseros con el rol `mesero`.
-5. En cada estación, abre la **pantalla de estación** en un celular o tablet con un código o QR que genera el dueño. El dispositivo queda vinculado a esa estación sin que nadie inicie sesión.
-
-Este proceso es buen candidato para la **puesta en marcha asistida** del plan Caja (con costo) o de Caja Fuerte (incluida).
-
-## 7. Cambios en la base de datos
-
-Una migración nueva, por ejemplo `supabase/migrations/2026121XXXXXXX_cuentas_abiertas.sql`.
-
-### 7.1 Tablas nuevas
-
-| Tabla | Columnas principales |
-|---|---|
-| `dining_tables` | `id`, `business_id`, `branch_id`, `name`, `sort`, `active` |
-| `stations` | `id`, `business_id`, `branch_id`, `name`, `sort`, `active` |
-| `station_devices` | `id`, `station_id`, `token_hash`, `created_by`, `last_seen_at`, `revoked_at` |
-| `orders` (cuentas) | `id`, `business_id`, `branch_id`, `table_id` (nullable), `label` (para cuentas sin mesa), `guests`, `status` (`abierta` / `por_cobrar` / `cobrada` / `anulada`), `waiter_id`, `opened_at`, `closed_at`, `sale_id` (nullable), `void_reason` |
-| `order_tables` | `order_id`, `table_id` (mesas adicionales de una cuenta) |
-| `order_tickets` (comandas) | `id`, `order_id`, `sent_by`, `sent_at` |
-| `order_items` | `id`, `order_id`, `ticket_id` (nullable mientras es borrador), `product_id`, `name_snapshot`, `unit_price`, `qty`, `note`, `station_id` (copiado del producto al enviar), `status`, `ready_at`, `delivered_at`, `void_reason`, `voided_by` |
-| `order_events` | `id`, `order_id`, `item_id` (nullable), `type`, `actor_id`, `payload jsonb`, `created_at` (bitácora) |
-
-### 7.2 Cambios en tablas existentes
-
-- `products`: columna `station_id` (nullable).
-- `sales` (o como se llame la tabla de ventas): columnas `order_id` y `waiter_id` (nullable).
-- `employees`: el rol `mesero` (en el enum o en la columna de permisos que ya exista).
-
-### 7.3 Reglas en la base
-
-- Índice único parcial: **una cuenta abierta por mesa**, `unique (table_id) where status in ('abierta','por_cobrar')`.
-- Las funciones que cambian estado (`send_ticket`, `request_bill`, `charge_order`, `void_item`, `void_order`, `move_order`, `merge_orders`) son **funciones RPC** con `security definer` y validan rol y estado. La app no actualiza `status` directamente.
-- `charge_order` crea la venta y cierra la cuenta **en una sola transacción**, con el mismo cálculo de totales y stock que una venta normal (reutilizar la función de ventas existente, no duplicarla).
-- RLS: cada rol ve solo las cuentas de su negocio y sucursal. La pantalla de estación solo lee los `order_items` de su estación con `status` en `enviado`, `en_preparacion` o `listo`, y solo puede cambiar ese `status`.
-- Realtime habilitado en `orders` y `order_items` para el mapa de mesas, la caja y las pantallas de estación.
-
-## 8. Pantallas
-
-| Pantalla | Quién | Qué muestra |
+| Con precio fundador | ~día 120 |
+| Sin precio fundador | ~día 150 |
+ 
+Y hay un segundo problema, del lado de Caja Simple: si el negocio paga dos meses y se va, Caja Simple cobró Bs 354 y pagó Bs 250 de bono. **Te quedan Bs 104 por un negocio que ya no está.**
+ 
+## 2. La idea
+ 
+1. **El mismo bono total**, partido en tres: una parte en el primer mes pagado, otra en el segundo, y la última cuando el negocio llegue a **4 meses pagados**.
+2. **Cada parte es menor que lo que el negocio ya pagó** en ese momento: Caja Simple nunca adelanta plata que no cobró, y nadie gana armando negocios falsos.
+3. **Menos espera:** prueba de 30 días para todos, retención de 15 días, pago cada 15 días y desde Bs 40.
+4. **La última parte (40 %) depende de que el negocio se quede.** Así el afiliado tiene motivo para acompañar al negocio después de venderle, y Caja Simple no paga el bono entero por un negocio que se va al segundo mes.
+ 
+## 3. Montos
+ 
+### 3.1 Partes del bono
+ 
+| Parte | Cuándo se gana | % del bono |
 |---|---|---|
-| **Mapa de mesas** | Mesero, cajero, dueño | Cuadrícula de mesas: libre (gris), ocupada (con total y minutos), por cobrar (destacada). Botón "Cuenta sin mesa". |
-| **Cuenta** | Mesero, cajero, dueño | Ítems por estado, total, notas, botones Enviar a cocina, Pedir la cuenta, Cambiar mesa, Pedir anulación. |
-| **Pantalla de estación** | Dispositivo de estación | Tarjetas por comanda (mesa, mesero, hora, ítems, notas), en letra grande. Tocar = listo. Contador de pendientes. |
-| **Caja: cuentas por cobrar** | Cajero | Lista con las cuentas `por_cobrar` primero, luego las abiertas. Cobro con cambio. Anulaciones pendientes de aprobar. |
-| **Configuración: mesas y estaciones** | Dueño | Alta, orden y desactivación. Asignar estación a productos (en lote). Generar código de pantalla de estación. |
-| **Reportes** | Dueño | Ventas por mesero, ticket promedio por mesa, anulaciones (por motivo y por persona), merma, tiempo promedio de preparación por estación y hora. |
-
-**Modo en vivo** (ya existe en Caja): agregar las mesas ocupadas y el total en cuentas abiertas.
-
-Diseño: la pantalla de mesero se usa **de pie y con una mano**. Botones grandes, pocos toques para cargar los platos más vendidos (fila de "favoritos" arriba).
-
-## 9. Planes
-
-| | Libreta | Caja | Caja Fuerte |
+| 1 | El negocio completa **1 mes pagado** (su primer pago) | **24 %** |
+| 2 | El negocio completa **2 meses pagados** | **36 %** |
+| 3 | El negocio completa **4 meses pagados** | **40 %** |
+ 
+Un pago anual cuenta 12 meses: las tres partes salen juntas con ese pago.
+ 
+| Plan del cobro | Bono total | Parte 1 | Parte 2 | Parte 3 |
+|---|---|---|---|---|
+| Caja, precio normal | Bs 250 | **Bs 60** | **Bs 90** | **Bs 100** |
+| Caja, precio fundador (× 0,72) | Bs 180 | **Bs 43** | **Bs 65** | **Bs 72** |
+| Caja Fuerte, precio normal | Bs 450 | **Bs 108** | **Bs 162** | **Bs 180** |
+| Caja Fuerte, precio fundador (× 0,72) | Bs 324 | **Bs 78** | **Bs 117** | **Bs 129** (*) |
+ 
+(*) La última parte se calcula como el total menos las dos anteriores, para que no se pierda ni sobre un boliviano por redondeo (ver 5.3).
+ 
+Los totales **no cambian** respecto de hoy (`referral_bonus_by_plan` y `referral_founder_factor` se mantienen).
+ 
+### 3.2 Qué gana cada uno
+ 
+Lo que queda por negocio después del bono, sin contar costos fijos (Vercel, Supabase, Upstash). Caja Fuerte ya descuenta ~US$ 3,50 al mes de IA.
+ 
+**Caja, precio normal (Bs 177 al mes):**
+ 
+| El negocio se va después de… | Cobrado | Afiliado hoy | Te queda hoy | Afiliado con esto | Te queda con esto |
+|---|---|---|---|---|---|
+| 1 pago | 177 | 0 | 177 | **60** | **117** |
+| 2 pagos | 354 | 250 | 104 | **150** | **204** |
+| 4 pagos | 708 | 250 | 458 | **250** | **458** |
+| 12 pagos | 2.124 | 250 | 1.874 | **250** | **1.874** |
+ 
+**Caja, precio fundador (Bs 124 al mes):**
+ 
+| Se va después de… | Cobrado | Afiliado hoy | Te queda hoy | Afiliado con esto | Te queda con esto |
+|---|---|---|---|---|---|
+| 1 pago | 124 | 0 | 124 | **43** | **81** |
+| 2 pagos | 248 | 180 | 68 | **108** | **140** |
+| 4 pagos | 496 | 180 | 316 | **180** | **316** |
+ 
+**Caja Fuerte (normal ~Bs 300 netos al mes; fundador ~Bs 198):**
+ 
+| Se va después de… | Te queda hoy (normal / fundador) | Te queda con esto (normal / fundador) |
+|---|---|---|
+| 1 pago | 300 / 198 | **192 / 120** |
+| 2 pagos | 150 / 72 | **330 / 201** |
+| 4 pagos | 750 / 468 | **750 / 468** |
+ 
+**Lectura:**
+ 
+- Al **afiliado** le llega plata desde el primer pago, y a los 2 meses ya cobró el 60 % del bono. Hoy, en ese punto, no cobró nada.
+- A **Caja Simple** en Caja nunca le queda menos del ~55 % de lo cobrado; en Caja Fuerte, contando la IA, baja a ~48 % (normal) y ~42 % (fundador) tras 2 pagos. El peor caso de hoy (el negocio que paga 2 meses y se va) mejora del 29 % al 58 % en Caja.
+- Al **negocio** no le cuesta nada más: el bono sale de lo que ya paga.
+- Si el negocio se queda 4 meses o más, **todos quedan exactamente igual que hoy**.
+ 
+### 3.3 Calendario
+ 
+Caja con pago mensual, contando desde que el negocio crea su cuenta:
+ 
+| Momento | Hoy, fundador | Hoy, sin fundador | **Con esto** |
 |---|---|---|---|
-| Cuentas abiertas (sin mesas ni estaciones) | Sí | Sí | Sí |
-| Mesas | No | Sí | Sí |
-| Estaciones y pantallas de estación | No | Sí | Sí |
-| Meseros | No (no hay empleados) | Cuentan dentro del límite de empleados | Ilimitados |
-| Reportes por mesero y anulaciones | No | Sí | Sí |
-
-- Las **pantallas de estación no cuentan como empleados**.
-- **Problema con el límite de Caja:** el restaurante piloto tiene 2 o 3 meseros y 1 cajero, o sea **3 o 4 empleados**, y Caja permite 3. Opciones en la pregunta abierta 12.1.
-
-## 10. Riesgos
-
-- **Conexión:** si el wifi o los datos fallan, los meseros no pueden enviar comandas. En esta versión la app **avisa con claridad** y no pierde lo cargado (los ítems en borrador se guardan en el dispositivo hasta que vuelva la conexión). El modo sin conexión completo queda para después. En el piloto, confirmar la calidad de la conexión del local.
-- **Adopción en hora pico:** si cargar un pedido es más lento que escribirlo en papel, los meseros vuelven al papel. La meta es **cargar un pedido típico en menos de 20 segundos**.
-- **Pantallas en cocina:** calor, grasa y manos ocupadas. Un celular viejo en un soporte, con letra grande y un solo toque por ítem. Evaluar si prefieren papel impreso (sección 2.2).
-- **Celulares de los meseros:** confirmar que cada mesero tiene un celular con datos o wifi. Si no, una tablet compartida.
-
-## 11. Orden de implementación
-
-1. **Migración:** tablas, índice único de mesa, rol `mesero`, `station_id` en productos, funciones RPC, RLS y Realtime.
-2. **Configuración:** mesas, estaciones, productos con estación y código de pantalla de estación.
-3. **Cuenta y mapa de mesas** (P1, P2, P5, P9, P10), con tests de las RPC.
-4. **Pantalla de estación** (P3) con Realtime.
-5. **Caja: cobro de cuentas** (P6, P7), reutilizando la creación de ventas, y **anulaciones** (P8).
-6. **Turnos y cierre del día** con cuentas abiertas (P11).
-7. **Reportes** por mesero, anulaciones y tiempos.
-8. Versión: es una función nueva, así que según `AGENTS.md` correspondería un cambio **menor** (revisar si se lanza junto con la 1.0.0 de los planes nuevos). Nota en `src/content/novedades/`.
-
-## 12. Preguntas abiertas
-
-1. **Límite de empleados de Caja con meseros.** Opciones:
-   - a) Subir el tope de Caja a 5 personas. Los restaurantes casi siempre van a tener más de 3, y el costo para Caja Simple no cambia.
-   - b) Que los meseros cuenten aparte con un tope propio (por ejemplo, 3 empleados de caja + 5 meseros). Más justo, pero complica explicar el plan.
-   - c) Mantener 3 y que el restaurante pase a Caja Fuerte. Riesgo: Bs 360 al mes puede espantar al primer restaurante.
-2. ¿El dueño puede cobrar en este negocio, o se mantiene `owner_does_not_operate_cash`?
-3. ¿El cliente paga en la mesa (el mesero lleva el QR o el cambio) o va a la caja? Si paga en la mesa, el mesero estaría manejando dinero y cambia el modelo de roles.
-4. **Platos con acompañamiento de otra estación** (pacú con papas y mote): ¿productos separados, nota, o "combos" que se dividen solos entre Parrilla y Cocina? Los combos son lo correcto a mediano plazo, pero se puede empezar con productos separados.
-5. ¿Las bebidas las sirve el mesero o hay una estación de bebidas?
-6. ¿Prefieren pantallas o papel impreso en cocina?
-7. ¿Hay medio plato, porción o precios por tamaño (pacú chico / grande)? Si sí, ¿son productos distintos?
-
-## 13. Qué observar en la visita de hora pico
-
-- Cuánto tarda hoy un mesero en tomar un pedido y llevarlo a cocina.
-- Cómo se reparte la comanda entre parrilla y cocina (¿una sola hoja?, ¿la cantan en voz alta?).
-- Cuándo y cómo llega la comanda a la pizarra, y cómo la encuentra el cajero.
-- Si hay errores: comandas perdidas, mesas confundidas, platos no cobrados, clientes esperando para pagar.
-- Cuántos pedidos son de mostrador o para llevar, y cómo se cobran.
-- Conexión a internet del local y qué celulares usan los meseros.
-- Cómo toman y anotan las reservas (para la versión siguiente).
-
-## 14. Qué validar en el piloto
-
-- Los meseros usan la app en hora pico **sin volver al papel**, al menos la segunda semana.
-- La pizarra desaparece.
-- Cero cuentas abiertas al cierre del día sin explicación.
-- El dueño mira el reporte por mesero o de anulaciones al menos una vez por semana.
-- Cuánto pagarían: ¿Caja a precio fundador (~Bs 130) les parece razonable?
+| Termina la prueba / primer pago | día 60 | día 60 | **día 30** |
+| Parte 1 se puede cobrar | — | — | **día 45** |
+| Segundo pago | día 90 | día 120 | **día 60** |
+| Parte 2 (o el bono entero hoy) se puede cobrar | día 120 | día 150 | **día 75** |
+| Parte 3 se puede cobrar | — | — | **día 135** (fundador) / **día 165** (sin fundador, por el mes gratis) |
+ 
+## 4. Reglas
+ 
+### 4.1 Lo que recibe el referido
+ 
+| Beneficio | Hoy | Con esto |
+|---|---|---|
+| Prueba de Caja | 60 días | **30 días** (como todos) |
+| Precio fundador asegurado (hasta 30 cupos en total) | Sí | **Sí, sin cambios** |
+| Mes gratis (solo si ya no hay precio fundador) | En el primer pago | **En el segundo pago** (o en el primero si es anual) |
+| Puesta en marcha por el afiliado | Sí | **Sí** (ver 4.4) |
+ 
+- Los 60 días eran el atraso más grande. Mientras dure el programa fundador, lo que más pesa para el referido es el **precio fundador asegurado**, no la prueba más larga.
+- El mes gratis se sigue dando completo; solo se mueve para que el primer y el segundo pago queden a un mes de distancia.
+ 
+### 4.2 Cuándo se gana cada parte
+ 
+- Se cuentan los **meses pagados** del negocio: cada cobro mensual pagado suma 1, cada anual suma 12. **El mes gratis y la prueba no suman.**
+- Al activar un cobro (`activate_plan_charge`), se crean **todas las partes cuyo umbral se alcanzó y que todavía no existen** para ese negocio. Así:
+  - Un pago anual crea las tres partes juntas.
+  - Si por algún motivo faltó una parte, el pago siguiente la pone al día.
+- **Cada parte usa el plan y el descuento del cobro que la crea**: si el negocio paga Caja y después pasa a Caja Fuerte, la parte 3 se calcula sobre Caja Fuerte.
+- Una parte por negocio y por número de parte (índice único).
+- Si el negocio cambia de dueño o de afiliado, no cambia nada: `referred_by` del negocio no se toca (como hoy).
+ 
+### 4.3 Retención y pago al afiliado
+ 
+| | Hoy | Con esto |
+|---|---|---|
+| Retención por parte | 30 días | **15 días** |
+| Frecuencia de pago | Una vez al mes | **Dos veces al mes** (días 1 y 16) |
+| Mínimo para pagar | Bs 100 | **Bs 40** |
+ 
+- Los pagos de los negocios los verificas tú a mano (QR o transferencia), así que casi no hay pagos que se reviertan: 15 días alcanzan para detectar un error.
+- Con Bs 40 de mínimo, un afiliado con **un solo** negocio en Caja ya cobra la parte 1, también con precio fundador (Bs 43).
+- Los días de 3.3 son cuando la plata **se libera**; con pagos los días 1 y 16, la transferencia llega hasta 16 días después.
+- Si alguna vez se anula un cobro ya activado, las partes **no pagadas** creadas por ese cobro se anulan también (ver 5.5).
+ 
+### 4.4 Puesta en marcha: la plata del día cero
+ 
+- En **Caja**, el afiliado le deja la app lista al negocio (productos, turnos, equipo, mesas y estaciones si es restaurante) y **se la cobra directamente al negocio**. Caja Simple publica un **precio de referencia de Bs 120** para que sea parejo entre afiliados y el negocio sepa qué esperar.
+- Es la única plata que el afiliado puede ver **el mismo día** que instala, y no le cuesta nada a Caja Simple.
+- En **Caja Fuerte** la puesta en marcha va incluida. Ver pregunta abierta 9.1.
+ 
+### 4.5 Cupos fundador: sin cambios
+ 
+- Siguen **20 cupos para cualquiera** (`founder_slots`) y **30 en total para referidos** (`referral_founder_slots`). O sea, 10 exclusivos para referidos.
+- El descuento fundador (30 %) y el factor del bono (0,72) son **casi iguales**: el bono baja en la misma proporción que lo que paga el negocio. Por eso el bono en partes es justo también con precio fundador.
+- Con prueba de 30 días, los referidos ocupan su cupo fundador **un mes antes** que hoy. Es lo esperado: el cupo se ocupa con el primer pago, como siempre.
+- La parte 3 (mes 4) siempre cae dentro del año fundador, así que las tres partes de un negocio fundador usan el factor 0,72.
+ 
+## 5. Cambios en la base de datos
+ 
+Una migración nueva, por ejemplo `supabase/migrations/2026121XXXXXXX_referral_bonus_stages.sql`.
+ 
+### 5.1 `billing_settings`
+ 
+```sql
+alter table public.billing_settings
+  add column referral_bonus_stages jsonb not null
+    default '[{"stage": 1, "months": 1, "share": 0.24}, {"stage": 2, "months": 2, "share": 0.36}, {"stage": 3, "months": 4, "share": 0.40}]'
+    check (jsonb_typeof(referral_bonus_stages) = 'array'),
+  add column referral_payout_min_bs integer not null default 40 check (referral_payout_min_bs >= 0);
+ 
+comment on column public.billing_settings.referral_bonus_stages is
+  'Partes del bono del afiliado: cada una se gana cuando el negocio llega a `months` meses pagados y vale `share` del bono del plan. Las shares suman 1.';
+ 
+update public.billing_settings set referral_trial_days = 30, referral_hold_days = 15;
+alter table public.billing_settings
+  alter column referral_trial_days set default 30,
+  alter column referral_hold_days set default 15;
+```
+ 
+- Validar en la migración (o con un trigger) que las `share` sumen 1 y que `months` sea creciente.
+- `referral_bonus_by_plan` (`{"Negocio": 250, "Pro": 450}`) y `referral_founder_factor` (0,72) **no cambian**.
+ 
+### 5.2 `referral_commissions`
+ 
+```sql
+alter table public.referral_commissions add column stage smallint check (stage between 0 and 9);
+-- Los bonos completos de antes quedan como parte 0: un negocio con parte 0 no genera partes nuevas.
+update public.referral_commissions set stage = 0 where kind = 'bono';
+alter table public.referral_commissions add constraint referral_commissions_stage_kind
+  check ((kind = 'bono') = (stage is not null));
+ 
+drop index public.referral_commissions_one_bonus_idx;
+create unique index referral_commissions_bonus_stage_idx
+  on public.referral_commissions (business_id, stage) where kind = 'bono';
+ 
+-- Un mismo cobro puede crear varias partes. Sin «nulls not distinct»: charge_id queda en null al borrar un negocio y
+-- esas filas chocarían entre sí.
+alter table public.referral_commissions drop constraint referral_commissions_charge_kind_key;
+create unique index referral_commissions_commission_idx on public.referral_commissions (charge_id) where kind = 'comision';
+```
+ 
+- Agregar `void_reason text` y `voided_at timestamptz` si se implementa 5.5.
+ 
+### 5.3 Meses pagados
+ 
+```sql
+create function private.paid_months(p_business uuid) returns integer
+language sql stable set search_path = '' as $$
+  select coalesce(sum(case c.period when 'mensual' then 1 else 12 end), 0)::integer
+  from public.plan_charges c
+  where c.business_id = p_business and c.paid_at is not null
+$$;
+```
+ 
+### 5.4 `private.activate_plan_charge`
+ 
+Reescribir con `create or replace` partiendo de la versión de `20261209210629_planes_libreta_caja_fuerte.sql`. Cambian dos bloques.
+ 
+**Mes gratis del referido** (hoy, en el primer pago sin descuento):
+ 
+- **Mensual:** se suma en el **segundo pago** del negocio (`v_paid_months_before = 1`) si ese cobro no tiene descuento fundador.
+- **Anual:** se suma en el **primer pago**, como hoy (13 meses).
+- Un solo mes gratis por negocio: guardar `businesses.referral_free_month_at date` (nuevo) y no darlo si ya está puesto.
+ 
+**Bono** (hoy, una fila en el segundo pago):
+ 
+```sql
+-- v_months_before: private.paid_months(v_business.id) antes de marcar este cobro pagado.
+-- v_months_after:  v_months_before + (1 si mensual, 12 si anual).
+if v_affiliate.id is not null
+   and not exists (select 1 from public.referral_commissions r
+                   where r.business_id = v_business.id and r.kind = 'bono' and r.stage = 0) then
+  v_total := coalesce((v_settings.referral_bonus_by_plan ->> v_charge.plan::text)::numeric, 0)
+             * case when v_charge.discount > 0 and coalesce(v_charge.discount_reason, 'fundador') = 'fundador'
+                    then v_settings.referral_founder_factor else 1 end;
+  for v_stage in select * from jsonb_to_recordset(v_settings.referral_bonus_stages)
+                   as s(stage smallint, months integer, share numeric) order by s.stage loop
+    continue when v_months_after < v_stage.months;
+    -- Última parte: el total menos lo ya calculado para las anteriores, para que sumen exacto.
+    v_amount := case when v_stage.stage = (select max((e ->> 'stage')::smallint) from jsonb_array_elements(v_settings.referral_bonus_stages) e)
+                     then round(v_total) - (select coalesce(sum(round(v_total * (e ->> 'share')::numeric)), 0)
+                                            from jsonb_array_elements(v_settings.referral_bonus_stages) e
+                                            where (e ->> 'stage')::smallint < v_stage.stage)
+                     else round(v_total * v_stage.share) end;
+    insert into public.referral_commissions (affiliate_id, charge_id, business_id, business_name, charge_bs, kind, stage, amount_bs, payable_at)
+    values (v_affiliate.id, v_charge.id, v_business.id, v_business.name, v_charge.amount_bs, 'bono', v_stage.stage, v_amount,
+            now() + make_interval(days => v_settings.referral_hold_days))
+    on conflict (business_id, stage) where kind = 'bono' do nothing;
+  end loop;
+end if;
+```
+ 
+- La comisión % opcional (`affiliates.rate > 0`) **no cambia**.
+- El cálculo de la última parte usa el plan y el descuento del cobro que la crea. Si las partes salieron con planes distintos, el total puede no ser redondo: es correcto, porque cada parte sigue al plan que el negocio pagaba en ese momento.
+ 
+### 5.5 Anular un cobro (si existe o cuando exista)
+ 
+Si se agrega una función para anular un cobro ya activado: las filas de `referral_commissions` de ese `charge_id` con `paid_out_at is null` se marcan `voided_at = now()` con motivo, y dejan de sumar en los totales del afiliado. Lo ya pagado no se toca.
+ 
+### 5.6 Pago al afiliado
+ 
+- La consulta de la doc pasa a usar `billing_settings.referral_payout_min_bs` (40); `private.pay_commissions` no tiene mínimo.
+- La consulta de quién está listo para cobrar excluye las filas anuladas.
+ 
+### 5.7 Tests (`supabase/tests/`, como `salon.test.sql`)
+ 
+`referral_bonus_stages.test.sql`:
+ 
+- Referido en Caja, mensual, precio normal: pago 1 → parte 1 de Bs 60; pago 2 → parte 2 de Bs 90; pago 3 → nada; pago 4 → parte 3 de Bs 100. Total Bs 250.
+- Igual con precio fundador: 43 + 65 + 72 = 180.
+- Caja Fuerte fundador: 78 + 117 + 129 = 324 (la última ajusta el redondeo).
+- Primer pago anual: las tres partes juntas, con el mismo `charge_id`.
+- Negocio con un bono viejo (parte 0): no genera partes nuevas.
+- Negocio sin afiliado activo: no genera nada.
+- Mes gratis: mensual sin fundador lo suma en el segundo pago; anual en el primero; nunca dos veces.
+- `payable_at` = activación + 15 días.
+ 
+## 6. Cambios en la app
+ 
+### 6.1 Datos
+ 
+- `src/data/billing.ts` › `referralPerks`: devolver también las partes (`stages: { stage, months, share }[]`), los montos por parte para Caja y Caja Fuerte, normal y fundador, `holdDays` y `payoutMinBs`, leídos de `billing_settings`.
+- `src/data/plans.ts`:
+  - `bonusStages(total, stages)`: misma cuenta que la base, con la última parte como resto. Test de paridad en `plans.test.ts` con los cuatro casos de 3.1.
+  - `referralOffer`: el mes gratis dice «en tu segundo pago»; la prueba sale de `trialDays` (ahora 30).
+ 
+### 6.2 `/app/cuenta/afiliado`
+ 
+- **Portada:** «Bs 250 por negocio» sigue igual. Debajo: «Bs 60 desde su primer pago».
+- **Cómo ganas** (reemplaza los textos de las líneas ~232 y ~264): una línea de tiempo de tres pasos:
+  1. «Paga su primer mes → **Bs 60**»
+  2. «Paga su segundo mes → **Bs 90**»
+  3. «Cumple 4 meses pagados → **Bs 100**»
+ 
+  con Caja Fuerte y precio fundador debajo, en letra chica.
+- **«En camino» (nuevo):** una fila por negocio referido, con:
+  - Nombre, plan y estado: «En prueba, le quedan 12 días», «1 mes pagado», «Se fue a Libreta».
+  - **Lo que viene:** «Bs 90 cuando pague su segundo mes».
+  - **Lo ganado** de ese negocio y lo que falta para el total.
+ 
+  Necesita una función `public.affiliate_pipeline()` (`affiliate_referrals()` ya existe: son los contadores) (`security definer`, solo para el afiliado logueado) que devuelva nombre del negocio, plan, `plan_until`, si está en prueba, meses pagados y partes creadas. Sin datos de ventas del negocio: solo lo necesario para el bono.
+- **Tu saldo:** «Retenido · 15 días desde el pago del cliente». `PAYOUT_MIN` sale de `referralPerks` (40), no fijo en 100. «Te pagamos los días 1 y 16, desde Bs 40».
+- **Condiciones:** actualizar retención, mínimo, frecuencia y la regla de los 4 meses. Agregar el precio de referencia de la puesta en marcha (Bs 120).
+ 
+### 6.3 Otras pantallas
+ 
+- `/r/[codigo]` y `AffiliateInvite`: el texto de `referralOffer` (30 días de prueba; mes gratis en el segundo pago).
+- `/app/[negocio]/plan`: si el negocio es referido, «Tu mes gratis se suma en tu segundo pago»; `freeMonths` y `paidUntil()` usan la misma regla que la base.
+- Ayuda y preguntas frecuentes del afiliado.
+ 
+## 7. Qué pasa con lo que ya existe
+ 
+- **Bonos ya creados** (completos, de Bs 120/60 o Bs 250/180): quedan como parte 0 y se pagan igual. Ese negocio ya no genera partes.
+- **Negocios referidos que ya pagaron una vez y todavía no tienen bono:** con su próximo pago llegan a 2 meses y se crean **las partes 1 y 2 juntas**. Nadie pierde.
+- **Pruebas de 60 días en curso:** se respetan hasta su fecha. Los 30 días aplican a pruebas que se activen desde el deploy.
+- **Referidos que ya recibieron el mes gratis en su primer pago:** `referral_free_month_at` se completa en la migración para ellos, así no lo reciben dos veces.
+- **Afiliados activos:** avisarles por WhatsApp antes del deploy con la tabla de 3.1 y el calendario de 3.3. El mensaje clave: «cobras antes, el total es el mismo».
+ 
+## 8. Orden de implementación
+ 
+1. Migración: columnas, índices, `paid_months`, `activate_plan_charge`, datos viejos (parte 0 y `referral_free_month_at`).
+2. Tests de la base (5.7) y de paridad en `plans.test.ts`.
+3. `referralPerks`, `bonusStages`, `referralOffer`.
+4. `affiliate_referrals()` y la sección «En camino».
+5. Textos de afiliado, `/r/[codigo]`, Plan y ayuda.
+6. `docs/planes-de-suscripcion.md` › Afiliados: reemplazar las secciones de bono, lo que recibe el referido y pago al afiliado.
+7. Versión: entra en la **1.0.0** pendiente (cambia reglas del programa, no cómo se usa la app). Nota en `src/content/novedades/` para afiliados.
+8. Aplicar la migración en producción antes del deploy de Vercel. Hacer un cobro de prueba mensual de un negocio referido y revisar que aparezca la parte 1 con `payable_at` a 15 días.
+ 
+## 9. Preguntas abiertas
+ 
+1. **Puesta en marcha en Caja Fuerte (decidido).** Caja Simple paga **Bs 80 con la parte 2**: se confirma con el dueño y se marca con `private.confirm_referral_setup(negocio)`. En el peor caso con ese pago (2 meses) quedan ~Bs 252 (normal) y ~Bs 121 (fundador).
+2. **¿30 días de prueba también para referidos, o 45?** Con 45 el referido siente que gana algo más, y el afiliado espera 15 días más. Este documento asume 30.
+3. **¿La parte 3 a los 4 meses o a los 3?** A los 3 el afiliado cobra un mes antes, y en Caja a Caja Simple le quedan Bs 281 si el negocio se va justo después (en vez de Bs 458 a los 4). Este documento asume 4.
+4. **Pago dos veces al mes:** confirmar que te da el tiempo para hacer las transferencias a mano. Si no, una vez al mes con mínimo de Bs 40 sigue siendo mejor que hoy (el mínimo quedó en Bs 40).
+ 

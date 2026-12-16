@@ -4,7 +4,7 @@ Oct 29, 2026 · @miguel teran
 
 ## Recomendación
 
-**Lo que se paga es trabajar con otras personas.** El plan gratis, **Libreta**, es para quien atiende solo su negocio, y se paga cuando el negocio suma empleados: turnos, cuadre por persona y quién vendió qué. Ventas, gastos y stock quedan gratis, para que Libreta sea útil de verdad y funcione como vitrina. Los empleados nunca pagan: paga el negocio. Especificación completa y números: `IDEAS.md` (9 de diciembre de 2026).
+**Lo que se paga es trabajar con otras personas.** El plan gratis, **Libreta**, es para quien atiende solo su negocio, y se paga cuando el negocio suma empleados: turnos, cuadre por persona y quién vendió qué. Ventas, gastos y stock quedan gratis, para que Libreta sea útil de verdad y funcione como vitrina. Los empleados nunca pagan: paga el negocio.
 
 El plan es **de cada negocio**: quien tiene dos negocios paga cada uno por separado, y trabajar como empleado en un negocio ajeno nunca cuesta.
 
@@ -84,10 +84,10 @@ Con tasa mayor que 0, la app vuelve sola a mostrar «+ impuestos» en los precio
 
 ## Criterios detrás
 
-- **Se paga por trabajar con otros.** Controlar a otros (turnos, cuadre por persona, quién vendió qué) es el valor de Caja Simple; quien trabaja solo no lo necesita y quien paga sueldos sí. Con Bs 64 por negocio hacían falta ~150 negocios pagando para vivir de la app; con este modelo, unos 40 (`IDEAS.md` › 9).
+- **Se paga por trabajar con otros.** Controlar a otros (turnos, cuadre por persona, quién vendió qué) es el valor de Caja Simple; quien trabaja solo no lo necesita y quien paga sueldos sí. Con Bs 64 por negocio hacían falta ~150 negocios pagando para vivir de la app; con este modelo, unos 40.
 - **No limitar la cantidad de ventas.** Un tope de "X ventas al mes" castiga al negocio justo cuando le va bien y anima a no registrar todo.
 - **Libreta es útil de verdad:** ventas, gastos, stock y cierre del día son gratis, con 150 productos y 90 días de historial.
-- **Prueba de 30 días de Caja** (60 si llega con el enlace de un afiliado). Todo negocio nace en Libreta; la dueña activa la prueba cuando quiera, desde la página Plan (una sola prueba por persona). Después baja a Libreta sin borrar nada.
+- **Prueba de 30 días de Caja** (la misma para quien llega con el enlace de un afiliado). Todo negocio nace en Libreta; la dueña activa la prueba cuando quiera, desde la página Plan (una sola prueba por persona). Después baja a Libreta sin borrar nada.
 - **Precio anclado en dólares.** Vercel, Supabase y Upstash se pagan en dólares. Con el precio en US$, una devaluación del boliviano no se come el margen. El precio en dólares se revisa una vez al año.
 - **Plan anual con 2 meses gratis.** Da caja por adelantado y reduce cancelaciones.
 - **Precio fundador.** Los primeros 20 negocios pagan 30 % menos durante el primer año a cambio de opiniones. No es de por vida, porque un descuento permanente ata el ingreso aunque suban los costos.
@@ -178,7 +178,7 @@ pnpm dlx supabase db query --db-url "$DB_URL" "update public.billing_settings se
 
 ### Afiliados
 
-Socios aprobados a mano recomiendan Caja Simple con su link y ganan un **bono único por cada negocio que se queda** (migraciones `20261112130000_affiliates.sql` y `20261209171341_referral_bonus.sql`).
+Socios aprobados a mano recomiendan Caja Simple con su link y ganan un **bono por cada negocio que traen, en tres partes** (migraciones `20261112130000_affiliates.sql`, `20261209171341_referral_bonus.sql` y `20261216120000_referral_bonus_stages.sql`; especificación y números en `IDEAS.md`).
 
 - **A quién buscar:** a quien ya visita decenas de tiendas por día: preventistas y distribuidores de bebidas, lácteos o abarrotes, y mayoristas. Uno que cierra 10 negocios en Caja en un mes se lleva Bs 2.500 en bonos sin cambiar su recorrido. El cliente que paga es el local fijo con al menos un empleado (tienda, almacén, restaurante, ropa americana, farmacia de barrio): el que siente «falta plata y no sé quién fue». El ambulante que atiende solo su puesto se queda en Libreta.
 - **Alta:** solo con SQL, sobre una cuenta que ya existe. `rate` es un % recurrente opcional (0 por defecto; 0,10 = 10 %, tope 0,5) que se suma al bono, por ejemplo para un afiliado que trae volumen.
@@ -190,21 +190,22 @@ pnpm dlx supabase db query --db-url "$DB_URL" "insert into public.affiliates (id
 - **Link:** `/r/<código>` (`src/pages/r/[codigo].astro`) abre una invitación: «Ana T. te invita» (`public.referral_invite`: nombre e inicial de un afiliado activo), lo que recibe y «Crear mi cuenta gratis». Sin sesión guarda la cookie `ref` por 60 días (no pisa una anterior) y `/auth/crear-cuenta` recuerda quién invitó; con sesión, muestra los beneficios y el botón **«Activar beneficio»** solo si la cuenta puede usarlo (`public.referral_claimable`: «si», «ya» o «no»). El botón llama a la Action `claimReferral`, que usa `claim_referral`; abrir la página no activa nada. Activarlo también deja referidos los negocios propios que ya creó (todos, porque no tiene pagos) y alarga su prueba vigente a `referral_trial_days` (migración `20261125224233_referral_claim_existing.sql`). Un código que no existe muestra «Este enlace ya no está activo» y no guarda nada. Al crear la cuenta (`signup.ts`, o `callback.ts` con Google o al confirmar el correo), `claimReferral` llama a `public.claim_referral`, que deja `profiles.referred_by` solo si la cuenta tiene menos de 7 días, no tiene referido, no es la del afiliado y nunca pagó un plan. Cada negocio que crea después (o ya creado, si activó el beneficio con el botón) copia `referred_by` (trigger `businesses_copy_referral`), así que una transferencia no cambia de afiliado.
 - **Lo que recibe el referido** (migración `20261125182042_referral_founder_and_free_month.sql`; el texto que comparte el afiliado sale de `referralOffer` en `src/data/plans.ts`):
   - **Mientras dure el programa fundador:** precio fundador asegurado. `create_plan_charge` le da cupo hasta `referral_founder_slots` (30) fundadores en total; a uno directo, hasta `founder_slots` (20). Así quedan 20 cupos para cualquiera y 10 más solo para referidos. La barra lo dice cuando hay cookie `ref` (`SiteLayout`) o el negocio es referido (`Sidebar`, página de plan).
-  - **Después:** un mes gratis. Si el primer pago del negocio no tiene descuento, `activate_plan_charge` le suma `referral_free_months` (1) meses: si paga un mes tiene 2, y si paga el año tiene 13. No hay cobros de Bs 0, y la comisión se calcula sobre lo pagado.
-  - **Prueba de 60 días** (`referral_trial_days`) en vez de 30, cuando la activa en un negocio referido (`start_trial`; `copy_referral` le pone `referred_by`).
-  - **Puesta en marcha:** en Caja, el afiliado le deja la app lista (importa los productos, arma los turnos e invita al equipo) y se la cobra directo al negocio, por ejemplo Bs 100. Caja Simple no interviene en ese cobro: el afiliado gana por el trabajo, no solo por la venta.
+  - **Después:** un mes gratis. Si el negocio nunca tuvo descuento, `activate_plan_charge` le suma `referral_free_months` (1) meses en su **segundo pago** mensual, o en el primero si es anual (13 meses). Una sola vez (`businesses.referral_free_month_at`). No hay cobros de Bs 0.
+  - **Prueba de 30 días** (`referral_trial_days`), la misma que todos.
+  - **Puesta en marcha:** el afiliado le deja la app lista. En Caja se la cobra directo al negocio (precio de referencia: Bs 120). En Caja Fuerte va incluida para el negocio y Caja Simple le paga al afiliado Bs 80 (ver abajo).
   - Los cobros viejos con `discount_reason = 'referido'` (20 % en el primer pago) quedan en el historial.
-- **Bono:** al activar un cobro, `activate_plan_charge` crea una fila `kind = 'bono'` en `referral_commissions` si el negocio tiene un afiliado activo y es su **segundo pago**, o el primero si es **anual**. Uno por negocio (índice único parcial). Monto según el plan de ese cobro, de `billing_settings.referral_bonus_by_plan` (`{"Negocio": 250, "Pro": 450}`): Bs 250 por Caja y Bs 450 por Caja Fuerte; con precio fundador, por `referral_founder_factor` (0,72): Bs 180 y Bs 324. Hasta la versión 1.0.0 era Bs 120 (Bs 60 con precio fundador). Esperar al segundo pago protege de negocios que entran solo para el bono y se van.
-  - **Por qué no el 30 % por 12 meses** (el modelo anterior, hasta la versión 0.8.0): ~Bs 230 por negocio pagados de a Bs 19 al mes. Al afiliado le sirve más cobrar de una vez, y a Caja le cuesta menos. Las comisiones ya creadas se pagan igual.
+- **Bono:** el total depende del plan (`referral_bonus_by_plan`: Bs 250 Caja, Bs 450 Caja Fuerte; con precio fundador × `referral_founder_factor` 0,72: Bs 180 y Bs 324) y se gana en tres partes (`referral_bonus_stages`): **24 %** con el primer mes pagado, **36 %** con el segundo y **40 %** al cumplir 4. Un anual cuenta 12 y da las tres. La prueba y el mes gratis no cuentan. `activate_plan_charge` crea las partes alcanzadas que falten (`kind = 'bono'`, `stage` 1 a 3), cada una con el plan y el descuento de ese cobro; la última es el total menos las anteriores. Caja: 60 + 90 + 100 (fundador 43 + 65 + 72); Caja Fuerte: 108 + 162 + 180 (fundador 78 + 117 + 129). Los bonos completos de antes quedan como `stage` 0 y los negocios que ya dieron comisión % llevan `referral_no_bonus`: ninguno genera partes.
+  - **Por qué en partes:** el afiliado cobra desde el primer pago, cada parte es menor que lo que el negocio ya pagó y el 40 % final depende de que se quede.
+- **Puesta en marcha en Caja Fuerte:** después de confirmarla con quien es titular del negocio, un administrador la marca con `select private.confirm_referral_setup('<id del negocio>');`. La fila `kind = 'puesta'` (`referral_setup_bs`, Bs 80) sale una sola vez, cuando además el negocio lleva 2 meses pagados y paga Caja Fuerte.
 - **Comisión % (opcional):** solo si el afiliado tiene `rate > 0`. Una fila `kind = 'comision'` por cobro dentro de los `referral_months` (12) desde el **primer pago**: `round(amount_bs × rate × meses / meses_del_período)`. Mensual: 1 mes. Anual: los meses que quedan de la ventana (`private.commission_months`). Se calcula sobre lo cobrado en Bs, ya con descuento.
-- **Pago al afiliado:** cada bono o comisión queda retenido `referral_hold_days` (30) días. Una vez al mes, a quien tenga Bs 100 o más por cobrar, se le paga por QR o transferencia y se marca:
+- **Pago al afiliado:** cada parte, puesta en marcha o comisión queda retenida `referral_hold_days` (15) días. Los días **1 y 16**, a quien tenga `referral_payout_min_bs` (Bs 40) o más por cobrar, se le paga por QR o transferencia y se marca:
 
 ```sh
-pnpm dlx supabase db query --db-url "$DB_URL" "select a.code, sum(c.amount_bs) from public.referral_commissions c join public.affiliates a on a.id = c.affiliate_id where c.paid_out_at is null and c.payable_at <= now() group by 1 having sum(c.amount_bs) >= 100;"
-pnpm dlx supabase db query --db-url "$DB_URL" "select private.pay_commissions('<id del afiliado>', 'QR 12/11');"
+pnpm dlx supabase db query --db-url "$DB_URL" "select a.code, sum(c.amount_bs) from public.referral_commissions c join public.affiliates a on a.id = c.affiliate_id where c.paid_out_at is null and c.payable_at <= now() group by 1 having sum(c.amount_bs) >= (select referral_payout_min_bs from public.billing_settings);"
+pnpm dlx supabase db query --db-url "$DB_URL" "select private.pay_commissions('<id del afiliado>', 'QR 16/12');"
 ```
 
-- **Lo que ve el afiliado:** `/app/cuenta/afiliado` (link, totales retenido / por cobrar / cobrado, bonos y comisiones, y condiciones) y, en «Tu cuenta» (`/app/cuenta`), `AffiliateInvite`. Quien no es afiliado recibe 404.
+- **Lo que ve el afiliado:** `/app/cuenta/afiliado` (link, totales retenido / por cobrar / cobrado, las tres partes, «En camino» con cada negocio referido (`affiliate_pipeline()`), bonos y comisiones, y condiciones) y, en «Tu cuenta» (`/app/cuenta`), `AffiliateInvite`. Quien no es afiliado recibe 404.
 - **Dar de baja:** `update public.affiliates set active = false where code = '…';`. Los negocios que ya trajo dejan de generar bono y comisión; lo ya creado se paga igual.
 - Sin NIT, los bonos y comisiones salen como gasto personal: confirmarlo con el contador al inscribirse.
 

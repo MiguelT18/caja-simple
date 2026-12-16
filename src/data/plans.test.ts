@@ -1,7 +1,7 @@
 // planLimits solo muestra los límites: la base los aplica. Este test avisa si dejan de coincidir.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bsTotal, daysLeft, discounted, extraPrice, founderMonthsLeft, paidUntil, priceOf, effectivePlan, planLimits, planUsd, TRIAL_DAYS, untilLabel, usdFor, referralOffer } from "./plans";
+import { bsTotal, daysLeft, discounted, extraPrice, founderMonthsLeft, paidUntil, priceOf, effectivePlan, planLimits, planUsd, TRIAL_DAYS, untilLabel, usdFor, referralOffer, bonusStages } from "./plans";
 
 const dir = new URL("../../supabase/migrations/", import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
@@ -194,13 +194,31 @@ describe("las funciones de pago miran el plan que vale hoy", () => {
 });
 
 describe("referralOffer", () => {
-  const perks = { freeMonths: 1, trialDays: 60 };
-  it("con el programa fundador: precio fundador asegurado y la prueba larga", () => {
-    expect(referralOffer({ discount: 0.5, months: 12 }, perks)).toBe("precio fundador (50% de descuento el primer año), 60 días de prueba y la app configurada");
+  const perks = { freeMonths: 1, trialDays: 30 };
+  it("con el programa fundador: precio fundador asegurado", () => {
+    expect(referralOffer({ discount: 0.3, months: 12 }, perks)).toBe("precio fundador (30% de descuento el primer año) y la app configurada");
   });
-  it("sin el programa: un mes gratis en el primer pago", () => {
-    expect(referralOffer(null, perks)).toBe("60 días de prueba, un mes gratis en tu primer pago y la app configurada");
-    expect(referralOffer(null, { freeMonths: 0, trialDays: 60 })).toBe("60 días de prueba y la app configurada");
+  it("sin el programa: un mes gratis en el segundo pago", () => {
+    expect(referralOffer(null, perks)).toBe("un mes gratis en tu segundo pago y la app configurada");
+    expect(referralOffer(null, { freeMonths: 0, trialDays: 30 })).toBe("la app configurada");
+  });
+  it("la prueba solo se anuncia si es más larga que la de todos", () => {
+    expect(referralOffer(null, { freeMonths: 0, trialDays: 45 })).toBe("45 días de prueba y la app configurada");
+  });
+});
+
+describe("bonusStages, como activate_plan_charge", () => {
+  const stages = [
+    { stage: 1, months: 1, share: 0.24 },
+    { stage: 2, months: 2, share: 0.36 },
+    { stage: 3, months: 4, share: 0.4 },
+  ];
+  it("los cuatro casos de IDEAS.md suman el total exacto", () => {
+    const amounts = (total: number) => bonusStages(total, stages).map((s) => s.amount);
+    expect(amounts(250)).toEqual([60, 90, 100]);
+    expect(amounts(180)).toEqual([43, 65, 72]);
+    expect(amounts(450)).toEqual([108, 162, 180]);
+    expect(amounts(324)).toEqual([78, 117, 129]);
   });
 });
 

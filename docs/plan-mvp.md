@@ -55,7 +55,7 @@ Origen: revisión del código, de las migraciones y de PRODUCT.md del 3 de novie
 
 ## P3: Funciones de los planes pagos (Caja y Caja Fuerte)
 - [x] Reportes por día, semana y mes de cada sucursal, y exportar a Excel (CSV) o PDF (imprimir): `/app/<negocio>/sucursales/<sucursal>/reportes`, solo la dueña en plan Negocio o superior.
-- [x] Planes Libreta, Caja y Caja Fuerte (1.0.0, `IDEAS.md`): en Libreta la dueña vende y cierra el día sin agregarse como empleada; tope del equipo por plan; sucursales extra en los dos planes pagos.
+- [x] Planes Libreta, Caja y Caja Fuerte (1.0.0): en Libreta la dueña vende y cierra el día sin agregarse como empleada; tope del equipo por plan; sucursales extra en los dos planes pagos.
 - [ ] Asistente de WhatsApp limitado a Caja Fuerte (300 conversaciones al mes) y el complemento de 100 conversaciones extra.
 - [ ] Vista consolidada y comparación entre sucursales; permisos por empleado; historial de cambios; traspaso de stock entre sucursales; tickets, descuentos y fiado.
 

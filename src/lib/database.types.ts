@@ -41,14 +41,14 @@ isOneToOne: true
                   ]
                 },"billing_settings": {
                   Row: {
-                    "bank_details": string | null,"card_note": string,"charge_days": number,"founder_active": boolean,"founder_discount": number,"founder_months": number,"founder_slots": number,"id": boolean,"qr_image_url": string | null,"referral_bonus_by_plan": NonNullable<Json>,"referral_founder_factor": number,"referral_founder_slots": number,"referral_free_months": number,"referral_hold_days": number,"referral_months": number,"referral_trial_days": number,"tax_rate": number
+                    "bank_details": string | null,"card_note": string,"charge_days": number,"founder_active": boolean,"founder_discount": number,"founder_months": number,"founder_slots": number,"id": boolean,"qr_image_url": string | null,"referral_bonus_by_plan": NonNullable<Json>,"referral_bonus_stages": NonNullable<Json>,"referral_founder_factor": number,"referral_founder_slots": number,"referral_free_months": number,"referral_hold_days": number,"referral_months": number,"referral_payout_min_bs": number,"referral_setup_bs": number,"referral_trial_days": number,"tax_rate": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "bank_details"?: string | null,"card_note"?: string,"charge_days"?: number,"founder_active"?: boolean,"founder_discount"?: number,"founder_months"?: number,"founder_slots"?: number,"id"?: boolean,"qr_image_url"?: string | null,"referral_bonus_by_plan"?: NonNullable<Json>,"referral_founder_factor"?: number,"referral_founder_slots"?: number,"referral_free_months"?: number,"referral_hold_days"?: number,"referral_months"?: number,"referral_trial_days"?: number,"tax_rate"?: number
+                    "bank_details"?: string | null,"card_note"?: string,"charge_days"?: number,"founder_active"?: boolean,"founder_discount"?: number,"founder_months"?: number,"founder_slots"?: number,"id"?: boolean,"qr_image_url"?: string | null,"referral_bonus_by_plan"?: NonNullable<Json>,"referral_bonus_stages"?: NonNullable<Json>,"referral_founder_factor"?: number,"referral_founder_slots"?: number,"referral_free_months"?: number,"referral_hold_days"?: number,"referral_months"?: number,"referral_payout_min_bs"?: number,"referral_setup_bs"?: number,"referral_trial_days"?: number,"tax_rate"?: number
                   }
                   Update: {
-                    "bank_details"?: string | null,"card_note"?: string,"charge_days"?: number,"founder_active"?: boolean,"founder_discount"?: number,"founder_months"?: number,"founder_slots"?: number,"id"?: boolean,"qr_image_url"?: string | null,"referral_bonus_by_plan"?: NonNullable<Json>,"referral_founder_factor"?: number,"referral_founder_slots"?: number,"referral_free_months"?: number,"referral_hold_days"?: number,"referral_months"?: number,"referral_trial_days"?: number,"tax_rate"?: number
+                    "bank_details"?: string | null,"card_note"?: string,"charge_days"?: number,"founder_active"?: boolean,"founder_discount"?: number,"founder_months"?: number,"founder_slots"?: number,"id"?: boolean,"qr_image_url"?: string | null,"referral_bonus_by_plan"?: NonNullable<Json>,"referral_bonus_stages"?: NonNullable<Json>,"referral_founder_factor"?: number,"referral_founder_slots"?: number,"referral_free_months"?: number,"referral_hold_days"?: number,"referral_months"?: number,"referral_payout_min_bs"?: number,"referral_setup_bs"?: number,"referral_trial_days"?: number,"tax_rate"?: number
                   }
                   Relationships: [
                     
@@ -141,14 +141,14 @@ isOneToOne: false
                   ]
                 },"businesses": {
                   Row: {
-                    "assistant_until": string | null,"color": string,"created_at": string,"description": string | null,"founder_since": string | null,"id": string,"image_path": string | null,"invoicing_mode": string | null,"kind": Database["public"]['Enums']["business_kind"],"legal_name": string | null,"listed": boolean,"name": string,"owner_id": string,"pay_qr_path": string | null,"plan": Database["public"]['Enums']["plan"],"plan_until": string | null,"product_form": NonNullable<Json>,"public_menu": boolean,"referred_by": string | null,"slug": string,"tax_id": string | null,"trial": boolean
+                    "assistant_until": string | null,"color": string,"created_at": string,"description": string | null,"founder_since": string | null,"id": string,"image_path": string | null,"invoicing_mode": string | null,"kind": Database["public"]['Enums']["business_kind"],"legal_name": string | null,"listed": boolean,"name": string,"owner_id": string,"pay_qr_path": string | null,"plan": Database["public"]['Enums']["plan"],"plan_until": string | null,"product_form": NonNullable<Json>,"public_menu": boolean,"referral_free_month_at": string | null,"referral_no_bonus": boolean,"referral_setup_at": string | null,"referred_by": string | null,"slug": string,"tax_id": string | null,"trial": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "assistant_until"?: string | null,"color"?: string,"created_at"?: string,"description"?: string | null,"founder_since"?: string | null,"id"?: string,"image_path"?: string | null,"invoicing_mode"?: string | null,"kind"?: Database["public"]['Enums']["business_kind"],"legal_name"?: string | null,"listed"?: boolean,"name": string,"owner_id"?: string,"pay_qr_path"?: string | null,"plan"?: Database["public"]['Enums']["plan"],"plan_until"?: string | null,"product_form"?: NonNullable<Json>,"public_menu"?: boolean,"referred_by"?: string | null,"slug": string,"tax_id"?: string | null,"trial"?: boolean
+                    "assistant_until"?: string | null,"color"?: string,"created_at"?: string,"description"?: string | null,"founder_since"?: string | null,"id"?: string,"image_path"?: string | null,"invoicing_mode"?: string | null,"kind"?: Database["public"]['Enums']["business_kind"],"legal_name"?: string | null,"listed"?: boolean,"name": string,"owner_id"?: string,"pay_qr_path"?: string | null,"plan"?: Database["public"]['Enums']["plan"],"plan_until"?: string | null,"product_form"?: NonNullable<Json>,"public_menu"?: boolean,"referral_free_month_at"?: string | null,"referral_no_bonus"?: boolean,"referral_setup_at"?: string | null,"referred_by"?: string | null,"slug": string,"tax_id"?: string | null,"trial"?: boolean
                   }
                   Update: {
-                    "assistant_until"?: string | null,"color"?: string,"created_at"?: string,"description"?: string | null,"founder_since"?: string | null,"id"?: string,"image_path"?: string | null,"invoicing_mode"?: string | null,"kind"?: Database["public"]['Enums']["business_kind"],"legal_name"?: string | null,"listed"?: boolean,"name"?: string,"owner_id"?: string,"pay_qr_path"?: string | null,"plan"?: Database["public"]['Enums']["plan"],"plan_until"?: string | null,"product_form"?: NonNullable<Json>,"public_menu"?: boolean,"referred_by"?: string | null,"slug"?: string,"tax_id"?: string | null,"trial"?: boolean
+                    "assistant_until"?: string | null,"color"?: string,"created_at"?: string,"description"?: string | null,"founder_since"?: string | null,"id"?: string,"image_path"?: string | null,"invoicing_mode"?: string | null,"kind"?: Database["public"]['Enums']["business_kind"],"legal_name"?: string | null,"listed"?: boolean,"name"?: string,"owner_id"?: string,"pay_qr_path"?: string | null,"plan"?: Database["public"]['Enums']["plan"],"plan_until"?: string | null,"product_form"?: NonNullable<Json>,"public_menu"?: boolean,"referral_free_month_at"?: string | null,"referral_no_bonus"?: boolean,"referral_setup_at"?: string | null,"referred_by"?: string | null,"slug"?: string,"tax_id"?: string | null,"trial"?: boolean
                   }
                   Relationships: [
                     {
@@ -1241,14 +1241,14 @@ isOneToOne: false
                   ]
                 },"referral_commissions": {
                   Row: {
-                    "affiliate_id": string,"amount_bs": number,"business_id": string | null,"business_name": string,"charge_bs": number,"charge_id": string | null,"created_at": string,"id": string,"kind": string,"months": number | null,"paid_out_at": string | null,"payable_at": string,"payout_ref": string | null,"rate": number | null
+                    "affiliate_id": string,"amount_bs": number,"business_id": string | null,"business_name": string,"charge_bs": number,"charge_id": string | null,"created_at": string,"id": string,"kind": string,"months": number | null,"paid_out_at": string | null,"payable_at": string,"payout_ref": string | null,"rate": number | null,"stage": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "affiliate_id": string,"amount_bs": number,"business_id"?: string | null,"business_name": string,"charge_bs": number,"charge_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"months"?: number | null,"paid_out_at"?: string | null,"payable_at": string,"payout_ref"?: string | null,"rate"?: number | null
+                    "affiliate_id": string,"amount_bs": number,"business_id"?: string | null,"business_name": string,"charge_bs": number,"charge_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"months"?: number | null,"paid_out_at"?: string | null,"payable_at": string,"payout_ref"?: string | null,"rate"?: number | null,"stage"?: number | null
                   }
                   Update: {
-                    "affiliate_id"?: string,"amount_bs"?: number,"business_id"?: string | null,"business_name"?: string,"charge_bs"?: number,"charge_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"months"?: number | null,"paid_out_at"?: string | null,"payable_at"?: string,"payout_ref"?: string | null,"rate"?: number | null
+                    "affiliate_id"?: string,"amount_bs"?: number,"business_id"?: string | null,"business_name"?: string,"charge_bs"?: number,"charge_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"months"?: number | null,"paid_out_at"?: string | null,"payable_at"?: string,"payout_ref"?: string | null,"rate"?: number | null,"stage"?: number | null
                   }
                   Relationships: [
                     {
@@ -1800,6 +1800,11 @@ isOneToOne: false
                            },
 "add_tab_table":
 { Args: { "p_order": string,"p_table": string }; Returns: undefined
+                           },
+"affiliate_pipeline":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "business_id": string,"closed": boolean,"founder": boolean,"months": number,"name": string,"plan": Database["public"]['Enums']["plan"],"plan_until": string,"setup": boolean,"trial": boolean
+            }[]
                            },
 "affiliate_referrals":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -4,7 +4,7 @@
 // los bonos y las condiciones están en /app/cuenta/afiliado.
 import { ArrowRight, Check, Copy, HandCoins, MessageCircle, Share2, Store, Wallet } from "@lucide/astro";
 import { founderPromo, referralPerks } from "@/data/queries";
-import { referralOffer } from "@/data/plans";
+import { bonusStages, referralOffer } from "@/data/plans";
 
 interface Props {
   affiliate: { code: string; rate: number };
@@ -18,6 +18,7 @@ const [founder, perks] = await Promise.all([founderPromo(sb, undefined, true).ca
 const offer = referralOffer(founder, perks);
 const bonus = `Bs ${perks.bonus.Negocio.full.toLocaleString("es-BO")}`;
 const proBonus = `Bs ${perks.bonus.Pro.full.toLocaleString("es-BO")}`;
+const firstPart = `Bs ${bonusStages(perks.bonus.Negocio.full, perks.stages)[0]?.amount.toLocaleString("es-BO")}`;
 const share = `https://wa.me/?text=${encodeURIComponent(`Yo llevo la caja de mi negocio con Caja Simple: ventas, gastos y cuadre de caja, desde el celular. Con este enlace tienes ${offer}: te ayudo a cargar tus productos, armar los turnos e invitar a tu equipo. ${link}`)}`;
 ---
 
@@ -36,8 +37,8 @@ const share = `https://wa.me/?text=${encodeURIComponent(`Yo llevo la caja de mi 
 
   <ol class="steps" role="list">
     <li><Share2 size={18} stroke-width={1.75} aria-hidden="true" /><span>Comparte tu enlace</span></li>
-    <li><Store size={18} stroke-width={1.75} aria-hidden="true" /><span>Un negocio llega y hace su segundo pago</span></li>
-    <li><Wallet size={18} stroke-width={1.75} aria-hidden="true" /><span>Recibes {bonus} o {proBonus}</span></li>
+    <li><Store size={18} stroke-width={1.75} aria-hidden="true" /><span>Un negocio llega y paga su primer mes: {firstPart}</span></li>
+    <li><Wallet size={18} stroke-width={1.75} aria-hidden="true" /><span>Si se queda, llegas a {bonus} o {proBonus}</span></li>
   </ol>
 
   <div class="link-field">

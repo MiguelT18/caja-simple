@@ -7,7 +7,7 @@ import PeriodSwitch from "@/components/plans/PeriodSwitch.astro";
 import PlanPrice from "@/components/plans/PlanPrice.astro";
 import PlanCard from "@/components/plans/PlanCard.astro";
 import Layout from "@/layouts/Layout.astro";
-import { businessContext, businessHref, currentQuote, founderPromo, myBusinesses, planCharges, referralPerks, trialOffer } from "@/data/queries";
+import { businessContext, businessHref, currentQuote, founderPromo, myBusinesses, planCharges, referralFreeMonthAt, referralPerks, trialOffer } from "@/data/queries";
 import { asPlan, founderMonthsLeft, paidUntil, planLabel, planLimits, plans, untilLabel, upgradeUrl, usdLabel, type Period } from "@/data/plans";
 import { addDays, longDate, shortDate, stamp, today } from "@/lib/dates";
 import { plural } from "@/lib/format";
@@ -17,16 +17,19 @@ if (!ctx) return Astro.rewrite("/404");
 const { business } = ctx;
 const sb = Astro.locals.supabase;
 const period: Period = Astro.url.searchParams.get("periodo") === "anual" ? "anual" : "mensual";
-const [quote, charges, promo, perks, trialDays] = await Promise.all([
+const [quote, charges, promo, perks, trialDays, freeMonthAt] = await Promise.all([
   currentQuote(sb),
   planCharges(sb, business.id),
   founderPromo(sb, business.id).catch(() => null),
   business.referred ? referralPerks(sb) : null,
   trialOffer(sb, business.id),
+  business.referred ? referralFreeMonthAt(sb, business.id) : null,
 ]);
-// Llegó con el link de un afiliado, no tiene precio fundador y todavía no pagó: su primer pago suma meses gratis
-// (activate_plan_charge).
-const freeMonths = perks && !promo && !charges.some((c) => c.status === "pagado") ? perks.freeMonths : 0;
+// Llegó con el link de un afiliado y nunca tuvo precio fundador: su segundo pago (o el primero, si es anual) suma
+// meses gratis, una sola vez (activate_plan_charge).
+const paidCharges = charges.filter((c) => c.status === "pagado");
+const freeLeft = perks && !promo && !freeMonthAt && paidCharges.length <= 1 && paidCharges.every((c) => c.discount === 0) ? perks.freeMonths : 0;
+const freeMonths = paidCharges.length === 1 || period === "anual" ? freeLeft : 0;
 // Lo que pagaría hoy: con su precio fundador vigente o, si aún no lo es, mientras queden cupos.
 const discount = promo ? promo.discount : 0;
 // En el anual, el descuento cubre solo los meses de fundador que le quedan (un fundador nuevo, el año entero).
@@ -172,12 +175,12 @@ const rateText = (c: (typeof charges)[number]) =>
         <form id="pay" class="pay-form" data-action="createPlanCharge" data-redirect={`${businessHref(business)}/cobro/{id}`} novalidate>
           <input type="hidden" name="businessId" value={business.id} />
           <input type="hidden" name="period" id="pay-period" value={period} />
-          {(freeMonths > 0 || promo) && (
+          {(freeLeft > 0 || promo) && (
             <ul class="perks" role="list">
-              {freeMonths > 0 && (
+              {freeLeft > 0 && (
                 <li>
-                  <span class="chip chip-income"><Sparkles size={12} stroke-width={1.75} />{freeMonths === 1 ? "1 mes gratis" : `${freeMonths} meses gratis`}</span>
-                  <span>Tu primer pago suma {freeMonths === 1 ? "un mes más" : `${freeMonths} meses más`}, por llegar con el enlace de un socio.</span>
+                  <span class="chip chip-income"><Sparkles size={12} stroke-width={1.75} />{freeLeft === 1 ? "1 mes gratis" : `${freeLeft} meses gratis`}</span>
+                  <span>{paidCharges.length ? "Tu próximo pago" : "Tu segundo pago mensual (o el primero, si pagas el año)"} suma {freeLeft === 1 ? "un mes más" : `${freeLeft} meses más`}, por llegar con el enlace de un socio.</span>
                 </li>
               )}
               {promo && (
