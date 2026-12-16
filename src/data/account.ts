@@ -1,4 +1,6 @@
 // Exportar tus datos (Tu cuenta › Descargar tus datos): todo lo tuyo y de tus negocios, tal como está en la base.
+import { imageUrls } from "./shared";
+import type { Supabase } from "@/lib/supabase";
 import { fail } from "./mappers";
 
 const PAGE = 1000; // el máximo de filas que PostgREST devuelve por consulta
@@ -52,4 +54,12 @@ export async function exportMyData(locals: App.Locals) {
   );
 
   return { exportedAt: new Date().toISOString(), profile: profile.data, jobs: jobs.data ?? [], businesses: owned };
+}
+
+/** Enlace firmado del QR con el que cobra el afiliado; undefined si todavía no cargó ninguno. RLS: solo el suyo. */
+export async function payoutQrUrl(sb: Supabase, userId: string) {
+  const { data, error } = await sb.from("affiliates").select("payout_qr_path").eq("id", userId).maybeSingle();
+  fail(error);
+  const path = data?.payout_qr_path;
+  return path ? (await imageUrls(sb, [path], "payout-qr")).get(path) : undefined;
 }

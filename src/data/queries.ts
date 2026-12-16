@@ -23,3 +23,4 @@ export { INBOX_PAGE_SIZE, inboxCounts, inboxPage, type InboxFilters } from "./in
 export { whatsappState, type WaConversation, type WhatsappState } from "./whatsapp"; // asistente de WhatsApp
 export { salonReport, voidsBy, prepByStation, type SalonReport, type Void, salonSetup, floor, tabById, tabMenu, tabDiscount, payQrUrl, type DiningTable, type Dish, type Station, type Tab, type TabItem, type ItemState, type FloorTable, type MenuDish } from "./tables"; // mesas y cocina
 export { isWaiter } from "./routes";
+export { payoutQrUrl } from "./account"; // QR de cobro del afiliado

@@ -17,13 +17,15 @@ interface Props {
   cover?: boolean;
   /** Nombre del archivo en el formulario; otro que «image» si el formulario lleva dos fotos. */
   name?: string;
+  /** Lado mayor al subirla, si el de por defecto no alcanza (un QR tiene que poder escanearse). */
+  max?: number;
 }
 
-const { form, label, image, round = false, square = false, cover = false, name = "image" } = Astro.props;
+const { form, label, image, round = false, square = false, cover = false, name = "image", max: maxSide } = Astro.props;
 const id = `${form}-${name}`;
 const Placeholder = round ? UserRound : Store;
 // Lado mayor al subirla: perfil y logo se ven chicos; la fachada, a lo ancho de una tarjeta (pantallas 2x).
-const max = round || square ? 512 : 1280;
+const max = maxSide ?? (round || square ? 512 : 1280);
 ---
 
 <div class:list={["field", { round, square, cover }]} data-photo-field data-form={form} data-max={max}>
