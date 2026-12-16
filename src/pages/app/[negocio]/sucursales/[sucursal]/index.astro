@@ -1,5 +1,5 @@
 ---
-import { CircleCheck, Clock, Store, TriangleAlert } from "@lucide/astro";
+import { CircleCheck, Clock, Store, TriangleAlert, Utensils } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
 import ShiftChip from "@/components/ShiftChip.astro";
 import DonutChart from "@/components/app/charts/DonutChart";
@@ -7,7 +7,7 @@ import WeekChart from "@/components/app/charts/WeekChart";
 import MovementsTable from "@/components/app/MovementsTable";
 import LiveStatus from "@/components/app/LiveStatus.astro";
 import Layout from "@/layouts/Layout.astro";
-import { timeFormatOf, branchContext, headerBackdrop, shiftBarData, branchHref, isLowStock, orderLabels, payables, receiptUrls } from "@/data/queries";
+import { timeFormatOf, branchContext, headerBackdrop, shiftBarData, branchHref, isLowStock, orderLabels, payables, receiptUrls, floor } from "@/data/queries";
 import { differenceLabel, formatBs, plural, shiftHours } from "@/lib/format";
 import { longDate } from "@/lib/dates";
 import { dueState } from "@/lib/payables";
@@ -24,6 +24,11 @@ const [orderNames, receipts, businessBackdrop, owed] = await Promise.all([
   headerBackdrop(Astro.locals, ctx.membership),
   payables(Astro.locals.supabase, [branch.id], today),
 ]);
+// Restaurantes: las mesas ahora mismo (nunca va a la caché).
+const salon = ctx.business.kind === "restaurante" ? await floor(Astro.locals.supabase, branch.id) : null;
+const busy = salon?.tables.filter((t) => t.tab).length ?? 0;
+const openTotal = salon?.tabs.reduce((s, t) => s + t.total, 0) ?? 0;
+const toCharge = salon?.tabs.filter((t) => t.status === "por_cobrar").length ?? 0;
 const overdue = owed.pending.filter((p) => dueState(p.dueOn, today).tone === "late");
 const cover = ctx.backdrop;
 
@@ -69,7 +74,7 @@ const meta = [branch.address, plural(shifts.length, "turno", "turnos"), plural(c
     topic={`negocio:${ctx.business.id}`}
     names={{ [branch.id]: branch.name }}
     branch={branch.id}
-    regions={["shift-bar", "payables-notice", "kpis", "shifts", "charts", "activity"]}
+    regions={["shift-bar", "payables-notice", "salon", "kpis", "shifts", "charts", "activity"]}
   />
 
   <div data-region="payables-notice">
@@ -85,6 +90,22 @@ const meta = [branch.address, plural(shifts.length, "turno", "turnos"), plural(c
       )
     }
   </div>
+
+  {salon && (
+    <section class="card salon" aria-labelledby="salon-title" data-region="salon">
+      <Utensils size={20} stroke-width={1.75} aria-hidden="true" />
+      <h2 id="salon-title">Mesas ahora</h2>
+      <p>
+        {salon.tables.length > 0 && <span><strong class="num">{busy}</strong> de {salon.tables.length} ocupadas</span>}
+        <span>
+          {plural(salon.tabs.length, "cuenta abierta", "cuentas abiertas")}
+          {salon.tabs.length > 0 && <> por <strong class="num" data-live="open-tabs" data-amount={openTotal}>{formatBs(openTotal)}</strong></>}
+        </span>
+        {toCharge > 0 && <span class="chip chip-info">{toCharge} por cobrar</span>}
+      </p>
+      <a href={branchHref(ctx.business, branch, "mesas")} class="shelf-link">Ver mesas</a>
+    </section>
+  )}
 
   <section class="kpis" aria-label="Totales de hoy" data-region="kpis">
     <div class="kpi">
@@ -224,6 +245,31 @@ const meta = [branch.address, plural(shifts.length, "turno", "turnos"), plural(c
   .overdue a {
     color: inherit;
     font-weight: var(--font-semibold);
+  }
+
+  /* Título y enlace arriba, los números debajo: en el celular no caben en una fila. */
+  .salon {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .salon h2 {
+    margin: 0;
+    font-size: var(--text-base);
+  }
+
+  .salon p {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    margin: 0;
   }
 
   .chart-card {

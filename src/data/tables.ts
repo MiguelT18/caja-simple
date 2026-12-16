@@ -243,3 +243,53 @@ export async function tabMenu(sb: Supabase, branchId: string, today: string) {
   const favorites = [...sold].sort((a, b) => b[1] - a[1]).map(([id]) => id).filter((id) => dishes.some((d) => d.id === id)).slice(0, 6);
   return { dishes: dishes as MenuDish[], favorites };
 }
+
+// Reportes del salón (dueña) --------------------------------------------------------------------------------------
+
+/** Un plato anulado de una cuenta; `amount` va a precio de venta y `waste` dice si ya se había preparado. */
+export interface Void {
+  at: string;
+  tab: string;
+  name: string;
+  qty: number;
+  amount: number;
+  reason: string | null;
+  person: string | null;
+  waste: boolean;
+}
+
+export interface SalonReport {
+  waiters: { name: string; tabs: number; total: number; average: number }[];
+  voids: Void[];
+  /** Minutos promedio de preparación por estación y hora del pedido (hora de Bolivia). */
+  prep: { station: string; hour: number; minutes: number; dishes: number }[];
+}
+
+export async function salonReport(sb: Supabase, branchId: string, from: string, to: string) {
+  const { data, error } = await sb.rpc("salon_report", { p_branch: branchId, p_from: from, p_to: to });
+  fail(error);
+  return data as unknown as SalonReport;
+}
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+/** Las anulaciones juntas por motivo o por persona: cuántos platos y cuánto, de mayor a menor monto. */
+export function voidsBy(voids: Void[], key: "reason" | "person") {
+  const groups = new Map<string, { qty: number; amount: number }>();
+  for (const v of voids) {
+    const name = v[key]?.trim() || (key === "reason" ? "Sin motivo" : "Sin nombre");
+    const g = groups.get(name) ?? { qty: 0, amount: 0 };
+    groups.set(name, { qty: g.qty + v.qty, amount: cents(g.amount + Number(v.amount)) });
+  }
+  return [...groups].map(([name, g]) => ({ name, ...g })).sort((a, b) => b.amount - a.amount);
+}
+
+/** El promedio de cada estación en todo el período: cada hora pesa según sus platos. */
+export function prepByStation(prep: SalonReport["prep"]) {
+  const groups = new Map<string, { dishes: number; minutes: number }>();
+  for (const p of prep) {
+    const g = groups.get(p.station) ?? { dishes: 0, minutes: 0 };
+    groups.set(p.station, { dishes: g.dishes + p.dishes, minutes: g.minutes + p.minutes * p.dishes });
+  }
+  return [...groups].map(([station, g]) => ({ station, dishes: g.dishes, minutes: Math.round((g.minutes / g.dishes) * 10) / 10 }));
+}

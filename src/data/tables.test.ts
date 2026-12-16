@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemState, tabDiscount, toTab } from "./tables";
+import { itemState, prepByStation, tabDiscount, toTab, voidsBy, type Void } from "./tables";
 
 describe("itemState", () => {
   const item = (tasks: string[], extra: Partial<Parameters<typeof itemState>[0]> = {}) => itemState({ voidedAt: null, deliveredAt: null, tasks, ...extra });
@@ -36,5 +36,20 @@ describe("tabDiscount", () => {
 
   it("junta las comandas del mismo plato, como al cobrar, y salta lo anulado", () => {
     expect(tabDiscount([item(10, 2), item(10, 1), item(10, 3, "anulado")], promos)).toBe(10);
+  });
+});
+
+describe("reportes del salón", () => {
+  const anulado = (reason: string | null, person: string, qty: number, amount: number) => ({ reason, person, qty, amount }) as Void;
+
+  it("junta las anulaciones por motivo y por persona, de mayor a menor monto", () => {
+    const voids = [anulado("Se equivocó", "Ana", 1, 35), anulado(null, "Luis", 1, 10), anulado("Se equivocó", "Luis", 2, 110)];
+    expect(voidsBy(voids, "reason")).toEqual([{ name: "Se equivocó", qty: 3, amount: 145 }, { name: "Sin motivo", qty: 1, amount: 10 }]);
+    expect(voidsBy(voids, "person")).toEqual([{ name: "Luis", qty: 3, amount: 120 }, { name: "Ana", qty: 1, amount: 35 }]);
+  });
+
+  it("el promedio de una estación pesa cada hora según sus platos", () => {
+    const prep = [{ station: "Parrilla", hour: 12, minutes: 10, dishes: 3 }, { station: "Parrilla", hour: 20, minutes: 30, dishes: 1 }];
+    expect(prepByStation(prep)).toEqual([{ station: "Parrilla", dishes: 4, minutes: 15 }]);
   });
 });

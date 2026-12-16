@@ -100,6 +100,7 @@ Solo restaurantes (`businesses.kind = 'restaurante'`). Migraciones `202612131200
 - **Meseros.** `employees.handles_cash = false`: atienden mesas, no operan la caja ni leen ventas, gastos o cierres (`private.sees_cash`). Solo ven Mesas y Equipo.
 - **Cocina sin cuenta.** Una pantalla se vincula a una estación con un código de un solo uso (`create_station_code` → `/pantalla/vincular`); guarda un token en una cookie y la base solo guarda su hash. `station_board` y `station_set_status` son de `anon` y la autorizan con ese token; el canal privado `estacion:<channel_key>` solo avisa «cambió».
 - **Turnos.** El último turno del día no se cierra con cuentas con consumo abiertas (trigger `shift_closes_need_tabs_settled`).
+- **Reportes.** `salon_report(sucursal, desde, hasta)` (security invoker: manda la RLS) da ventas y promedio por quien atendió, anulaciones y minutos de preparación por estación y hora; se ve en Reportes (`SalonReport.astro`, plan Caja o superior) y el Resumen en vivo muestra las mesas ocupadas y el total abierto.
 - **Datos.** `src/data/tables.ts`; escrituras en `src/actions/tables.ts` y `screen.ts`. Nunca van a la caché (`LIVE_ACTIONS`).
 
 ## Rutas de la app

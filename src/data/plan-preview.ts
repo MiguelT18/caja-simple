@@ -4,6 +4,7 @@ import type { EmployeeRow } from "@/components/app/EmployeesTable";
 import type { CatalogEntry } from "@/data/business";
 import type { Promotion } from "@/data/promotions";
 import type { AiIdea, BusinessStats } from "@/data/stats";
+import type { SalonReport } from "@/data/tables";
 import type { Expense, Sale } from "@/data/types";
 import { addDays } from "@/lib/dates";
 
@@ -125,3 +126,16 @@ export const sampleCatalog = [
   attributes: {},
   soldIn: [{ branchId: "b1", branch: "Centro", price: price as number, stock: stock as number, minStock: null, low: false }],
 })) satisfies CatalogEntry[];
+
+/** El salón de un restaurante, para la vista bloqueada de Reportes. */
+export const sampleSalon = (today: string): SalonReport => ({
+  waiters: [
+    { name: "Mesero de ejemplo", tabs: 34, total: 3910, average: 115 },
+    { name: "Mesera de ejemplo", tabs: 27, total: 2835, average: 105 },
+  ],
+  voids: [{ at: `${today}T17:10:00Z`, tab: "Mesa 4", name: "Pollo a la brasa", qty: 1, amount: 35, reason: "Se equivocó al anotar", person: "Cajera de ejemplo", waste: false }],
+  prep: [
+    { station: "Parrilla", hour: 12, minutes: 18.5, dishes: 42 },
+    { station: "Cocina", hour: 12, minutes: 9, dishes: 30 },
+  ],
+});

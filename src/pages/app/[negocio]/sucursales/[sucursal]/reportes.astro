@@ -6,9 +6,10 @@ import LockedPreview from "@/components/app/LockedPreview.astro";
 import DonutChart from "@/components/app/charts/DonutChart";
 import WeekChart from "@/components/app/charts/WeekChart";
 import RangeFilter from "@/components/app/RangeFilter.astro";
+import SalonReport from "@/components/app/SalonReport.astro";
 import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
-import { sampleReport } from "@/data/plan-preview";
+import { sampleReport, sampleSalon } from "@/data/plan-preview";
 import { planLimits } from "@/data/plans";
 import {
   branchContext,
@@ -16,9 +17,11 @@ import {
   byPeriod,
   expensesByCategory,
   movements,
+  salonReport,
   saleLines,
   shiftBarData,
   sum,
+  timeFormatOf,
   totalsBy,
 } from "@/data/queries";
 import { longDate, parseRange, shortDate, today as todayOf, type Period } from "@/lib/dates";
@@ -41,6 +44,9 @@ const sample = allowed ? null : sampleReport(today);
 const [moves, lines] = sample
   ? [sample.moves, sample.lines]
   : await Promise.all([movements(Astro.locals.supabase, [branch.id], range.from, range.to), saleLines(Astro.locals.supabase, branch.id, range.from, range.to)]);
+
+// Solo en restaurantes: mesas, anulaciones y cocina.
+const salon = business.kind !== "restaurante" ? null : sample ? sampleSalon(today) : await salonReport(Astro.locals.supabase, branch.id, range.from, range.to);
 
 const salesTotal = sum(moves.sales.map((s) => s.total));
 const expensesTotal = sum(moves.expenses.map((g) => g.amount));
@@ -213,6 +219,8 @@ const csvHref = `reportes.csv?desde=${range.from}&hasta=${range.to}`;
             <DonutChart client:visible items={expensesByCategory(moves.expenses)} totalLabel="gastado" empty={`Sin gastos ${rangeText}.`} />
           </section>
         </div>
+
+        {salon && <SalonReport report={salon} rangeText={rangeText} timeFormat={timeFormatOf(Astro.locals)} />}
   </LockedPreview>
 </Layout>
 
