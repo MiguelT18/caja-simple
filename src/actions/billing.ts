@@ -9,12 +9,13 @@ export const billing = {
     accept: "form",
     input: z.object({
       businessId: uuid,
-      // Los locales que paga: 1 = plan Negocio; más = Sucursales. La base nunca cobra menos de los que ya tiene.
+      // Los locales que paga: el primero va en el plan y cada uno más es una sucursal extra. La base nunca cobra menos de los que ya tiene.
       branches: z.coerce.number({ error: "Elige cuántos locales" }).int().min(1, "Elige al menos 1 local").max(20, "Hasta 20 locales"),
       period: z.enum(["mensual", "anual"], { error: "Elige si pagas el mes o el año" }),
+      plan: z.enum(["Negocio", "Pro"], { error: "Elige el plan Caja o Caja Fuerte" }),
     }),
-    handler: async ({ businessId, branches, period }, context) => {
-      const { data, error } = await db(context).rpc("create_plan_charge", { p_business: businessId, p_branches: branches, p_period: period, p_method: "qr" });
+    handler: async ({ businessId, branches, period, plan }, context) => {
+      const { data, error } = await db(context).rpc("create_plan_charge", { p_business: businessId, p_branches: branches, p_period: period, p_method: "qr", p_plan: plan });
       check(error);
       return { id: data };
     },
@@ -35,7 +36,7 @@ export const billing = {
     },
   }),
 
-  /** «Probar Negocio gratis» en la página Plan: start_trial decide si vale (dueña, en Gratis, una vez por persona). */
+  /** «Probar Caja gratis» en la página Plan: start_trial decide si vale (dueña, en Gratis, una vez por persona). */
   startTrial: defineAction({
     accept: "form",
     input: z.object({ businessId: uuid }),

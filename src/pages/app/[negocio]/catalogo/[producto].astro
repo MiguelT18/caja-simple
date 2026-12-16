@@ -49,6 +49,7 @@ const description = product
       limits={limits}
       catalogHref={catalogHref}
       planHref={`${businessHref(business)}/plan`}
+      invoicing={Boolean(business.invoicing?.taxId)}
     />
   </div>
 </Layout>

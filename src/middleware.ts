@@ -1,8 +1,10 @@
+import { currentTiming, instrumentFetch, serverTiming, timed, withTiming } from "./lib/timing";
 import { getActionContext } from "astro:actions";
 import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
 import { bump, businessVersion, userVersion } from "./lib/cache";
 import { loadSession, MissingProfile } from "./data/queries";
+import { entryHref, isWaiter, WAITER_SECTIONS } from "./data/routes";
 import { needsSecondFactor, verifyHref } from "./lib/auth";
 import { createSupabase } from "./lib/supabase";
 
@@ -12,6 +14,7 @@ export const safeNext = (next: string | null) => (next && next.startsWith("/") &
 /** Acciones que solo tocan datos que nunca van a la caché (caja, stock, avisos, seguridad): no la invalidan. */
 const LIVE_ACTIONS = new Set([
   "generateIdeas",
+  "markInvoiced",
   "decideOvertime",
   "addOrderDeposit",
   "refundOrderDeposit",
@@ -70,6 +73,24 @@ const LIVE_ACTIONS = new Set([
   "verifyTotp",
   "disableTotp",
   "changePassword",
+  // Las cuentas de mesa nunca van a la caché.
+  "openTab",
+  "sendTicket",
+  "requestBill",
+  "deliverItems",
+  "moveTab",
+  "addTabTable",
+  "mergeTabs",
+  "chargeTab",
+  "claimPaid",
+  "requestVoid",
+  "voidItem",
+  "rejectVoid",
+  "voidTab",
+  "reassignTabs",
+  // La pantalla de cocina: cambia solo sus platos.
+  "screenTask",
+  "pairScreen",
 ]);
 
 /** Acciones tras las que la persona puede dejar de ver un negocio: para invalidarlo hay que leer sus negocios antes. */
@@ -91,12 +112,25 @@ const SECURITY_HEADERS = {
   "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
 };
 
+instrumentFetch();
+
 export const onRequest = defineMiddleware(async (context, next) => {
   // Las páginas prerenderizadas (la landing) no tienen petición real.
   if (context.isPrerendered) return next();
-  const response = await handle(context, next);
-  for (const [key, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(key, value);
-  return response;
+  return withTiming(async () => {
+    const start = performance.now();
+    const response = await handle(context, next);
+    for (const [key, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(key, value);
+    // Tiempos por tramo: en DevTools (Server-Timing) y una línea JSON por petición para sacar p95/p99 por ruta.
+    // shortcut: Astro manda el HTML en streaming; lo que piden los componentes después del primer byte (Sidebar) no entra. Si
+    // hace falta, medirlo con un registro aparte al terminar el stream.
+    const total = performance.now() - start;
+    const t = currentTiming() ?? {};
+    response.headers.set("Server-Timing", serverTiming(t, total));
+    const spans = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { ms: Math.round(v.ms), n: v.n }]));
+    console.log(JSON.stringify({ level: "info", source: "timing", route: context.routePattern, status: response.status, total: Math.round(total), ...spans }));
+    return response;
+  });
 });
 
 async function handle(context: APIContext, next: MiddlewareNext): Promise<Response> {
@@ -106,7 +140,7 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
   context.locals.supabase = supabase;
 
   // getClaims valida el JWT; getSession no sirve para autorizar en el servidor.
-  const { data } = await supabase.auth.getClaims();
+  const { data } = await timed("auth", () => supabase.auth.getClaims());
   const userId = data?.claims.sub ?? null;
   context.locals.userId = userId;
 
@@ -116,7 +150,11 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
     // Sin el código, RLS (private.mfa_ok) no le deja leer nada: mejor pedirlo antes.
     if (await needsSecondFactor(supabase)) return context.redirect(verifyHref(pathname + search));
     try {
-      context.locals.session = await loadSession(supabase, userId);
+      context.locals.session = await timed("session", () => loadSession(supabase, userId));
+      // Un mesero no tiene páginas de dinero: cualquier otra sección de su sucursal lleva a las mesas.
+      const [, , slug, part, , section = ""] = pathname.split("/");
+      const job = part === "sucursales" ? context.locals.session.memberships.find((m) => m.business.slug === slug) : undefined;
+      if (job && isWaiter(job) && !WAITER_SECTIONS.includes(section)) return context.redirect(entryHref(job));
     } catch (error) {
       if (!(error instanceof MissingProfile)) throw error;
       // getClaims solo mira la firma: una cuenta borrada sigue «con sesión» hasta que vence su token (≤ 1 h).
@@ -139,7 +177,7 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 
   let response: Response;
   try {
-    response = await next();
+    response = await timed("page", () => next());
   } catch (error) {
     // Sin datos personales: ruta, acción e id de la persona, para cruzar con los logs de Supabase.
     console.error(

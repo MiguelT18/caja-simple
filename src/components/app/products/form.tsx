@@ -210,7 +210,7 @@ export function StockFields({
 }: {
   product?: Product;
   errors: Record<string, string>;
-  /** Plan Gratis: el stock se ve pero no se cambia (la base lo tiene congelado). */
+  /** Plan Libreta: el stock se ve pero no se cambia (la base lo tiene congelado). */
   stockLocked?: boolean;
   planHref?: string;
   /** Abre «Registrar movimiento» con este producto: la única forma de cambiar un stock que ya se controla. */
@@ -254,7 +254,7 @@ export function StockFields({
             )}
           </p>
           <p className="field-hint m-0">
-            {product?.stock == null ? "El control de stock es del plan Negocio." : "Se ve como estaba, pero no cambia con las ventas: el control de stock es del plan Negocio."}{" "}
+            {product?.stock == null ? "El control de stock es del plan Caja." : "Se ve como estaba, pero no cambia con las ventas: el control de stock es del plan Caja."}{" "}
             {planHref && (
               <a href={planHref} className="underline underline-offset-2">
                 Ver planes

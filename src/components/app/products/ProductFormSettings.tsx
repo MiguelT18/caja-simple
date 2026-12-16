@@ -16,6 +16,7 @@ export const SECTIONS: { id: ProductSection; label: string; hint: string }[] = [
   { id: "barcode", label: "Código de barras", hint: "Para buscarlo o escanearlo al vender." },
   { id: "description", label: "Descripción", hint: "Se ve al abrir el producto." },
   { id: "extra", label: "Más datos", hint: "Los campos propios de tu negocio." },
+  { id: "fiscal", label: "Datos para factura", hint: "Actividad, código y unidad del SIN. Solo si el negocio tiene NIT." },
 ];
 
 export const MODES = [

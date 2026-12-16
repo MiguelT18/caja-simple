@@ -26,8 +26,7 @@
   --card-foreground: var(--color-text);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text);
-  --primary: var(--color-primary);
-  --primary-foreground: var(--color-on-primary);
+  /* --primary, su texto y --ring: abajo, en body. */
   --secondary: var(--color-surface-muted);
   --secondary-foreground: var(--color-text);
   --muted: var(--color-surface-muted);
@@ -37,13 +36,19 @@
   --destructive: var(--color-expense);
   --border: var(--color-border);
   --input: var(--color-border-strong);
-  --ring: var(--color-focus);
   /* Gráficos: turnos, ingreso y gasto. Las tortas por categoría usan --color-branch-1..6. */
   --chart-1: var(--color-shift-morning);
   --chart-2: var(--color-shift-afternoon);
   --chart-3: var(--color-shift-night);
   --chart-4: var(--color-income);
   --chart-5: var(--color-expense);
+}
+
+/* En <body> y no en :root: ahí llega el color del negocio (data/brand.ts), y así lo toman las islas. */
+body {
+  --primary: var(--color-brand, var(--color-primary));
+  --primary-foreground: var(--color-on-brand, var(--color-on-primary));
+  --ring: var(--color-focus);
 }
 
 @theme inline {

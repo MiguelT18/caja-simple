@@ -11,6 +11,8 @@ export interface QueuedSale {
   total: number;
   /** Cuándo se hizo, en ms: se muestra y se envía como la hora de la venta. */
   at: number;
+  /** A nombre de quién va la factura, si la pidió. */
+  invoice?: { taxId: string; name: string };
   /** El servidor la rechazó (por ejemplo, el turno ya se cerró): queda a la vista hasta descartarla. */
   error?: string;
 }

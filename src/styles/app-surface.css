@@ -5,28 +5,35 @@
  */
 :root:has(> body.app-surface) {
 	/* Suelo, panel y superficies elevadas: la jerarquía sale del tono, no de los bordes. */
-	--color-bg: light-dark(#e7e3dd, #0b0908);
-	--color-surface: light-dark(#ffffff, #161311);
-	--color-surface-muted: light-dark(#f3f0eb, #221e1b);
-	--color-surface-hover: light-dark(#e9e5df, #2c2723);
-	--color-border: light-dark(#e4dfd8, #2a2522);
-	--color-border-strong: light-dark(#8a8077, #7d736a);
-	--color-text: light-dark(#1a1613, #f5f1ec);
-	--color-text-muted: light-dark(#5c544c, #b3a99e);
-	--color-text-subtle: light-dark(#665d55, #9a8f84);
+	--color-bg: light-dark(#e4e7eb, #08090b);
+	--color-surface: light-dark(#ffffff, #131519);
+	--color-surface-muted: light-dark(#f1f3f5, #1d2025);
+	--color-surface-hover: light-dark(#e7eaee, #272b31);
+	--color-border: light-dark(#e1e4e9, #262a30);
+	--color-border-strong: light-dark(#7d848f, #737a85);
+	--color-text: light-dark(#14161a, #f1f3f5);
+	--color-text-muted: light-dark(#545b66, #a9b0ba);
+	--color-text-subtle: light-dark(#5f6670, #8f96a1);
 	--color-input-border: var(--color-border-strong);
-	/* En claro, el ámbar, el verde y el amarillo bajan un tono: el texto chico sobre el suelo y las superficies elevadas llega a AA. */
-	--color-primary: light-dark(#9c4708, #f0a04b);
-	/* La marca de Caja Simple: siempre ámbar, aunque el negocio cambie el acento (src/data/brand.ts). */
-	--color-logo: light-dark(#9c4708, #f0a04b);
+	/* Fuera de un negocio («Tus negocios», «Tu cuenta») el acento es el índigo de Caja Simple. Dentro de un negocio,
+	   brandStyle() (Layout.astro) lo cambia por el color del negocio (ámbar por defecto, src/data/brand.ts). */
+	--color-primary: light-dark(#4338ca, #a5b4fc);
+	--color-focus: light-dark(#4338ca, #a5b4fc);
+	/* Relleno de botones y píldoras: índigo con texto blanco; en oscuro, índigo claro con texto oscuro. */
+	--color-brand: light-dark(#4338ca, #a5b4fc);
+	--color-brand-hover: light-dark(color-mix(in srgb, #4338ca 88%, #000000), color-mix(in srgb, #a5b4fc 82%, #ffffff));
+	--color-on-brand: light-dark(#ffffff, #14161a);
+	/* En claro, el verde y el amarillo bajan un tono: el texto chico sobre el suelo y las superficies elevadas llega a AA. */
+	/* La marca de Caja Simple: siempre índigo, aunque el negocio cambie el acento (src/data/brand.ts). */
+	--color-logo: light-dark(#4338ca, #a5b4fc);
 	--color-income: light-dark(#246a41, #5cc88a);
 	--color-warning: light-dark(#7a5600, #e8c35a);
-	--shadow-sm: 0 1px 3px light-dark(rgb(26 22 19 / 0.08), rgb(0 0 0 / 0.5));
+	--shadow-sm: 0 1px 3px light-dark(rgb(20 22 26 / 0.08), rgb(0 0 0 / 0.5));
 	--shadow-md:
-		0 2px 6px light-dark(rgb(26 22 19 / 0.06), rgb(0 0 0 / 0.35)),
-		0 16px 40px -8px light-dark(rgb(26 22 19 / 0.18), rgb(0 0 0 / 0.7));
-	--scrollbar-thumb: light-dark(#c8c1b7, #3f3833);
-	--scrollbar-thumb-hover: light-dark(#a39a8f, #5e5650);
+		0 2px 6px light-dark(rgb(20 22 26 / 0.06), rgb(0 0 0 / 0.35)),
+		0 16px 40px -8px light-dark(rgb(20 22 26 / 0.18), rgb(0 0 0 / 0.7));
+	--scrollbar-thumb: light-dark(#c3c8d0, #383d45);
+	--scrollbar-thumb-hover: light-dark(#9ba1ab, #575d67);
 
 	--font-extrabold: 800;
 	/* Títulos de página: 32px → 56px entre 360px y 1280px (misma interpolación que tokens.css). */
@@ -190,8 +197,8 @@
 	padding: 0;
 	border: none;
 	border-radius: 50%;
-	background: var(--color-primary);
-	color: var(--color-on-primary);
+	background: var(--color-brand, var(--color-primary));
+	color: var(--color-on-brand, var(--color-on-primary));
 	box-shadow: 0 8px 18px -6px rgb(0 0 0 / 0.45);
 	text-decoration: none;
 	cursor: pointer;
@@ -201,7 +208,7 @@
 }
 
 .play-btn:hover {
-	background: var(--color-primary-hover);
+	background: var(--color-brand-hover, var(--color-primary-hover));
 }
 
 /* Estante: título de sección con «Mostrar todo» a la derecha. */

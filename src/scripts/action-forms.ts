@@ -18,7 +18,7 @@
 import { actions, isInputError } from "astro:actions";
 import { isBusy, setBusy } from "./busy";
 import { confirmDialog, flashToast, toast } from "./dialogs";
-import { clearDraft, confirmDiscard, draftKey, hasDraft, keepDraft } from "./drafts";
+import { clearDraft, confirmDiscard, formDraftKey, hasDraft, keepDraft } from "./drafts";
 import { navigate } from "astro:transitions/client";
 import { onRegions, refreshRegions } from "./refresh";
 import { reportOffline } from "./sale-sync";
@@ -111,10 +111,10 @@ const snapshot = (form: HTMLFormElement) =>
 
 // También en las regiones que llegan nuevas tras guardar.
 // El borrador va antes que trackChanges: lo restaurado cuenta como cambio sin guardar.
-const formDraftKey = (form: HTMLFormElement) => draftKey(location.pathname, form.id);
 const drafting = new WeakSet<HTMLFormElement>();
 onRegions((root) => {
-  for (const form of root.querySelectorAll<HTMLFormElement>("form[data-draft]")) {
+  // data-draft="manual": el formulario arma su propio borrador (p. ej. con filas que se agregan); aquí solo se borra al guardar.
+  for (const form of root.querySelectorAll<HTMLFormElement>('form[data-draft]:not([data-draft="manual"])')) {
     if (drafting.has(form)) continue;
     drafting.add(form);
     keepDraft(form, formDraftKey(form));

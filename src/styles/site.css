@@ -6,23 +6,28 @@
   --wrap: 72rem;
   /* Como en /app: títulos grandes y cifras en 800. */
   --font-extrabold: 800;
-  --section-gap: clamp(3.5rem, 2rem + 5vw, 6rem);
+  --section-gap: clamp(4rem, 2.25rem + 6vw, 7.5rem);
+  /* La pieza principal de cada bloque flota; las secundarias llevan solo borde. */
+  --shadow-float:
+    0 28px 56px -20px light-dark(rgb(20 22 26 / 0.22), rgb(0 0 0 / 0.7)),
+    0 2px 6px light-dark(rgb(20 22 26 / 0.05), rgb(0 0 0 / 0.35));
 }
 
 /* Volver arriba */
 .to-top {
   position: fixed;
-  right: clamp(1rem, 0.5rem + 2vw, 2rem);
-  bottom: clamp(1rem, 0.5rem + 2vw, 2rem);
+  right: calc(clamp(1rem, 0.5rem + 2vw, 2rem) + env(safe-area-inset-right, 0px));
+  bottom: calc(clamp(1rem, 0.5rem + 2vw, 2rem) + env(safe-area-inset-bottom, 0px));
   z-index: 20;
   display: grid;
   place-items: center;
   width: 3rem;
   height: 3rem;
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--color-text);
+  /* En contraste con la página (texto sobre fondo invertido): se encuentra sin competir con el botón índigo. */
+  background: var(--color-text);
+  color: var(--color-bg);
   box-shadow: var(--shadow-md);
   transition:
     opacity 250ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -32,7 +37,7 @@
 }
 
 .to-top:hover {
-  background: var(--color-surface-muted);
+  background: color-mix(in oklab, var(--color-text) 85%, var(--color-bg));
 }
 
 /* Oculto: visibility lo saca del orden de tabulación; se aplica al final del fundido. */
@@ -69,7 +74,7 @@ html:has(.landing) {
   width: 100%;
   max-width: var(--wrap);
   margin-inline: auto;
-  padding-inline: clamp(1rem, 0.5rem + 2.5vw, 2rem);
+  padding-inline: clamp(1.25rem, 0.75rem + 2.5vw, 2rem);
 }
 
 .btn-lg {
@@ -84,7 +89,14 @@ html:has(.landing) {
   z-index: 10;
   border-bottom: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-bg) 92%, transparent);
-  transition: translate 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Translúcido con desenfoque donde el navegador lo sabe hacer; si no, queda el fondo casi opaco de arriba. */
+@supports (backdrop-filter: blur(1px)) {
+  .site-header {
+    background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+  }
 }
 
 .header-inner {
@@ -155,21 +167,66 @@ html:has(.landing) {
 }
 
 /* Secciones */
-.section-head {
-  max-width: 40rem;
-  margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem);
+
+/* Rótulo corto sobre el título de cada sección («Cómo funciona», «Planes»): ancla cada bloque con el acento. */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0 0 1rem;
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm-lh);
+  font-weight: var(--font-bold);
+  letter-spacing: 0.01em;
 }
 
+.eyebrow::before {
+  content: "";
+  width: 1.5rem;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+/* Plan desde el que está una función («Caja», «Caja Fuerte»), o «Próximamente». Va escrito: el color no lo dice solo. */
+.plan-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.375rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.375rem;
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+.plan-tag.soon {
+  border-style: dashed;
+}
+
+.section-head {
+  max-width: 44rem;
+  margin-bottom: clamp(2.5rem, 1.75rem + 3vw, 4.5rem);
+}
+
+/* El título de cada bloque manda: grande y en 800, muy por encima de los h3 de adentro. */
 .section-head h2 {
-  font-size: clamp(1.75rem, 1.29rem + 2.07vw, 2.625rem);
-  line-height: 1.12;
-  font-weight: var(--font-bold);
-  letter-spacing: -0.025em;
+  margin: 0;
+  font-size: clamp(2.125rem, 1.35rem + 3.3vw, 3.5rem);
+  line-height: 1.04;
+  font-weight: var(--font-extrabold);
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
-.section-head p {
-  margin: 1rem 0 0;
+.section-head p:not(.eyebrow) {
+  max-width: 38rem;
+  margin: 1.25rem 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-lg);
   line-height: var(--text-lg-lh);
@@ -186,6 +243,16 @@ html:has(.landing) {
   justify-content: space-between;
   gap: 1rem;
   padding-block: 2rem;
+}
+
+/* En el celular, el pie deja lugar abajo para «Volver arriba», que si no tapa los enlaces. */
+@media (max-width: 640px) {
+  .footer-inner {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .footer-nav a {
+    min-height: 2.75rem;
+  }
 }
 
 .footer-brand {
@@ -244,29 +311,35 @@ html:has(.landing) {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .site-header {
-    transition: none;
-  }
-}
+/* La barra de navegación queda siempre pegada arriba (sticky, top: 0); la promo de fundadores va encima, en el flujo,
+   y se va con la página al bajar. */
 
-/* La barra se esconde al bajar (lo decide landing.ts) y vuelve al subir o al recibir foco de teclado
-   (`:focus-visible`: tras un toque, el foco se queda en el enlace y no debe dejarla fija);
-   la franja del cielo sube con ella para no dejar un hueco. */
-.landing[data-header="hidden"] .site-header:not(:has(:focus-visible)) {
-  translate: 0 -100%;
+/* Tablet y móvil: la barra respira más (alto, márgenes a los lados y separación entre sus piezas). */
+@media (max-width: 1024px) {
+  .site-header .header-inner {
+    min-height: 4.5rem;
+    padding-block: 0.5rem;
+    padding-inline: clamp(1.25rem, 0.75rem + 2.5vw, 2rem);
+    gap: 1rem;
+  }
+  .header-nav {
+    gap: 0.5rem;
+  }
 }
 
 /* Móvil */
 @media (max-width: 640px) {
-  .header-inner {
-    min-height: 3.5rem;
-    gap: 0.5rem;
+  .site-header .header-inner {
+    min-height: 4rem;
+    gap: 0.75rem;
+  }
+  .header-nav {
+    gap: 0.375rem;
   }
   .header-nav .btn {
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     margin-left: 0.25rem;
-    padding-inline: 1rem;
+    padding-inline: 1.125rem;
   }
   .nav-link {
     padding-inline: 0.625rem;
@@ -280,7 +353,7 @@ html:has(.landing) {
   .section-head {
     margin-bottom: 1.75rem;
   }
-  .section-head p {
+  .section-head p:not(.eyebrow) {
     font-size: var(--text-base);
     line-height: var(--text-base-lh);
   }
@@ -296,7 +369,28 @@ html:has(.landing) {
   }
 }
 
-.landing {
+/* Celulares muy angostos (≤360px): la barra se compacta un poco para que todo entre en una fila. */
+@media (max-width: 360px) {
+  .site-header .header-inner {
+    gap: 0.5rem;
+    padding-inline: 1rem;
+  }
+  .header-nav {
+    gap: 0.125rem;
+  }
+  .header-nav .btn {
+    padding-inline: 0.875rem;
+  }
+  .nav-link {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* Sin scroll lateral: lo decorativo que se sale (el halo del hero) se recorta en <main>. En <body> no sirve: el
+   navegador lo pasa al viewport y en el celular se puede deslizar de lado igual. `clip` (no `hidden`) no crea un
+   contenedor de scroll, así la barra sticky sigue funcionando. */
+.landing > main,
+.landing > footer {
   overflow-x: clip;
 }
 
@@ -398,15 +492,15 @@ html:has(.landing) {
 }
 
 /*
- * Piezas de ejemplo de la landing: forma de la app (superficie sin borde, arte cuadrado, chips) y siempre con
- * el rótulo «Ejemplo». Las comparten index.astro y los componentes de src/components/landing/.
+ * Piezas de ejemplo de la landing: forma de la app (arte cuadrado, chips) con un borde fino en vez de sombra, y
+ * siempre con el rótulo «Ejemplo». Las comparten los componentes de src/components/landing/.
  */
 .demo {
   margin: 0;
   padding: 1.25rem;
+  border: 1px solid var(--color-border);
   border-radius: 1rem;
   background: var(--color-surface);
-  box-shadow: var(--shadow-md);
   font-size: var(--text-sm);
   line-height: var(--text-sm-lh);
 }

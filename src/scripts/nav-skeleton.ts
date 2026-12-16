@@ -3,6 +3,7 @@
 // Los esqueletos son los <template data-skeleton> de src/components/app/PageSkeleton.astro.
 
 import { announce } from "./dialogs";
+import { pageWidth } from "@/lib/page-width";
 
 // Si la página llega antes, no se muestra nada: evita un parpadeo en navegaciones rápidas.
 const DELAY = 150;
@@ -76,7 +77,10 @@ export function showPageSkeleton(url: URL, source?: Element) {
     const skeleton = template.content.cloneNode(true) as DocumentFragment;
     const art = fillFromCard(skeleton, source);
     const swap = () => {
-      main.replaceChildren(skeleton);
+      // Dentro de la columna de la página (Layout.astro), con el ancho de la que viene.
+      const page = main.querySelector<HTMLElement>("[data-page]");
+      if (page) page.dataset.width = pageWidth(url.pathname);
+      (page ?? main).replaceChildren(skeleton);
       main.setAttribute("aria-busy", "true");
       // El esqueleto es el principio de otra página: arriba del todo (main se desplaza en escritorio; la ventana, en móvil).
       main.scrollTop = 0;

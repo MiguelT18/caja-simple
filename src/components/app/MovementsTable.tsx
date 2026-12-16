@@ -1,7 +1,7 @@
 import { actions } from "astro:actions";
 import { Fragment, useRef, useState } from "react";
 import { ChevronDown, ImagePlus } from "lucide-react";
-import type { PaymentMethod, SaleLine, ShiftTone } from "@/data/types";
+import type { PaymentMethod, SaleInvoice, SaleLine, ShiftTone } from "@/data/types";
 import { Button } from "@/components/ui/button";
 import { formatBs, paymentLabel } from "@/lib/format";
 import { confirmDialog, toast } from "@/scripts/dialogs";
@@ -11,6 +11,7 @@ import { safeAction } from "./products/form";
 import { Table, TableCaption, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pager, usePage } from "./Pager";
 import { ShiftBadge } from "./ShiftBadge";
+import { InvoiceData, type InvoicingSetup } from "./InvoiceData";
 
 export interface Movement {
   id: string;
@@ -34,6 +35,11 @@ export interface Movement {
   missingReceipt?: boolean;
   /** Muestra «Adjuntar» (la base decide igual). */
   canAttach?: boolean;
+  /** Pidió factura: a nombre de quién y si ya se hizo en el Portal del SIN. */
+  invoice?: SaleInvoice;
+  /** Puede marcarla como facturada (la dueña o quien registró la venta) y volverla a «Por facturar» (la dueña). */
+  canMarkInvoice?: boolean;
+  canUnmarkInvoice?: boolean;
 }
 
 /** «Adjuntar» comprobante: elige la imagen, la achica y la sube; al terminar trae la tabla al día. */
@@ -90,12 +96,15 @@ export default function MovementsTable({
   pageSize = 6,
   empty = "Todavía no hay ventas ni gastos hoy.",
   timeLabel = "Hora",
+  invoicing,
 }: {
   rows: Movement[];
   pageSize?: number;
   empty?: string;
   /** «Cuándo» si `time` lleva también el día. */
   timeLabel?: string;
+  /** Datos del negocio ante el SIN: con ellos, las ventas que pidieron factura muestran «Datos para facturar». */
+  invoicing?: InvoicingSetup;
 }) {
   const pager = usePage(rows, pageSize);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -156,6 +165,12 @@ export default function MovementsTable({
                       </a>
                     )}
                     {m.missingReceipt && <span className="chip chip-warning">Sin comprobante</span>}
+                    {m.invoice && !m.voided &&
+                      (m.invoice.status === "facturada" ? (
+                        <span className="chip chip-neutral">Facturada Nº {m.invoice.number}</span>
+                      ) : (
+                        <span className="chip chip-warning">Por facturar</span>
+                      ))}
                     {m.canAttach && <AttachReceipt saleId={m.id} label={`${m.label}, ${m.time}`} />}
                   </span>
                 </TableCell>
@@ -195,6 +210,20 @@ export default function MovementsTable({
                         </li>
                       ))}
                     </ul>
+                    {m.invoice && invoicing && !m.voided && (
+                      <div className="mt-3">
+                        <InvoiceData
+                          saleId={m.id}
+                          label={`${m.label}, ${m.time}`}
+                          invoice={m.invoice}
+                          lines={m.detail}
+                          total={m.amount}
+                          setup={invoicing}
+                          canMark={Boolean(m.canMarkInvoice)}
+                          canUnmark={Boolean(m.canUnmarkInvoice)}
+                        />
+                      </div>
+                    )}
                   </TableCell>
                 </TableRow>
               )}

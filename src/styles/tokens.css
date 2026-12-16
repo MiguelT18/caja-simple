@@ -4,33 +4,37 @@
 :root {
 	color-scheme: light dark;
 
-	/* Neutros cálidos */
-	--color-bg: light-dark(#faf8f5, #171310);
-	--color-surface: light-dark(#ffffff, #211c18);
-	--color-surface-muted: light-dark(#f3efe9, #2b2520);
-	--color-border: light-dark(#e7e1d8, #3a322b);
-	--color-border-strong: light-dark(#d3cabd, #4d433a);
+	/* Neutros fríos (gris con un toque azul): el acento índigo es el único color de la marca. */
+	--color-bg: light-dark(#f8f9fb, #0e1014);
+	--color-surface: light-dark(#ffffff, #16191e);
+	/* Fondo de un QR: blanco en los dos temas, para que la cámara lo lea. */
+	--color-qr-paper: #ffffff;
+	--color-surface-muted: light-dark(#f1f3f6, #1f2329);
+	--color-border: light-dark(#e3e6eb, #2b3038);
+	--color-border-strong: light-dark(#cbd0d8, #3d434d);
 	/* Borde de los campos: al menos 3:1 sobre la superficie (WCAG 1.4.11). */
-	--color-input-border: light-dark(#948a7f, #7a6e63);
-	--shadow-sm: 0 1px 2px light-dark(rgb(31 26 23 / 0.06), rgb(0 0 0 / 0.4));
+	--color-input-border: light-dark(#858c97, #717883);
+	--shadow-sm: 0 1px 2px light-dark(rgb(20 22 26 / 0.06), rgb(0 0 0 / 0.4));
 	--shadow-md:
-		0 1px 2px light-dark(rgb(31 26 23 / 0.04), rgb(0 0 0 / 0.3)),
-		0 8px 24px -6px light-dark(rgb(31 26 23 / 0.1), rgb(0 0 0 / 0.55));
+		0 1px 2px light-dark(rgb(20 22 26 / 0.04), rgb(0 0 0 / 0.3)),
+		0 8px 24px -6px light-dark(rgb(20 22 26 / 0.1), rgb(0 0 0 / 0.55));
 
 	/* Barras de scroll: alias de los neutros, así cambian solas con el tema. */
 	--scrollbar-thumb: var(--color-border-strong);
 	--scrollbar-thumb-hover: var(--color-text-subtle);
 	--scrollbar-track: transparent;
-	--color-text: light-dark(#1f1a17, #f3eee8);
-	--color-text-muted: light-dark(#6b625a, #b3a89c);
-	--color-text-subtle: light-dark(#756b62, #9a8f84);
+	--color-text: light-dark(#14161a, #eef0f3);
+	--color-text-muted: light-dark(#5a616c, #a3aab5);
+	--color-text-subtle: light-dark(#6b727d, #8f96a1);
 
-	/* Marca: ámbar / caramelo */
-	--color-primary: light-dark(#b45309, #f0a04b);
-	--color-primary-hover: light-dark(#92400e, #f5b871);
-	--color-primary-soft: light-dark(#fdf1e3, #3a2a18);
-	--color-on-primary: light-dark(#ffffff, #1f1a17);
-	--color-focus: light-dark(#b45309, #f0a04b);
+	/* Marca: índigo. Escaso: acción principal, ítem activo, «En curso», foco y logo. */
+	--color-primary: light-dark(#4338ca, #a5b4fc);
+	--color-primary-hover: light-dark(#3730a3, #c7d2fe);
+	--color-primary-soft: light-dark(#eef0ff, #1e2140);
+	--color-on-primary: light-dark(#ffffff, #14161a);
+	--color-focus: light-dark(#4338ca, #a5b4fc);
+	/* Logo de Caja Simple: siempre índigo, aunque un negocio cambie el acento (app-surface.css). */
+	--color-logo: light-dark(#4338ca, #a5b4fc);
 
 	/* Colores con significado */
 	--color-income: light-dark(#2a7548, #5cc88a);
@@ -49,12 +53,22 @@
 	--color-shift-morning-soft: light-dark(#e4f2fa, #152a36);
 	--color-shift-afternoon: light-dark(#c2410c, #fb9a6a);
 	--color-shift-afternoon-soft: light-dark(#ffede3, #3a2216);
-	--color-shift-night: light-dark(#4c3fb0, #a99df5);
-	--color-shift-night-soft: light-dark(#eceafb, #231f3d);
+	--color-shift-night: light-dark(#6a36b5, #c3aafe);
+	--color-shift-night-soft: light-dark(#f0ebfe, #221a32);
+
+	/* Planes: Libreta (tinta azul de cuaderno), Caja (el índigo de la marca, el más elegido) y Caja Fuerte (grafito de
+	   bóveda). Texto AA sobre panel, superficie elevada y su -soft en los dos temas; -on, texto sobre el color lleno. */
+	--color-plan-libreta: light-dark(#1d5f8f, #86bde8);
+	--color-plan-libreta-soft: light-dark(#e5eff7, #14273a);
+	--color-plan-caja: light-dark(#4338ca, #a5b4fc);
+	--color-plan-caja-soft: light-dark(#eef0ff, #1e2140);
+	--color-plan-fuerte: light-dark(#3f4752, #b4bcc7);
+	--color-plan-fuerte-soft: light-dark(#eceef1, #22272e);
+	--color-on-plan: light-dark(#ffffff, #14161a);
 
 	/* Sucursales (gráficos y leyendas) */
-	--color-branch-1: light-dark(#b45309, #f0a04b);
-	--color-branch-2: light-dark(#2b6cb0, #7ab3f0);
+	--color-branch-1: light-dark(#4338ca, #a5b4fc);
+	--color-branch-2: light-dark(#b45309, #f0a04b);
 	--color-branch-3: light-dark(#2a7548, #5cc88a);
 	--color-branch-4: light-dark(#8e44ad, #c08fdb);
 	--color-branch-5: light-dark(#0f8b8d, #4fc7c9);
@@ -68,26 +82,44 @@
 	--font-bold: 700;
 
 	/*
-	 * Escala fluida: cada tamaño crece de forma lineal entre un viewport de 360px y uno de 1280px.
-	 * Los tamaños chicos tienen como piso su valor base (legibilidad; inputs nunca < 16px) y crecen 1px en pantallas grandes.
+	 * Escala fluida: cada tamaño crece de forma lineal entre un viewport de 360px y uno de 1600px; desde 1440px sigue
+	 * creciendo con el segundo tramo de abajo (monitores grandes).
+	 * Los tamaños chicos tienen como piso su valor base (legibilidad; inputs nunca < 16px) y crecen de 1,5 a 2px en pantallas grandes.
 	 * Los títulos y las cifras se reducen en móvil. Los interlineados no tienen unidad para escalar junto con el tamaño.
 	 */
-	--text-xs: clamp(0.75rem, 0.7255rem + 0.1087vw, 0.8125rem); /* 12 → 13px */
+	--text-xs: clamp(0.75rem, 0.7228rem + 0.1210vw, 0.84375rem); /* 12 → 13.5px */
 	--text-xs-lh: 1.33;
-	--text-sm: clamp(0.875rem, 0.8505rem + 0.1087vw, 0.9375rem); /* 14 → 15px */
+	--text-sm: clamp(0.875rem, 0.8387rem + 0.1613vw, 1rem); /* 14 → 16px */
 	--text-sm-lh: 1.43;
-	--text-base: clamp(1rem, 0.9755rem + 0.1087vw, 1.0625rem); /* 16 → 17px */
+	--text-base: clamp(1rem, 0.9637rem + 0.1613vw, 1.125rem); /* 16 → 18px */
 	--text-base-lh: 1.5;
-	--text-lg: clamp(1.0625rem, 1.038rem + 0.1087vw, 1.125rem); /* 17 → 18px */
+	--text-lg: clamp(1.0625rem, 1.0171rem + 0.2016vw, 1.21875rem); /* 17 → 19.5px */
 	--text-lg-lh: 1.55;
-	--text-xl: clamp(1.125rem, 1.0761rem + 0.2174vw, 1.25rem); /* 18 → 20px */
+	--text-xl: clamp(1.125rem, 1.0524rem + 0.3226vw, 1.375rem); /* 18 → 22px */
 	--text-xl-lh: 1.4;
-	--text-2xl: clamp(1.25rem, 1.1522rem + 0.4348vw, 1.5rem); /* 20 → 24px */
+	--text-2xl: clamp(1.25rem, 1.1411rem + 0.4839vw, 1.625rem); /* 20 → 26px */
 	--text-2xl-lh: 1.33;
-	--text-3xl: clamp(1.5rem, 1.3533rem + 0.6522vw, 1.875rem); /* 24 → 30px */
+	--text-3xl: clamp(1.5rem, 1.3548rem + 0.6452vw, 2rem); /* 24 → 32px */
 	--text-3xl-lh: 1.2;
-	--text-4xl: clamp(1.75rem, 1.5543rem + 0.8696vw, 2.25rem); /* 28 → 36px */
+	--text-4xl: clamp(1.75rem, 1.5323rem + 0.9677vw, 2.5rem); /* 28 → 40px */
 	--text-4xl-lh: 1.1;
+}
+
+/*
+ * Monitores grandes: desde 1440px la escala toma un segundo tramo y sigue creciendo hasta 1920px, así el texto no se
+ * queda chico en pantallas anchas. Arranca del valor que el primer tramo tiene a 1440px: no hay salto.
+ */
+@media (min-width: 90rem) {
+	:root {
+		--text-xs: clamp(0.8317rem, 0.6079rem + 0.2487vw, 0.9063rem); /* 13.3 → 14.5px */
+		--text-sm: clamp(0.9839rem, 0.6542rem + 0.3663vw, 1.0938rem); /* 15.7 → 17.5px */
+		--text-base: clamp(1.1089rem, 0.6855rem + 0.4704vw, 1.25rem); /* 17.7 → 20px */
+		--text-lg: clamp(1.1986rem, 0.7631rem + 0.4839vw, 1.3438rem); /* 19.2 → 21.5px */
+		--text-xl: clamp(1.3427rem, 0.6835rem + 0.7325vw, 1.5625rem); /* 21.5 → 25px */
+		--text-2xl: clamp(1.5766rem, 0.6815rem + 0.9946vw, 1.875rem); /* 25.2 → 30px */
+		--text-3xl: clamp(1.9355rem, 0.8044rem + 1.2567vw, 2.3125rem); /* 31 → 37px */
+		--text-4xl: clamp(2.4032rem, 0.9879rem + 1.5726vw, 2.875rem); /* 38.5 → 46px */
+	}
 }
 
 :root[data-theme='light'] {

@@ -1,19 +1,21 @@
 ---
+import LockedPreview from "@/components/app/LockedPreview.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import PromotionsManager from "@/components/app/PromotionsManager";
 import Layout from "@/layouts/Layout.astro";
 import { businessContext, businessHref, businessPromotions } from "@/data/queries";
+import { sampleBranches, sampleProducts, samplePromotions } from "@/data/plan-preview";
 import { planLimits } from "@/data/plans";
 import { today } from "@/lib/dates";
 
 const ctx = await businessContext(Astro.locals, Astro.params.negocio!);
 if (!ctx) return Astro.rewrite("/404");
 const { business, catalog } = ctx;
-// Solo planes pagos (la base también lo exige): en Gratis la sección no existe.
-if (!planLimits[business.plan].promotions) return Astro.redirect(`${businessHref(business)}/plan`);
-const promotions = await businessPromotions(Astro.locals.supabase, business.id);
-const products = catalog.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "es"));
-const branches = ctx.membership.branches.map((b) => ({ id: b.id, name: b.name }));
+// Solo planes pagos (la base también lo exige): sin ellos se ve bloqueada, con promociones de ejemplo.
+const allowed = planLimits[business.plan].promotions;
+const promotions = allowed ? await businessPromotions(Astro.locals.supabase, business.id) : samplePromotions(today());
+const products = allowed ? catalog.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "es")) : sampleProducts;
+const branches = allowed ? ctx.membership.branches.map((b) => ({ id: b.id, name: b.name })) : sampleBranches;
 ---
 
 <Layout title={`Promociones · ${business.name}`} context={{ membership: ctx.membership }}>
@@ -23,14 +25,22 @@ const branches = ctx.membership.branches.map((b) => ({ id: b.id, name: b.name })
     description="Descuentos que se aplican solos al vender. Si varias valen para el mismo producto, se usa la que más descuenta."
   />
 
-  <div data-region="promotions">
-    <PromotionsManager
-      client:load
-      businessId={business.id}
-      promotions={promotions}
-      products={products}
-      branches={branches}
-      today={today()}
-    />
-  </div>
+  <LockedPreview
+    locked={!allowed}
+    plan="Negocio"
+    title="Promociones que se aplican solas"
+    benefit="Elige el descuento, los productos y los días: al vender se aplica solo, sin que quien atiende haga cuentas."
+    href={`${businessHref(business)}/plan`}
+  >
+    <div data-region="promotions">
+      <PromotionsManager
+        client:load
+        businessId={business.id}
+        promotions={promotions}
+        products={products}
+        branches={branches}
+        today={today()}
+      />
+    </div>
+  </LockedPreview>
 </Layout>

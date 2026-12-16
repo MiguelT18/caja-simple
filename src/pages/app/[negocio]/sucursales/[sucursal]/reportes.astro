@@ -1,12 +1,15 @@
 ---
-// Reportes de la sucursal por día, semana o mes, con exportar a CSV (Excel) e imprimir (PDF). Plan Negocio o superior.
-import { Download, Printer } from "@lucide/astro";
+// Reportes de la sucursal por día, semana o mes, con exportar a CSV (Excel) e imprimir (PDF). Plan Caja o superior.
+import { Download, Lock, Printer } from "@lucide/astro";
 import PageHeader from "@/components/PageHeader.astro";
+import LockedPreview from "@/components/app/LockedPreview.astro";
 import DonutChart from "@/components/app/charts/DonutChart";
 import WeekChart from "@/components/app/charts/WeekChart";
 import RangeFilter from "@/components/app/RangeFilter.astro";
+import SalonReport from "@/components/app/SalonReport.astro";
 import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
+import { sampleReport, sampleSalon } from "@/data/plan-preview";
 import { planLimits } from "@/data/plans";
 import {
   branchContext,
@@ -14,9 +17,11 @@ import {
   byPeriod,
   expensesByCategory,
   movements,
+  salonReport,
   saleLines,
   shiftBarData,
   sum,
+  timeFormatOf,
   totalsBy,
 } from "@/data/queries";
 import { longDate, parseRange, shortDate, today as todayOf, type Period } from "@/lib/dates";
@@ -34,15 +39,25 @@ const periods: Record<Period, string> = { dia: "Por día", semana: "Por semana",
 const asked = Astro.url.searchParams.get("periodo");
 const period: Period = asked === "semana" || asked === "mes" ? asked : "dia";
 
-const loaded = allowed
-  ? await Promise.all([movements(Astro.locals.supabase, [branch.id], range.from, range.to), saleLines(Astro.locals.supabase, branch.id, range.from, range.to)])
-  : undefined;
-const moves = loaded?.[0] ?? { sales: [], expenses: [] };
+// Sin el plan, la misma página con datos de ejemplo y bloqueada: no se consulta nada.
+const sample = allowed ? null : sampleReport(today);
+const [moves, lines] = sample
+  ? [sample.moves, sample.lines]
+  : await Promise.all([movements(Astro.locals.supabase, [branch.id], range.from, range.to), saleLines(Astro.locals.supabase, branch.id, range.from, range.to)]);
+
+// Solo en restaurantes: mesas, anulaciones y cocina.
+const salon = business.kind !== "restaurante" ? null : sample ? sampleSalon(today) : await salonReport(Astro.locals.supabase, branch.id, range.from, range.to);
 
 const salesTotal = sum(moves.sales.map((s) => s.total));
 const expensesTotal = sum(moves.expenses.map((g) => g.amount));
 const live = moves.sales.filter((s) => s.voided === null);
-const byPayment = totalsBy(live.map((s): [string, number] => [paymentLabel[s.payment], s.total]));
+// Un pago combinado cuenta cada parte en su medio.
+const byPayment = totalsBy(
+  live.flatMap((s): [string, number][] => [
+    [paymentLabel[s.payment], s.total - (s.cashPart ?? 0)],
+    ...(s.cashPart ? [[paymentLabel.efectivo, s.cashPart] as [string, number]] : []),
+  ]),
+);
 
 const monthFormat = new Intl.DateTimeFormat("es-BO", { month: "short", year: "numeric", timeZone: "UTC" });
 const periodLabel = (date: string) =>
@@ -52,7 +67,7 @@ const rows = byPeriod(moves.sales, moves.expenses, period).map((r) => ({ ...r, l
 // Lo vendido por producto, sin las ventas anuladas.
 const liveIds = new Set(live.map((s) => s.id));
 const topProducts = totalsBy(
-  [...(loaded?.[1] ?? [])].filter(([id]) => liveIds.has(id)).flatMap(([, items]) => items.map((i): [string, number] => [i.name, i.qty * i.price - i.discount])),
+  [...lines].filter(([id]) => liveIds.has(id)).flatMap(([, items]) => items.map((i): [string, number] => [i.name, i.qty * i.price - i.discount])),
 ).slice(0, 10);
 
 const rangeText = `del ${shortDate(range.from)} al ${shortDate(range.to)}`;
@@ -66,7 +81,7 @@ const csvHref = `reportes.csv?desde=${range.from}&hasta=${range.to}`;
     description={allowed ? `Ventas y gastos ${rangeText} en ${branch.name}.` : `Ventas y gastos de ${branch.name} por día, semana y mes.`}
   >
     {
-      allowed && (
+      allowed ? (
         <>
           <a class="btn btn-secondary" href={csvHref} download>
             <Download size={18} stroke-width={1.75} />
@@ -77,17 +92,28 @@ const csvHref = `reportes.csv?desde=${range.from}&hasta=${range.to}`;
             Imprimir o guardar PDF
           </button>
         </>
+      ) : (
+        <>
+          <button type="button" class="btn btn-secondary" disabled>
+            <Lock size={18} stroke-width={1.75} />
+            Descargar para Excel
+          </button>
+          <button type="button" class="btn btn-secondary" disabled>
+            <Lock size={18} stroke-width={1.75} />
+            Imprimir o guardar PDF
+          </button>
+        </>
       )
     }
   </PageHeader>
 
-  {
-    !allowed ? (
-      <p class="notice">
-        Los reportes y la exportación a Excel o PDF son del plan Negocio. <a href={`${businessHref(business)}/plan`}>Ver los planes</a>
-      </p>
-    ) : (
-      <>
+  <LockedPreview
+    locked={!allowed}
+    plan="Negocio"
+    title="Reportes para saber cómo va tu negocio"
+    benefit="Ventas y gastos por día, semana o mes, lo más vendido, en qué gastas, y todo descargable en Excel o PDF."
+    href={`${businessHref(business)}/plan`}
+  >
         <RangeFilter from={range.from} to={range.to} max={today} maxDays={MAX_DAYS}>
           <div class="period">
             <SelectMenu
@@ -193,9 +219,9 @@ const csvHref = `reportes.csv?desde=${range.from}&hasta=${range.to}`;
             <DonutChart client:visible items={expensesByCategory(moves.expenses)} totalLabel="gastado" empty={`Sin gastos ${rangeText}.`} />
           </section>
         </div>
-      </>
-    )
-  }
+
+        {salon && <SalonReport report={salon} rangeText={rangeText} timeFormat={timeFormatOf(Astro.locals)} />}
+  </LockedPreview>
 </Layout>
 
 <script>

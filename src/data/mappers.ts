@@ -1,5 +1,6 @@
 // Conversión de filas de la base (snake_case) a los tipos de dominio de ./types.
 import type { Branch, Business, CatalogProduct, Employee, Person, Shift } from "./types";
+import { asPlan } from "./plans";
 
 type Tables = import("@/lib/database.types").Database["public"]["Tables"];
 export type Row<T extends keyof Tables> = Tables[T]["Row"];
@@ -13,7 +14,7 @@ export const toBusiness = (b: Row<"businesses">): Business => ({
   slug: b.slug,
   name: b.name,
   ownerId: b.owner_id,
-  plan: b.plan,
+  plan: asPlan(b.plan),
   trial: b.trial || undefined,
   kind: b.kind,
   imagePath: b.image_path ?? undefined,
@@ -24,6 +25,11 @@ export const toBusiness = (b: Row<"businesses">): Business => ({
   referred: !!b.referred_by || undefined,
   // Una fila cacheada de antes de la columna no la trae: el formulario de siempre.
   productForm: (b.product_form ?? {}) as Business["productForm"],
+  invoicing: {
+    taxId: b.tax_id ?? undefined,
+    legalName: b.legal_name ?? undefined,
+    mode: (b.invoicing_mode ?? undefined) as Business["invoicing"]["mode"],
+  },
 });
 
 export const toBranch = (b: Row<"branches">): Branch => ({
@@ -33,6 +39,8 @@ export const toBranch = (b: Row<"branches">): Branch => ({
   name: b.name,
   address: b.address,
   imagePath: b.image_path ?? undefined,
+  sinBranchCode: b.sin_branch_code ?? undefined,
+  sinPosCode: b.sin_pos_code ?? undefined,
 });
 
 export const toShift = (s: Row<"shifts">): Shift => ({
@@ -60,6 +68,8 @@ export const toEmployee = (e: EmployeeRow): Employee => ({
   firstName: e.profile?.first_name || e.email,
   lastName: e.profile?.last_name ?? "",
   jobTitle: e.job_title,
+  // Una fila cacheada de antes de la columna no la trae: maneja la caja.
+  handlesCash: e.handles_cash ?? true,
   openEarlyMin: e.open_early_min,
   openLateMin: e.open_late_min,
   status: e.status,
@@ -71,6 +81,7 @@ export const toPerson = (p: Row<"profiles">): Person => ({
   lastName: p.last_name,
   email: p.email,
   avatarUrl: p.avatar_url ?? undefined,
+  timeFormat: p.time_format === "12" ? "12" : "24",
 });
 
 /** Producto del catálogo con su categoría y la URL firmada de su foto (de imageUrls). */
@@ -92,6 +103,9 @@ export const toCatalogProduct = (
   image: p.image_path ? images.get(p.image_path) : undefined,
   components: p.components?.length ? p.components.map((c) => ({ productId: c.component_id, name: c.product?.name ?? "", qty: c.qty })) : undefined,
   attributes: (p.attributes ?? {}) as Record<string, string>,
+  sinActivityCode: p.sin_activity_code ?? undefined,
+  sinProductCode: p.sin_product_code ?? undefined,
+  sinUnitCode: p.sin_unit_code ?? undefined,
 });
 
 /** Embed de PostgREST con lo que incluye un combo (para el select de products). */

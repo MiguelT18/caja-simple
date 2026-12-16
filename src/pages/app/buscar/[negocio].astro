@@ -1,0 +1,446 @@
+---
+// Ficha de un negocio de Buscar: lo que vería un cliente en el mostrador (sucursales, horarios, catálogo con precio y
+// promociones vigentes) y «Pedir unirme». Nunca stock, ventas, caja, equipo ni plan: la base solo manda esto
+// (private.directory_business).
+import { ArrowLeft, Clock, MapPin, Package, Shirt, Store, Tag, UtensilsCrossed } from "@lucide/astro";
+import PageHeader from "@/components/PageHeader.astro";
+import JoinAction from "@/components/app/JoinAction.astro";
+import Layout from "@/layouts/Layout.astro";
+import { businessKinds } from "@/data/kinds";
+import { directoryBusiness, timeFormatOf } from "@/data/queries";
+import { formatBs, shiftHours } from "@/lib/format";
+import { promoBadge, promoLabel, whenLabel } from "@/lib/promos";
+
+const profile = await directoryBusiness(Astro.locals, Astro.params.negocio ?? "");
+if (!profile) return Astro.rewrite("/404");
+
+const { business, branches, products, productTotal, promotions } = profile;
+const timeFormat = timeFormatOf(Astro.locals);
+const kindLabel = businessKinds.find((k) => k.value === business.kind)?.label ?? business.kind;
+const KindIcon = { tienda: Store, ropa: Shirt, restaurante: UtensilsCrossed }[business.kind] ?? Store;
+const monogram = (name: string) =>
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] ?? "")
+    .join("")
+    .toUpperCase();
+
+// Catálogo agrupado por categoría, en el orden que manda la base (las sin categoría al final).
+const categories = new Map<string, typeof products>();
+for (const p of products) {
+  const key = p.category ?? "Otros";
+  categories.set(key, [...(categories.get(key) ?? []), p]);
+}
+const priceLabel = (p: (typeof products)[number]) => (p.min === p.max ? formatBs(p.min) : `Desde ${formatBs(p.min)}`);
+
+const DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const daysLabel = (weekdays: number[] | null) =>
+  !weekdays || weekdays.length === 7 ? null : [...weekdays].sort().map((d) => DAYS[d - 1]).join(", ");
+---
+
+<Layout title={business.name}>
+  <PageHeader title={business.name} description={kindLabel}>
+    <a slot="back" class="back" href="/app/buscar">
+      <ArrowLeft size={16} stroke-width={1.75} aria-hidden="true" />
+      Buscar negocios
+    </a>
+  </PageHeader>
+
+  <section class="about card" aria-labelledby="about-title" data-region="about">
+    <span class="logo" aria-hidden="true">
+      {business.logo ? <img src={business.logo} alt="" width="96" height="96" decoding="async" data-fallback /> : null}
+      <span class="logo-initials">{monogram(business.name)}</span>
+    </span>
+    <div class="about-text">
+      <h2 id="about-title" class="section-title">Sobre el negocio</h2>
+      <span class="chip chip-neutral">
+        <KindIcon size={14} stroke-width={1.75} aria-hidden="true" />
+        {kindLabel}
+      </span>
+      <p class="description">{business.description}</p>
+    </div>
+    <div class="about-action">
+      <JoinAction business={business} branches={branches} />
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="branches-title">
+    <h2 id="branches-title" class="section-title">
+      <MapPin size={20} stroke-width={1.75} aria-hidden="true" />
+      {branches.length === 1 ? "Sucursal" : "Sucursales"}
+    </h2>
+    <ul class="branch-grid" role="list">
+      {
+        branches.map((br) => (
+          <li class="branch card">
+            {br.image && (
+              <div class="branch-photo">
+                <img src={br.image} alt="" loading="lazy" decoding="async" data-fallback />
+              </div>
+            )}
+            <div class="branch-body">
+              <h3>{br.name}</h3>
+              {br.address && <p class="muted">{br.address}</p>}
+              {br.shifts.length > 0 && (
+                <ul class="shifts" role="list" aria-label={`Horarios de ${br.name}`}>
+                  {br.shifts.map((s) => (
+                    <li>
+                      <Clock size={14} stroke-width={1.75} aria-hidden="true" />
+                      <span class="shift-name">{s.name}</span>
+                      <span class="num">{shiftHours(s, false, timeFormat)}</span>
+                      {daysLabel(s.weekdays) && <span class="muted">· {daysLabel(s.weekdays)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  {
+    promotions.length > 0 && (
+      <section class="block" aria-labelledby="promos-title">
+        <h2 id="promos-title" class="section-title">
+          <Tag size={20} stroke-width={1.75} aria-hidden="true" />
+          Promociones
+        </h2>
+        <ul class="promo-grid" role="list">
+          {promotions.map((p) => (
+            <li class="promo card">
+              <span class="promo-badge num" aria-hidden="true">
+                {promoBadge(p)}
+              </span>
+              <div class="promo-body">
+                <h3>{p.name}</h3>
+                <p>{promoLabel(p)}</p>
+                <p class="muted">{whenLabel(p)}</p>
+                {p.productNames.length > 0 && <p class="muted">En: {p.productNames.join(", ")}</p>}
+                {p.branchNames && <p class="muted">Solo en {new Intl.ListFormat("es", { type: "conjunction" }).format(p.branchNames)}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="block" aria-labelledby="catalog-title">
+    <h2 id="catalog-title" class="section-title">
+      <Package size={20} stroke-width={1.75} aria-hidden="true" />
+      Catálogo
+    </h2>
+    {
+      products.length === 0 ? (
+        <p class="muted">Este negocio todavía no tiene productos con precio.</p>
+      ) : (
+        <>
+          {productTotal > products.length && (
+            <p class="muted">
+              Mostramos {products.length} de {productTotal} productos.
+            </p>
+          )}
+          {[...categories].map(([category, items]) => (
+            <div class="category">
+              <h3 class="category-title">
+                {category} <span class="muted">· {items.length}</span>
+              </h3>
+              <ul class="product-grid" role="list">
+                {items.map((p) => (
+                  <li class="product card">
+                    <div class="product-photo" aria-hidden="true">
+                      {p.image ? <img src={p.image} alt="" loading="lazy" decoding="async" data-fallback /> : <span class="logo-initials">{monogram(p.name)}</span>}
+                    </div>
+                    <p class="product-name">{p.name}</p>
+                    <p class="product-price num">{priceLabel(p)}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </>
+      )
+    }
+  </section>
+</Layout>
+
+<style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 0.75rem;
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    text-decoration: none;
+  }
+
+  .muted {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    font-size: var(--text-xl);
+    line-height: var(--text-xl-lh);
+    font-weight: var(--font-bold);
+    letter-spacing: -0.01em;
+  }
+
+  .section-title :global(svg) {
+    color: var(--color-text-muted);
+  }
+
+  .block {
+    margin-top: 2.5rem;
+  }
+
+  /* Sobre el negocio: logo, texto y la acción a la derecha (abajo en el celular). */
+  .about {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .about .section-title {
+    margin-bottom: 0.5rem;
+    font-size: var(--text-lg);
+    line-height: var(--text-lg-lh);
+  }
+
+  .about-text {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .about-action {
+    min-width: 14rem;
+  }
+
+  .description {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 720px) {
+    .about {
+      grid-template-columns: auto 1fr;
+    }
+    .about-action {
+      grid-column: 1 / -1;
+      min-width: 0;
+      padding-top: 1rem;
+      border-top: 1px solid var(--color-border);
+    }
+  }
+
+  .logo {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    align-self: start;
+    width: 6rem;
+    height: 6rem;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: var(--text-2xl);
+    font-weight: var(--font-extrabold);
+    box-shadow: var(--shadow-md);
+  }
+
+  @media (max-width: 480px) {
+    .logo {
+      width: 4rem;
+      height: 4rem;
+      font-size: var(--text-lg);
+    }
+  }
+
+  .logo img,
+  .branch-photo img,
+  .product-photo img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .branch-grid,
+  .promo-grid,
+  .product-grid {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .branch-grid,
+  .promo-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  }
+
+  .branch {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .branch-photo {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: var(--color-surface-muted);
+  }
+
+  .branch-body {
+    display: grid;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem 1.25rem;
+  }
+
+  .branch h3,
+  .promo h3 {
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: var(--font-bold);
+    overflow-wrap: anywhere;
+  }
+
+  .shifts {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+  }
+
+  .shifts li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .shifts :global(svg) {
+    color: var(--color-text-muted);
+  }
+
+  .shift-name {
+    font-weight: var(--font-semibold);
+  }
+
+  .promo {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+
+  .promo-badge {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    min-width: 4rem;
+    height: 4rem;
+    padding: 0 0.5rem;
+    border-radius: 0.75rem;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: var(--text-lg);
+    font-weight: var(--font-extrabold);
+  }
+
+  .promo-body {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+  }
+
+  .promo-body p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .category + .category {
+    margin-top: 1.75rem;
+  }
+
+  .category-title {
+    margin: 0 0 0.75rem;
+    font-size: var(--text-base);
+    font-weight: var(--font-bold);
+  }
+
+  .category-title .muted {
+    display: inline;
+    font-weight: var(--font-medium);
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  }
+
+  @media (max-width: 480px) {
+    .product-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+  }
+
+  .product {
+    display: grid;
+    align-content: start;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.625rem 0.625rem 0.875rem;
+  }
+
+  .product-photo {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    margin-bottom: 0.375rem;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: var(--text-xl);
+    font-weight: var(--font-extrabold);
+  }
+
+  .product-name {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    font-weight: var(--font-semibold);
+    overflow-wrap: anywhere;
+  }
+
+  .product-price {
+    margin: 0;
+    font-weight: var(--font-bold);
+  }
+</style>

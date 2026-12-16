@@ -1,5 +1,5 @@
 ---
-import { CalendarX2, CircleCheck, Clock, GripVertical, Hourglass, LockOpen, MessageSquareText, Pencil, Plus, RotateCcw, Trash, TriangleAlert } from "@lucide/astro";
+import { CalendarX2, CircleCheck, Clock, Hourglass, LockOpen, MessageSquareText, Pencil, Plus, RotateCcw, Trash, TriangleAlert } from "@lucide/astro";
 import Avatar from "@/components/Avatar.astro";
 import ClosuresCalendar from "@/components/app/ClosuresCalendar";
 import PageHeader from "@/components/PageHeader.astro";
@@ -9,26 +9,38 @@ import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import RangeFilter from "@/components/app/RangeFilter.astro";
 import Layout from "@/layouts/Layout.astro";
-import { branchContext, branchOvertime, businessHref, closesBetween, CLOSES_PAGE_SIZE, OVERTIME_STATUSES, shiftBarData, fullName } from "@/data/queries";
+import { timeFormatOf, branchContext, branchHref, branchOvertime, businessHref, closesBetween, floor, CLOSES_PAGE_SIZE, membership, OVERTIME_STATUSES, shiftBarData, fullName } from "@/data/queries";
 import { ArrowLeft, ArrowRight } from "@lucide/astro";
 import { pageList } from "@/components/app/Pager";
-import { differenceLabel, formatBs, hoursLabel, overnight, shiftHours } from "@/lib/format";
-import { addDays, longDate, openFrom, openUntil, parseRange, shortDate, stamp } from "@/lib/dates";
+import { differenceLabel, formatBs, hoursLabel, overnight, plural, shiftHours } from "@/lib/format";
+import { addDays, formatTime, longDate, openFrom, openUntil, parseRange, shortDate, stamp, today as todayIn } from "@/lib/dates";
 import { closedReason, DAY_NAMES, isoDow } from "@/lib/schedule";
 
 const { negocio, sucursal } = Astro.params;
-const ctx = await branchContext(Astro.locals, negocio!, sucursal!);
+const tf = timeFormatOf(Astro.locals);
+const branchId = membership(Astro.locals, negocio!)?.branches.find((b) => b.slug === sucursal)?.id;
+if (!branchId) return Astro.rewrite("/404");
+const range = parseRange(Astro.url.searchParams, todayIn());
+const askedPage = Math.min(Math.max(Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1, 1), 1000);
+// El historial y las horas extra solo necesitan el id de la sucursal (de la sesión): van a la par del contexto.
+const [ctx, closesPage, overtime] = await Promise.all([
+  branchContext(Astro.locals, negocio!, sucursal!),
+  closesBetween(Astro.locals.supabase, branchId, range.from, range.to, askedPage),
+  // Horas extra (fuera del horario del turno): la dueña las decide; la empleada ve las suyas.
+  branchOvertime(Astro.locals.supabase, branchId),
+]);
 if (!ctx) return Astro.rewrite("/404");
 const { branch, closedNow, closures, currentShift, employees, hours, lastCount, reopenPending, role, shiftById, shiftTotals, shifts, today } = ctx;
 const isOwner = role === "dueño";
+// Restaurante: las cuentas sin cobrar se avisan al cerrar (con el último turno del día, la base no deja).
+const openTabs = ctx.business.kind === "restaurante" && currentShift ? (await floor(Astro.locals.supabase, branch.id)).tabs.filter((t) => t.total > 0) : [];
+const unpaid = openTabs.length
+  ? `${openTabs.length === 1 ? "Queda" : "Quedan"} ${plural(openTabs.length, "cuenta abierta", "cuentas abiertas")} por ${formatBs(openTabs.reduce((s, t) => s + t.total, 0))}.`
+  : "";
 // Los turnos de quien trabaja aquí: solo esos puede abrir (la base lo exige, private.check_shift_schedule). La dueña sin
 // ficha en esta sucursal no abre, no cierra ni reabre turnos (ctx.works).
-const myShiftIds = ctx.works ? (ctx.membership.employee?.shiftIds ?? []) : [];
-const range = parseRange(Astro.url.searchParams, today);
-const askedPage = Math.min(Math.max(Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1, 1), 1000);
-const { closes: history, total: historyTotal, page: historyPage } = await closesBetween(Astro.locals.supabase, branch.id, range.from, range.to, askedPage);
-// Horas extra (fuera del horario del turno): la dueña las decide; la empleada ve las suyas.
-const overtime = await branchOvertime(Astro.locals.supabase, branch.id);
+const { myShiftIds, ownerRuns } = ctx;
+const { closes: history, total: historyTotal, page: historyPage } = closesPage;
 const overtimeStatus = (s: string) => OVERTIME_STATUSES.find((o) => o.value === s)?.label ?? "Pendiente";
 const historyPages = Math.max(Math.ceil(historyTotal / CLOSES_PAGE_SIZE), 1);
 const historyFirst = (historyPage - 1) * CLOSES_PAGE_SIZE + 1;
@@ -78,29 +90,25 @@ const daysLabel = (weekdays: number[] | null) =>
     )
   }
 
-  <div class="shift-list" data-shift-list={isOwner && shifts.length > 1 ? branch.id : undefined}>
+  <div class="shift-list">
     {
       shifts.map((shift) => {
         const t = shiftTotals(shift.id);
         const staff = employees.filter((e) => e.shiftIds.includes(shift.id));
         // Dentro de su margen (o con horas extra aceptadas) abre; fuera, pide horas extra. La base decide igual (check_shift_schedule).
         const onSchedule = ctx.canOpenNow(shift);
-        const schedule = `${openFrom(shift, ctx.margins)} a ${openUntil(shift, ctx.margins)}`;
+        const schedule = `${formatTime(openFrom(shift, ctx.margins), tf)} a ${formatTime(openUntil(shift, ctx.margins), tf)}`;
         // Días hábiles (horario semanal, días del turno y cierres): ese día solo con horas extra aceptadas.
-        const closed = ctx.extraAccepted.has(shift.id) ? null : closedNow(shift);
+        // En Libreta la dueña abre sin horario ni días hábiles (private.owner_runs_cash).
+        const closed = ownerRuns || ctx.extraAccepted.has(shift.id) ? null : closedNow(shift);
         return (
           <article class:list={["card shift", { live: t.close.status === "en-curso" }]} aria-labelledby={`shift-${shift.id}-title`} data-shift-id={shift.id}>
             <header class="shift-head">
-              {isOwner && shifts.length > 1 && (
-                <button type="button" class="drag" data-drag aria-label={`Mover turno ${shift.name}`} aria-describedby="shift-order-hint">
-                  <GripVertical size={18} stroke-width={1.75} />
-                </button>
-              )}
               <h3 class="sr-only" id={`shift-${shift.id}-title`}>Turno {shift.name}</h3>
               <div class="shift-id">
                 <ShiftChip shift={shift} />
                 <span class="hours num">
-                  {shiftHours(shift, true)}
+                  {shiftHours(shift, true, tf)}
                   {daysLabel(shift.weekdays) && <span> · {daysLabel(shift.weekdays)}</span>}
                 </span>
               </div>
@@ -125,7 +133,9 @@ const daysLabel = (weekdays: number[] | null) =>
             <div class="shift-body">
               <div>
                 <h4 class="label">A cargo</h4>
-                {staff.length === 0 ? (
+                {staff.length === 0 && ownerRuns ? (
+                  <p class="muted">Tú: en el plan Libreta abres la caja a cualquier hora.</p>
+                ) : staff.length === 0 ? (
                   <p class="muted">
                     Nadie asignado.
                     {isOwner && (
@@ -215,7 +225,10 @@ const daysLabel = (weekdays: number[] | null) =>
                   {ctx.extraPending.has(shift.id) ? (
                     <p class="status chip-neutral">
                       <Hourglass size={16} stroke-width={2} />
-                      <span>Pediste abrirlo fuera de horario. Te avisamos cuando quien administra el negocio responda.</span>
+                      <span>
+                        Pediste abrirlo fuera de horario. Te avisamos cuando quien administra el negocio responda. Si no responde hasta las{" "}
+                        <span class="num">{ctx.extraPending.get(shift.id)}</span>, el pedido vence y puedes volver a pedirlo.
+                      </span>
                     </p>
                   ) : (
                     <form
@@ -230,7 +243,7 @@ const daysLabel = (weekdays: number[] | null) =>
                         form={`extra-ask-${shift.id}`}
                         name="reason"
                         label="¿Necesitas abrirlo ahora? Motivo (opcional)"
-                        hint="Cuenta como horas extra: quien administra el negocio recibe un aviso y decide."
+                        hint="Cuenta como horas extra: quien administra el negocio recibe un aviso y tiene 2 horas para decidir."
                         maxlength={200}
                       />
                       <button type="submit" class="btn btn-secondary">
@@ -306,11 +319,17 @@ const daysLabel = (weekdays: number[] | null) =>
                 id={`close-${shift.id}`}
                 class="inline-form"
                 data-action="closeShift"
-                data-confirm="¿Cerrar el turno? Después ya no se pueden registrar ventas ni gastos en él."
+                data-confirm={`${unpaid ? `${unpaid} La cobra el siguiente turno. ` : ""}¿Cerrar el turno? Después ya no se pueden registrar ventas ni gastos en él.`}
                 data-confirm-label="Cerrar turno"
                 novalidate
               >
                 <input type="hidden" name="closeId" value={t.closeId} />
+                {unpaid && (
+                  <p class="notice unpaid">
+                    <TriangleAlert size={16} stroke-width={1.75} />
+                    {unpaid} <a href={branchHref(ctx.business, branch, "mesas")}>Ver mesas</a>
+                  </p>
+                )}
                 <FormInput
                   form={`close-${shift.id}`}
                   name="counted"
@@ -339,10 +358,6 @@ const daysLabel = (weekdays: number[] | null) =>
     }
   </div>
   </section>
-  {isOwner && shifts.length > 1 && (
-    <p class="sr-only" id="shift-order-hint">Arrástralo o usa las flechas arriba y abajo para cambiar el orden de los turnos.</p>
-  )}
-  <p class="sr-only" aria-live="polite" data-order-status></p>
 
   <div data-region="calendar">
   <section class="week-section" aria-labelledby="week-title">
@@ -357,7 +372,7 @@ const daysLabel = (weekdays: number[] | null) =>
           {shifts.map((s) => (
             <li>
               <ShiftChip shift={s} />
-              <span class="legend-time num"><Clock size={14} stroke-width={1.75} aria-hidden="true" />{shiftHours(s)}</span>
+              <span class="legend-time num"><Clock size={14} stroke-width={1.75} aria-hidden="true" />{shiftHours(s, false, tf)}</span>
             </li>
           ))}
         </ul>
@@ -401,7 +416,7 @@ const daysLabel = (weekdays: number[] | null) =>
                 <>
                   <span class="state">{open ? "Abre" : "Cerrado"}</span>
                   {open ? (
-                    <span class="times num"><Clock class="times-icon" size={16} stroke-width={1.75} aria-hidden="true" />{h?.open ? `${h.open} a ${h.close}` : "Todo el día"}</span>
+                    <span class="times num"><Clock class="times-icon" size={16} stroke-width={1.75} aria-hidden="true" />{h?.open ? `${formatTime(h.open, tf)} a ${formatTime(h.close ?? "", tf)}` : "Todo el día"}</span>
                   ) : <span class="times" />}
                 </>
               )}
@@ -435,7 +450,7 @@ const daysLabel = (weekdays: number[] | null) =>
         {isOwner ? "Cierra un día suelto, como un feriado o un día de inventario, sin cambiar el horario de la semana." : "Días sueltos en que la sucursal no abre, aparte del horario de la semana."}
       </p>
     </div>
-    <ClosuresCalendar client:load branchId={branch.id} today={today} isOwner={isOwner} shifts={shifts} hours={hours} closures={closures} />
+    <ClosuresCalendar client:load timeFormat={tf} branchId={branch.id} today={today} isOwner={isOwner} shifts={shifts} hours={hours} closures={closures} />
   </section>
   </div>
 
@@ -644,7 +659,9 @@ const daysLabel = (weekdays: number[] | null) =>
             submitLabel="Guardar"
             hidden={{ branchId: branch.id, id: shift?.id }}
           >
-            <FormInput form={`${id}-form`} name="name" label="Nombre" value={shift?.name} required maxlength={40} />
+            <p class="field-hint">
+              El nombre sale de la hora de inicio: Madrugada (desde las 00:00), Mañana (05:00), Tarde (12:00) o Noche (19:00). Si dos turnos caen en la misma franja, llevan su hora.
+            </p>
             <div class="field-row-2">
               <FormInput form={`${id}-form`} name="start" type="time" label="Empieza" value={shift?.start ?? "07:00"} required />
               <FormInput form={`${id}-form`} name="end" type="time" label="Termina" value={shift?.end ?? "14:00"} required />
@@ -688,36 +705,21 @@ const daysLabel = (weekdays: number[] | null) =>
   </div>
 </Layout>
 
-<script>
-  import { actions } from "astro:actions";
-  import { toast } from "@/scripts/dialogs";
-  import { onRegions, refreshRegions } from "@/scripts/refresh";
-  import { sortable } from "@/scripts/sortable";
-
-  // La dueña ordena los turnos arrastrando el asa de cada tarjeta; el orden se guarda al soltar.
-  onRegions((root) => {
-    const list = root.querySelector<HTMLElement>("[data-shift-list]");
-    if (!list || list.dataset.sortable) return;
-    list.dataset.sortable = "true";
-    const status = document.querySelector<HTMLElement>("[data-order-status]")!;
-    sortable(list, {
-      item: "[data-shift-id]",
-      onDrop: async (card, changed) => {
-        if (!changed) return;
-        const cards = [...list.querySelectorAll<HTMLElement>("[data-shift-id]")];
-        const name = card.querySelector("h3")?.textContent ?? "Turno";
-        status.textContent = `${name}: posición ${cards.indexOf(card) + 1} de ${cards.length}.`;
-        const { error } = await actions.reorderShifts({ branchId: list.dataset.shiftList!, ids: cards.map((c) => c.dataset.shiftId!) });
-        if (error) {
-          toast("No se pudo guardar el orden de los turnos. Intenta de nuevo.", "error");
-          await refreshRegions(["shifts"]);
-        }
-      },
-    });
-  });
-</script>
-
 <style>
+  .unpaid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  .unpaid a {
+    color: inherit;
+    font-weight: var(--font-bold);
+  }
+
   /* Cada sección: título y una línea que dice para qué sirve. */
   .section-head {
     display: grid;
@@ -727,6 +729,11 @@ const daysLabel = (weekdays: number[] | null) =>
 
   .section-head .section-title {
     margin: 0;
+  }
+
+  /* La ayuda de cada sección se lee en una línea cómoda, aunque la página sea ancha. */
+  .section-head p {
+    max-width: 65ch;
   }
 
   .today .section-head {
@@ -1078,44 +1085,6 @@ const daysLabel = (weekdays: number[] | null) =>
   /* El chip neutro es del tono de la tarjeta: sobre ella, el del panel para que se vea. */
   .shift .chip-neutral {
     background: var(--color-surface);
-  }
-
-  /* Asa para ordenar (solo la dueña, con dos turnos o más); sortable.ts mueve la tarjeta con transform. */
-  .drag {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    margin: 0 -0.5rem 0 -0.5rem;
-    padding: 0;
-    border: 0;
-    border-radius: 0.375rem;
-    background: none;
-    color: var(--color-text-muted);
-    cursor: grab;
-    touch-action: none;
-  }
-
-  .drag:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
-
-  @media (pointer: coarse) {
-    .drag {
-      width: 2.75rem;
-      height: 2.75rem;
-    }
-  }
-
-  .shift.dragging {
-    position: relative;
-    z-index: 2;
-    box-shadow: var(--shadow-md);
-  }
-
-  .shift.dragging .drag {
-    cursor: grabbing;
   }
 
   .hours {

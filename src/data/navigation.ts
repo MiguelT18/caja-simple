@@ -1,8 +1,9 @@
-import { CalendarCheck, ClipboardList, Megaphone, MessageCircle, BadgePercent, Gem, CalendarClock, HandCoins, BriefcaseBusiness, Search, ChartColumn, ChartLine, Clock, LayoutDashboard, Package, Receipt, ShoppingCart, Users, Wallet, Boxes, Settings, UserRound, LifeBuoy, Inbox } from "@lucide/astro";
+import { CalendarCheck, ClipboardList, Megaphone, MessageCircle, BadgePercent, Gem, CalendarClock, HandCoins, BriefcaseBusiness, Search, ChartColumn, ChartLine, Clock, LayoutDashboard, Package, Receipt, ShoppingCart, Users, Wallet, Boxes, Settings, UserRound, LifeBuoy, Inbox, UtensilsCrossed } from "@lucide/astro";
 import { catalogLabel } from "./kinds";
 import { planLimits } from "./plans";
 import type { Branch } from "./types";
 import { branchHref, businessHref, type Membership } from "./queries";
+import { isWaiter, WAITER_SECTIONS } from "./routes";
 
 /** Secciones del panel lateral según dónde está la persona y su rol en ese negocio. */
 export function appNav(m?: Membership, branch?: Branch, affiliate = false, shiftMode = false) {
@@ -33,6 +34,8 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
         // Vende quien trabaja en la sucursal; la dueña, solo si se agregó como empleada ahí.
         ...(m.role !== "dueño" || m.employee?.branchId === branch.id ? [{ id: "vender", label: "Vender", href: href("registrar-venta"), icon: ShoppingCart }] : []),
         ...(m.role === "dueño" ? [{ id: "resumen", label: "Resumen", href: href(), icon: LayoutDashboard }] : []),
+        // Mesas y comandas: restaurantes.
+        ...(m.business.kind === "restaurante" ? [{ id: "mesas", label: "Mesas", href: href("mesas"), icon: UtensilsCrossed }] : []),
         { id: "ventas", label: "Ventas", href: href("ventas"), icon: Receipt },
         { id: "gastos", label: "Gastos", href: href("gastos"), icon: Wallet },
         { id: "inventario", label: "Inventario", href: href("inventario"), icon: Boxes },
@@ -45,9 +48,14 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
         { id: "por-pagar", label: "Por pagar", href: href("por-pagar"), icon: CalendarClock },
       ],
     });
+    // Un mesero no maneja dinero: solo las mesas y su equipo.
+    if (isWaiter(m)) {
+      sections[0].items = sections[0].items.filter((item) => WAITER_SECTIONS.includes(item.id));
+      return sections;
+    }
     // Modo turno: solo lo del día a día, y sin la sección del negocio.
     if (shiftMode) {
-      const keep = ["vender", "hoy", "inventario", "turnos"];
+      const keep = ["vender", "mesas", "hoy", "inventario", "turnos"];
       const items = [...sections[0].items, { id: "hoy", label: "Hoy", href: href("hoy"), icon: CalendarCheck }];
       sections[0].items = keep.flatMap((id) => items.filter((item) => item.id === id));
       return sections;
@@ -61,8 +69,8 @@ export function appNav(m?: Membership, branch?: Branch, affiliate = false, shift
       items: [
         { id: "resumen", label: "Resumen del negocio", href: base, icon: ChartColumn },
         { id: "catalogo", label: catalogLabel(m.business.kind), href: `${base}/catalogo`, icon: Package },
-        // Las promociones son de los planes pagos: en Gratis (o con el plan vencido) no aparecen.
-        ...(planLimits[m.business.plan].promotions ? [{ id: "promociones", label: "Promociones", href: `${base}/promociones`, icon: BadgePercent }] : []),
+        // Las promociones son de los planes pagos: en Gratis (o con el plan vencido) se ven con candado y la página, bloqueada.
+        { id: "promociones", label: "Promociones", href: `${base}/promociones`, icon: BadgePercent, locked: !planLimits[m.business.plan].promotions },
         { id: "empleados", label: "Equipo", href: `${base}/empleados`, icon: Users },
         { id: "whatsapp", label: "WhatsApp", href: `${base}/whatsapp`, icon: MessageCircle },
         { id: "configuracion", label: "Configuración", href: `${base}/configuracion`, icon: Settings },

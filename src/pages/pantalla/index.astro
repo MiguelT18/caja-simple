@@ -1,0 +1,441 @@
+---
+// La pantalla de una estación: las comandas en orden de llegada, en letra grande, un toque = listo. Sin sesión: la
+// identifica la cookie que deja «vincular». Se actualiza con el canal de la estación y, si falla, cada 20 s.
+import { BellRing, Check, Clock, TriangleAlert, Undo2, Volume2, WifiOff } from "@lucide/astro";
+import { SUPABASE_KEY, SUPABASE_URL } from "astro:env/server";
+import { SCREEN_COOKIE } from "@/actions/screen";
+import BaseHead from "@/components/BaseHead.astro";
+import { brandStyle } from "@/data/brand";
+import { clock } from "@/lib/dates";
+import "@/styles/app.css";
+import "@/styles/app-surface.css";
+
+interface Task {
+  id: string;
+  ticket: string;
+  number: number;
+  sentAt: string;
+  table: string;
+  waiter: string | null;
+  qty: number;
+  name: string;
+  note: string | null;
+  status: "pendiente" | "preparando" | "listo";
+  voided: boolean;
+}
+
+interface Board {
+  station: string;
+  channel: string;
+  branch: string;
+  business: string;
+  color: string;
+  alertMin: number;
+  tasks: Task[];
+}
+
+const token = Astro.cookies.get(SCREEN_COOKIE)?.value;
+const { data, error } = token ? await Astro.locals.supabase.rpc("station_board", { p_token: token }) : { data: null, error: null };
+if (error) throw new Error(error.message);
+if (!data) return Astro.redirect("/pantalla/vincular");
+const board = data as unknown as Board;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+const pending = board.tasks.filter((t) => t.status !== "listo" && !t.voided);
+// «8 pacú · 5 pollo»: lo que falta, sumado por plato.
+const totals = [...pending.reduce((m, t) => m.set(t.name, (m.get(t.name) ?? 0) + t.qty), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+const tickets = [...board.tasks.reduce((m, t) => m.set(t.ticket, [...(m.get(t.ticket) ?? []), t]), new Map<string, Task[]>()).values()];
+---
+
+<html lang="es">
+  <head><BaseHead title={`${board.station} · ${board.branch}`} /></head>
+  <body class="app-surface screen" style={brandStyle(board.color)} data-url={SUPABASE_URL} data-key={SUPABASE_KEY} data-channel={board.channel}>
+    <header>
+      <div>
+        <h1>{board.station}</h1>
+        <p>{board.business} · {board.branch}</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-sound><Volume2 size={20} stroke-width={1.75} />Activar sonido</button>
+    </header>
+    <p class="offline" role="status" data-offline hidden><WifiOff size={20} stroke-width={1.75} />Sin conexión: lo que ves puede estar atrasado.</p>
+    <p class="sr-only" aria-live="polite" data-announce></p>
+
+    <main data-region="board">
+      {totals.length > 0 && (
+        <ul class="totals" role="list" aria-label="Falta preparar, en total">
+          {totals.map(([name, qty]) => <li><strong class="num">{qty}</strong> {name}</li>)}
+        </ul>
+      )}
+      {tickets.length === 0 ? (
+        <p class="idle"><Check size={32} stroke-width={1.75} />Sin pedidos pendientes.</p>
+      ) : (
+        <ul class="tickets" role="list">
+          {tickets.map((tasks) => {
+            const [first] = tasks;
+            const done = tasks.every((t) => t.status === "listo" || t.voided);
+            return (
+              <li class:list={["ticket card", { done }]} data-since={done ? undefined : Date.parse(first.sentAt)} data-alert={board.alertMin}>
+                <div class="ticket-head">
+                  <h2>{first.table}</h2>
+                  <span class="late"><TriangleAlert size={18} stroke-width={1.75} />Demorado</span>
+                </div>
+                <p class="meta">
+                  <span class="num">#{first.number}</span>
+                  {first.waiter && ` · ${first.waiter}`} · <span class="num">{clock(first.sentAt)}</span>
+                  {!done && <span class="age"><Clock size={14} stroke-width={1.75} /><span class="num" data-age>0</span> min</span>}
+                </p>
+                <ul role="list">
+                  {tasks.map((t) => (
+                    <li>
+                      {t.voided ? (
+                        <p class="task voided">
+                          <s><span class="num">{t.qty}×</span> {t.name}</s>
+                          <strong>Anulado: no preparar</strong>
+                        </p>
+                      ) : (
+                        <form data-screen-task>
+                          <input type="hidden" name="task" value={t.id} />
+                          <input type="hidden" name="status" value={t.status === "listo" ? "pendiente" : "listo"} />
+                          <button type="submit" id={`task-${t.id}`} class:list={["task", { ready: t.status === "listo" }]} data-pending={t.status === "listo" ? undefined : t.id}>
+                            <span class="what"><span class="num">{t.qty}×</span> {t.name}</span>
+                            {t.note && <span class="note">{t.note}</span>}
+                            <span class="action">
+                              {t.status === "listo" ? <><Undo2 size={18} stroke-width={1.75} />Deshacer</> : <><BellRing size={18} stroke-width={1.75} />Listo</>}
+                            </span>
+                          </button>
+                        </form>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </main>
+  </body>
+</html>
+
+<script>
+  import { actions } from "astro:actions";
+  import { toast } from "@/scripts/dialogs";
+  import { refreshRegions } from "@/scripts/refresh";
+
+  const { url, key, channel } = document.body.dataset as Record<string, string>;
+  const offline = document.querySelector<HTMLElement>("[data-offline]")!;
+  const announce = document.querySelector<HTMLElement>("[data-announce]")!;
+  const soundButton = document.querySelector<HTMLButtonElement>("[data-sound]")!;
+  let audio: AudioContext | undefined;
+
+  const pendingIds = () => new Set([...document.querySelectorAll<HTMLElement>("[data-pending]")].map((el) => el.dataset.pending!));
+  let known = pendingIds();
+
+  // Los minutos de cada comanda y la marca de demora (con texto e ícono, no solo color).
+  const paint = () => {
+    for (const card of document.querySelectorAll<HTMLElement>("[data-since]")) {
+      const min = Math.floor(Math.max(0, Date.now() - Number(card.dataset.since)) / 60_000);
+      card.querySelector("[data-age]")!.textContent = String(min);
+      card.classList.toggle("is-late", min >= Number(card.dataset.alert));
+    }
+  };
+
+  const beep = () => {
+    if (!audio) return;
+    for (const [at, freq] of [[0, 880], [0.25, 1175]]) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.4, audio.currentTime + at);
+      gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + at + 0.2);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(audio.currentTime + at);
+      osc.stop(audio.currentTime + at + 0.2);
+    }
+  };
+
+  let busy = false;
+  let again = false;
+  async function update() {
+    if (busy) return void (again = true);
+    busy = true;
+    // Sin red, refreshRegions deja la página como está: se comprueba aparte para avisar.
+    const ok = await fetch(location.href, { method: "HEAD", cache: "no-store" }).then((r) => r.ok).catch(() => false);
+    offline.hidden = ok;
+    if (ok) {
+      await refreshRegions(["board"], location.href, { keepFocus: true });
+      const now = pendingIds();
+      const fresh = [...now].filter((id) => !known.has(id)).length;
+      known = now;
+      if (fresh) {
+        beep();
+        announce.textContent = fresh === 1 ? "Llegó un plato nuevo" : `Llegaron ${fresh} platos nuevos`;
+      }
+      paint();
+    }
+    busy = false;
+    if (again) {
+      again = false;
+      await update();
+    }
+  }
+
+  document.addEventListener("submit", async (event) => {
+    const form = (event.target as Element).closest<HTMLFormElement>("form[data-screen-task]");
+    if (!form) return;
+    event.preventDefault();
+    const button = form.querySelector("button")!;
+    button.disabled = true;
+    const result = await actions.screenTask(new FormData(form)).catch(() => undefined);
+    if (!result || result.error) {
+      button.disabled = false;
+      toast(result?.error.message ?? "Sin conexión: no se guardó. Toca otra vez.", "error");
+      if (!result) offline.hidden = false;
+      return;
+    }
+    await update();
+  });
+
+  // El sonido y la pantalla encendida piden un toque de la persona.
+  let lock: WakeLockSentinel | undefined;
+  const keepAwake = async () => {
+    try {
+      lock = await navigator.wakeLock?.request("screen");
+    } catch {
+      // Sin permiso o con batería baja: la pantalla sigue funcionando.
+    }
+  };
+  soundButton.addEventListener("click", async () => {
+    audio ??= new AudioContext();
+    await audio.resume();
+    beep();
+    soundButton.hidden = true;
+    await keepAwake();
+  });
+  void keepAwake();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    if (!lock || lock.released) void keepAwake();
+    void update();
+  });
+  addEventListener("online", () => void update());
+  addEventListener("offline", () => (offline.hidden = false));
+
+  paint();
+  setInterval(paint, 15_000);
+  setInterval(update, 20_000);
+
+  // Avisos en vivo: el canal de la estación solo dice «cambió».
+  void import("@supabase/supabase-js").then(async ({ RealtimeClient }) => {
+    const client = new RealtimeClient(`${url.replace(/^http/, "ws")}/realtime/v1`, { params: { apikey: key }, accessToken: async () => key });
+    await client.setAuth();
+    client
+      .channel(`estacion:${channel}`, { config: { private: true } })
+      .on("broadcast", { event: "*" }, () => void update())
+      .subscribe();
+  });
+</script>
+
+<style>
+  body {
+    min-height: 100dvh;
+    margin: 0;
+    padding: 1rem;
+    background: var(--color-surface);
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h1 {
+    font-size: var(--text-3xl);
+    font-weight: var(--font-extrabold);
+  }
+
+  header p,
+  .meta {
+    color: var(--color-text-muted);
+  }
+
+  main {
+    display: grid;
+    gap: 1rem;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .offline {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+    font-weight: var(--font-bold);
+  }
+
+  .offline[hidden] {
+    display: none;
+  }
+
+  .totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .totals li {
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    background: var(--color-primary-soft);
+    font-size: var(--text-xl);
+    font-weight: var(--font-bold);
+  }
+
+  .totals strong {
+    font-size: var(--text-2xl);
+  }
+
+  .idle {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 4rem 1rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-xl);
+  }
+
+  .tickets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+    align-items: start;
+    gap: 0.75rem;
+  }
+
+  .ticket {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .ticket.done {
+    opacity: 0.65;
+  }
+
+  .ticket :global(.late) {
+    display: none;
+  }
+
+  .ticket:global(.is-late) {
+    box-shadow: inset 0 0 0 3px var(--color-warning);
+  }
+
+  .ticket:global(.is-late) .late {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-warning);
+    font-weight: var(--font-extrabold);
+  }
+
+  .ticket-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  h2 {
+    font-size: var(--text-3xl);
+    font-weight: var(--font-extrabold);
+  }
+
+  .age {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.5rem;
+  }
+
+  .ticket ul {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .ticket form {
+    display: grid;
+  }
+
+  .task {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    width: 100%;
+    min-height: 4rem;
+    padding: 0.625rem 0.75rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-xl);
+    font-weight: var(--font-bold);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .task:disabled {
+    opacity: 0.5;
+  }
+
+  .what {
+    flex: 1 1 10rem;
+  }
+
+  .note {
+    order: 1;
+    flex-basis: 100%;
+    color: var(--color-warning);
+    font-size: var(--text-lg);
+  }
+
+  .action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .ready .what {
+    text-decoration: line-through;
+    color: var(--color-text-muted);
+  }
+
+  .voided {
+    background: var(--color-expense-soft);
+    color: var(--color-expense);
+    cursor: default;
+  }
+</style>

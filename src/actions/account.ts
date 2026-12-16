@@ -2,10 +2,11 @@
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { createClient } from "@supabase/supabase-js";
+import { renderSVG } from "uqr";
 import { SUPABASE_KEY, SUPABASE_URL } from "astro:env/server";
-import { bump, businessVersion } from "@/lib/cache";
+import { bump, businessVersion, forget, recorderKey } from "@/lib/cache";
 import { notifyTeam } from "@/lib/mail";
-import { check, confirmName, db, extension, imageFile, limit, name, removeBusinessPhotos, totpCode, uuid, verifyCode, uploadLimit } from "./shared";
+import { check, confirmName, db, extension, imageFile, limit, name, removeBusinessPhotos, timeFormat, totpCode, uuid, verifyCode, uploadLimit } from "./shared";
 
 export const account = {
   saveProfile: defineAction({
@@ -39,7 +40,18 @@ export const account = {
       }
 
       check((await sb.from("profiles").update({ first_name: firstName, last_name: lastName, avatar_url: avatarUrl }).eq("id", userId)).error);
+      await forget(recorderKey(userId));
       if (oldPath && avatarUrl !== profile!.avatar_url) await bucket.remove([oldPath]);
+      return { ok: true };
+    },
+  }),
+
+  // Cómo ve las horas de turnos y horarios en toda la app (24 o 12 horas). Solo cambia cómo se muestran.
+  saveTimeFormat: defineAction({
+    accept: "form",
+    input: z.object({ timeFormat }),
+    handler: async ({ timeFormat }, context) => {
+      check((await db(context).from("profiles").update({ time_format: timeFormat }).eq("id", context.locals.userId!)).error);
       return { ok: true };
     },
   }),
@@ -73,12 +85,20 @@ export const account = {
       const { data: factors } = await auth.mfa.listFactors();
       for (const f of factors?.all ?? []) if (f.factor_type === "totp" && f.status === "unverified") await auth.mfa.unenroll({ factorId: f.id });
 
-      const { data, error } = await auth.mfa.enroll({ factorType: "totp", friendlyName: `Caja Simple ${new Date().toISOString().slice(0, 10)}` });
+      // Emisor «Caja Simple»: sin él sería el dominio («localhost:4321»), y los dos puntos confunden a Google
+      // Authenticator al leer la etiqueta.
+      const { data, error } = await auth.mfa.enroll({
+        factorType: "totp",
+        issuer: "Caja Simple",
+        friendlyName: `Caja Simple ${new Date().toISOString().slice(0, 10)}`,
+      });
       if (error || !data) {
         console.error(error);
         throw new ActionError({ code: "INTERNAL_SERVER_ERROR", message: "No se pudo empezar la activación. Intenta de nuevo." });
       }
-      return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+      // El QR lo dibujamos con uqr desde el enlace otpauth: el de Supabase es un SVG de ~300 KB que se ve borroso
+      // achicado y algunos navegadores no lo pintan. El enlace sirve también para abrir la app en el mismo celular.
+      return { factorId: data.id, qr: renderSVG(data.totp.uri, { border: 2 }), uri: data.totp.uri, secret: data.totp.secret };
     },
   }),
 
@@ -164,6 +184,7 @@ export const account = {
       if (avatars?.length) await sb.storage.from("avatars").remove(avatars.map((f) => `${user.id}/${f.name}`));
 
       check((await sb.rpc("delete_my_account")).error);
+      await forget(recorderKey(user.id));
       await sb.auth.signOut({ scope: "local" });
       return { ok: true };
     },

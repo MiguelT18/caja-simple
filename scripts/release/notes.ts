@@ -22,7 +22,7 @@ export function readNotes(dir = `${root}src/content/novedades`): ReleaseNote[] {
   return readdirSync(dir)
     .filter((f) => f.endsWith(".md"))
     .map((f) => {
-      const front = readFileSync(`${dir}/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+      const front = readFileSync(`${dir}/${f}`, "utf8").replaceAll("\r\n", "\n").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
       const data = Object.fromEntries(
         front.split("\n").flatMap((line) => {
           const m = line.match(/^(\w+):\s*(.*)$/);

@@ -1,5 +1,5 @@
 ---
-import { ArrowRight, ChevronRight, CircleCheck, CircleMinus, Gem, MapPin, Pencil, Plus, Shirt, Store, Trash, TriangleAlert, Users, UtensilsCrossed, Clock } from "@lucide/astro";
+import { ArrowRight, ChevronRight, CircleCheck, CircleMinus, Gem, MapPin, ReceiptText, Pencil, Plus, Shirt, Store, Trash, TriangleAlert, Users, UtensilsCrossed, Clock } from "@lucide/astro";
 import Avatar from "@/components/Avatar.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import BranchDialogs from "@/components/app/BranchDialogs.astro";
@@ -8,11 +8,10 @@ import BusinessProfileFields from "@/components/app/BusinessProfileFields.astro"
 import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import PhotoField from "@/components/app/PhotoField.astro";
-import SelectMenu from "@/components/app/SelectMenu.astro";
 import Layout from "@/layouts/Layout.astro";
-import { businessKinds, catalogLabel } from "@/data/kinds";
+import { businessKinds } from "@/data/kinds";
 import { branchColor, businessContext, businessHref, businessImages, currentUser } from "@/data/queries";
-import { planLimits, untilLabel } from "@/data/plans";
+import { planLabel, planLimits, untilLabel } from "@/data/plans";
 import { today } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
@@ -37,20 +36,28 @@ const productUse = {
   fill: limits.products === null ? null : Math.min(100, (catalog.length / limits.products) * 100),
   ok: canAddProduct,
 };
-const stockUse = { label: "Control de stock", value: limits.stock ? "Incluido" : "Plan Negocio", ok: limits.stock };
+const stockUse = { label: "Control de stock", value: limits.stock ? "Incluido" : "Plan Caja", ok: limits.stock };
 const history = { label: "Historial a la vista", value: limits.historyDays === null ? "Completo" : `Últimos ${limits.historyDays} días`, ok: limits.historyDays === null };
 const sections = [
   { id: "negocio", label: "Negocio", icon: Store },
+  { id: "facturacion", label: "Facturación", icon: ReceiptText },
   { id: "sucursales", label: "Sucursales", icon: MapPin },
   { id: "plan", label: "Plan", icon: Gem },
   { id: "eliminar", label: "Eliminar", icon: TriangleAlert },
 ];
 const user = currentUser(Astro.locals);
 const logo = (await businessImages(Astro.locals, [business])).get(business.id);
-// Lo único que cambia el rubro en la app: cómo se llama el catálogo (ver docs/modelo-de-datos.md › Rubros).
+// El rubro se elige al crear el negocio y no cambia: arma secciones y datos (mesas, cocina, menú). La base lo impide.
 const kindIcons = { tienda: Store, ropa: Shirt, restaurante: UtensilsCrossed };
-const kindChoices = businessKinds.map((k) => ({ ...k, keywords: k.hint }));
-const catalogLabels = JSON.stringify(Object.fromEntries(businessKinds.map((k) => [k.value, catalogLabel(k.value)])));
+const kind = businessKinds.find((k) => k.value === business.kind) ?? businessKinds[0];
+const KindIcon = kindIcons[kind.value];
+// Modalidades en línea del SIN; vacía = todavía no factura.
+const invoicingModes = [
+  { value: "", label: "Todavía no facturo", selected: !business.invoicing.mode },
+  { value: "portal_web", label: "Portal web en línea" },
+  { value: "computarizada_en_linea", label: "Computarizada en línea" },
+  { value: "electronica_en_linea", label: "Electrónica en línea" },
+].map((o) => ({ ...o, selected: o.selected || o.value === business.invoicing.mode }));
 const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equipo";
 ---
 
@@ -111,8 +118,6 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
           data-reload
           data-track-changes
           data-success="Cambios guardados."
-          data-kind-from={business.kind}
-          data-catalog-labels={catalogLabels}
           enctype="multipart/form-data"
           novalidate
         >
@@ -124,32 +129,63 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
             <div class="business-fields">
               <FormInput form="business-form" name="name" label="Nombre del negocio" value={business.name} required maxlength={80} />
               <div class="kind-field">
-                <SelectMenu form="business-form" name="kind" label="Rubro" options={kindChoices} value={business.kind} searchPlaceholder="Buscar rubro" noun="rubros" required requiredMessage="Elige el rubro.">
-                  {(o: (typeof kindChoices)[number]) => {
-                    const Icon = kindIcons[o.value];
-                    return (
-                      <span class="kind-option">
-                        <Icon size={18} stroke-width={1.75} aria-hidden="true" />
-                        <span class="kind-text">
-                          <span class="kind-name">{o.label}</span>
-                          <span class="kind-hint">{o.hint}</span>
-                        </span>
-                      </span>
-                    );
-                  }}
-                </SelectMenu>
-                <p class="field-hint">Solo cambia cómo se llaman algunas secciones. Tus productos, precios, stock y ventas no cambian.</p>
+                <span class="field-label" id="business-kind-label">Rubro</span>
+                <p class="kind-option kind-fixed" aria-labelledby="business-kind-label" aria-describedby="business-kind-hint">
+                  <KindIcon size={18} stroke-width={1.75} aria-hidden="true" />
+                  <span class="kind-text">
+                    <span class="kind-name">{kind.label}</span>
+                    <span class="kind-hint">{kind.hint}</span>
+                  </span>
+                </p>
+                <p class="field-hint" id="business-kind-hint">
+                  El rubro se elige al crear el negocio y no se puede cambiar: de él dependen las secciones y cómo se guardan tus datos. Si necesitas otro, crea un negocio nuevo.
+                </p>
               </div>
-              <p class="notice kind-effect" aria-live="polite" data-kind-effect></p>
             </div>
           </div>
-          <BrandColorField form="business-form" value={business.color} />
+          <BrandColorField form="business-form" value={business.color} name={business.name} />
           <BusinessProfileFields form="business-form" description={business.description} listed={business.listed} />
           <div class="slug-row">
             <span class="slug-label">Dirección en la app</span>
             <span class="slug">{base}</span>
             <span class="field-hint">No cambia al renombrar, así tus enlaces siguen funcionando.</span>
           </div>
+          <p class="notice notice-error" role="alert" data-form-notice></p>
+          <div class="form-actions">
+            <span class="change-status" data-change-status>Sin cambios</span>
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="facturacion" class="section" tabindex="-1" aria-labelledby="invoicing-title">
+        <header class="section-head">
+          <h2 id="invoicing-title">Facturación</h2>
+          <p>Tus datos ante el SIN. Caja Simple no emite facturas: con estos datos te arma lo que copias en el Portal Web del SIN.</p>
+        </header>
+        <form id="invoicing-form" class="surface" data-action="saveInvoicing" data-reload data-track-changes data-success="Datos de facturación guardados." novalidate>
+          <input type="hidden" name="id" value={business.id} />
+          <div class="field-row-2">
+            <FormInput form="invoicing-form" name="taxId" label="NIT" hint="Solo números." value={business.invoicing.taxId} inputmode="numeric" maxlength={15} autocomplete="off" />
+            <FormInput form="invoicing-form" name="mode" label="Modalidad" hint="La que te asignó el SIN." options={invoicingModes} />
+          </div>
+          <FormInput form="invoicing-form" name="legalName" label="Razón social" hint="Como figura en tu NIT." value={business.invoicing.legalName} maxlength={120} autocomplete="off" />
+          <fieldset class="sin-branches">
+            <legend class="field-label">Códigos del SIN por sucursal</legend>
+            <p class="field-hint">Los que te dio el SIN al registrar cada sucursal (0 es la casa matriz) y su punto de venta.</p>
+            {
+              branchSummary.map(({ branch }) => (
+                <div class="sin-branch">
+                  <input type="hidden" name="branchId" value={branch.id} />
+                  <span class="sin-branch-name">{branch.name}</span>
+                  <div class="field-row-2">
+                    <FormInput form={`invoicing-${branch.id}`} name="sinBranchCode" label="Código de sucursal" value={branch.sinBranchCode?.toString()} inputmode="numeric" maxlength={5} autocomplete="off" />
+                    <FormInput form={`invoicing-${branch.id}`} name="sinPosCode" label="Punto de venta" value={branch.sinPosCode?.toString()} inputmode="numeric" maxlength={5} autocomplete="off" />
+                  </div>
+                </div>
+              ))
+            }
+          </fieldset>
           <p class="notice notice-error" role="alert" data-form-notice></p>
           <div class="form-actions">
             <span class="change-status" data-change-status>Sin cambios</span>
@@ -222,7 +258,7 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
           {
             !canAddBranch && (
               <p class="notice">
-                Tu plan {business.plan} incluye {plural(limits.branches!, "sucursal", "sucursales")}. <a href={`${base}/plan`}>Ver planes →</a>
+                Tu plan {planLabel[business.plan]} incluye {plural(limits.branches!, "sucursal", "sucursales")}. En Caja y Caja Fuerte, cada sucursal extra se suma a tu cobro. <a href={`${base}/plan`}>Ver planes →</a>
               </p>
             )
           }
@@ -237,7 +273,7 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
         <div class="surface plan">
           <div class="plan-head">
             <div class="plan-name">
-              <span class="plan-value">Plan {business.plan}</span>
+              <span class="plan-value">Plan {planLabel[business.plan]}</span>
               {business.planUntil && <span class="chip">{untilLabel(business, today())!.replace(/^./, (c) => c.toUpperCase())}</span>}
             </div>
             <a href={`${base}/plan`} class="btn btn-secondary">
@@ -372,30 +408,6 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
   import { onPage } from "@/scripts/refresh";
 
   onPage((signal) => {
-    // Qué pasa al cambiar el rubro: se dice antes de guardar, y solo si de verdad cambia algo.
-    const form = document.querySelector<HTMLFormElement>("#business-form");
-    const effect = form?.querySelector<HTMLElement>("[data-kind-effect]");
-    const kind = form?.querySelector<HTMLInputElement>("[name=kind]");
-    if (form && effect && kind) {
-      const from = form.dataset.kindFrom!;
-      const labels: Record<string, string> = JSON.parse(form.dataset.catalogLabels!);
-      const show = () => {
-        const to = kind.value;
-        const lines =
-          to === from
-            ? []
-            : [
-                labels[to] !== labels[from]
-                  ? `Al guardar, «${labels[from]}» pasa a llamarse «${labels[to]}» en el menú lateral y en su página. Tus productos, precios, stock y ventas siguen igual.`
-                  : "Al guardar, solo cambia el rubro del negocio: las secciones y tus datos siguen igual.",
-                ...(to === "ropa" ? ["Los tipos de prenda de ejemplo solo se crean al abrir un negocio nuevo; agrégalos en el catálogo si los necesitas."] : []),
-              ];
-        effect.replaceChildren(...lines.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
-      };
-      form.addEventListener("formchange", show);
-      show();
-    }
-
     // Índice: marca la sección que se está leyendo (la que ocupa la franja alta del panel).
     const links = new Map([...document.querySelectorAll<HTMLAnchorElement>("[data-index-link]")].map((a) => [a.dataset.indexLink!, a]));
     if (links.size === 0) return;
@@ -545,8 +557,8 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
-    margin: 0 calc(-1 * var(--main-pad));
-    padding: 0.5rem var(--main-pad);
+    margin: 0 calc(-1 * var(--bleed));
+    padding: 0.5rem var(--bleed);
     background: var(--color-surface);
   }
 
@@ -586,8 +598,8 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
 
   /* Píldora activa en el color del negocio, como los filtros de Vender. */
   .index-link[aria-current] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
   }
 
   .index-label {
@@ -825,14 +837,12 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
     color: var(--color-text-muted);
   }
 
-  /* En el campo basta el nombre: la descripción se lee en la lista. */
-  :global(.select-trigger) .kind-hint {
-    display: none;
-  }
-
-  .kind-effect:not(:empty) {
-    display: grid;
-    gap: 0.25rem;
+  /* Rubro fijo: se lee como un dato, no como un campo que se edita. */
+  .kind-fixed {
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
   }
 
   /* --- Sucursales: filas de biblioteca con la foto de la fachada --- */
@@ -1149,5 +1159,25 @@ const lost = "sus ventas, gastos, cierres de caja, turnos, inventario y su equip
 
   .danger-zone .field-hint {
     margin: 0;
+  }
+
+  .sin-branches {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sin-branch {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .sin-branch-name {
+    font-weight: var(--font-bold);
   }
 </style>

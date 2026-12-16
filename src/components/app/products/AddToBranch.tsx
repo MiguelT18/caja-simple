@@ -27,7 +27,7 @@ export function AddToBranch({
   businessId: string;
   branchId: string;
   addable: { id: string; name: string }[];
-  /** Sin control de stock (plan Gratis): solo el precio. */
+  /** Sin control de stock (plan Libreta): solo el precio. */
   withStock?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -69,7 +69,7 @@ export function AddToBranch({
       description={
         withStock
           ? "Marca los productos del catálogo y ponles precio y stock aquí. Sin precio se cobra al vender; sin stock, no se controla. Si alguien más trabaja en la sucursal, el stock entra cuando confirma que le llegó."
-          : "Marca los productos del catálogo y ponles precio aquí. Sin precio se cobra al vender. El control de stock es del plan Negocio."
+          : "Marca los productos del catálogo y ponles precio aquí. Sin precio se cobra al vender. El control de stock es del plan Caja."
       }
       size="xl"
       className="flex flex-col"

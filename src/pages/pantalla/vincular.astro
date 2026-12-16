@@ -1,0 +1,66 @@
+---
+// Vincula este equipo (celular o tablet de la cocina) a una estación, sin cuenta: con el código de «Mesas y cocina».
+import { actions, isInputError } from "astro:actions";
+import BaseHead from "@/components/BaseHead.astro";
+import "@/styles/app.css";
+import "@/styles/app-surface.css";
+
+const result = Astro.getActionResult(actions.pairScreen);
+if (result && !result.error) return Astro.redirect("/pantalla");
+const error = result?.error && (isInputError(result.error) ? result.error.fields.code?.[0] : result.error.message);
+const code = Astro.url.searchParams.get("c") ?? "";
+---
+
+<html lang="es">
+  <head><BaseHead title="Vincular pantalla de cocina" /></head>
+  <body class="app-surface">
+    <main>
+      <h1>Pantalla de cocina</h1>
+      <p>Escribe el código que da «Mesas y cocina». Este equipo mostrará los pedidos de su estación, sin iniciar sesión.</p>
+      <form method="POST" action={actions.pairScreen}>
+        <label class="field-label" for="code">Código</label>
+        <input class="input num" id="code" name="code" value={code} required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-error" aria-invalid={error ? "true" : undefined} />
+        <p class="field-error" id="code-error" role="alert">{error}</p>
+        <button type="submit" class="btn btn-primary">Vincular</button>
+      </form>
+    </main>
+  </body>
+</html>
+
+<style>
+  body {
+    display: grid;
+    min-height: 100dvh;
+    margin: 0;
+    place-items: center;
+    padding: 1rem;
+  }
+
+  main {
+    display: grid;
+    gap: 1rem;
+    width: min(24rem, 100%);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-3xl);
+    font-weight: var(--font-extrabold);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  form {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  input {
+    font-size: var(--text-2xl);
+    letter-spacing: 0.1em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+</style>

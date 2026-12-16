@@ -1,6 +1,7 @@
 // Tipos de dominio de la app. Ver docs/modelo-de-datos.md.
 // Salen de la base (src/lib/database.types.ts) ya convertidos a la forma que usan las páginas.
 import type { BrandColor } from "./brand";
+import type { PlanName } from "./plans";
 
 export interface Person {
   id: string;
@@ -8,6 +9,8 @@ export interface Person {
   lastName: string;
   email: string;
   avatarUrl?: string;
+  /** Cómo ve las horas de turnos y horarios: «14:00» (24) o «2:00 p. m.» (12). Se cambia en Tu cuenta. */
+  timeFormat: import("@/lib/dates").TimeFormat;
 }
 
 /** La persona con sesión iniciada; UserCard la muestra. */
@@ -19,7 +22,7 @@ export interface Business {
   name: string;
   ownerId: string;
   /** El plan que vale hoy: si `planUntil` ya pasó, Gratis (igual que private.effective_plan). */
-  plan: "Gratis" | "Negocio" | "Sucursales";
+  plan: PlanName;
   /** Último día pagado (AAAA-MM-DD); sin él, el plan no vence. */
   planUntil?: string;
   /** El plan es la prueba de 30 días de Negocio (todavía no se pagó). */
@@ -38,6 +41,18 @@ export interface Business {
   referred?: boolean;
   /** Cómo se arma la página de producto en este negocio (tipo por defecto, secciones ocultas, campos propios). */
   productForm: ProductFormConfig;
+  /** Datos fiscales para facturar (ver docs/modelo-de-datos.md › Facturación). */
+  invoicing: BusinessInvoicing;
+}
+
+/** Modalidades de facturación en línea del SIN. */
+export type InvoicingMode = "portal_web" | "computarizada_en_linea" | "electronica_en_linea";
+
+export interface BusinessInvoicing {
+  /** NIT, solo dígitos. */
+  taxId?: string;
+  legalName?: string;
+  mode?: InvoicingMode;
 }
 
 export type BusinessKind = "tienda" | "ropa" | "restaurante";
@@ -50,6 +65,9 @@ export interface Branch {
   address: string;
   /** Ruta de la foto de fachada en el bucket branch-images; la URL firmada sale de businessContext. */
   imagePath?: string;
+  /** Códigos del SIN para facturar: sucursal (0 = casa matriz) y punto de venta. */
+  sinBranchCode?: number;
+  sinPosCode?: number;
 }
 
 export type ShiftTone = "morning" | "afternoon" | "night";
@@ -94,12 +112,16 @@ export interface CatalogProduct {
   components?: ComboPart[];
   /** Valores de los campos propios del negocio (ProductFormConfig.fields), por id del campo. */
   attributes: Record<string, string>;
+  /** Datos del SIN para facturarlo: actividad económica, código de producto y código de unidad de medida. */
+  sinActivityCode?: string;
+  sinProductCode?: string;
+  sinUnitCode?: number;
 }
 
 /** Cómo se vende un producto: con stock contado, sin stock (un plato), con precio al vender (una prenda) o combo. */
 export type SaleMode = "stock" | "open" | "free" | "combo";
 /** Secciones de la página de producto que el negocio puede ocultar. */
-export type ProductSection = "photo" | "barcode" | "description" | "extra";
+export type ProductSection = "photo" | "barcode" | "description" | "extra" | "fiscal";
 
 export interface ProductField {
   id: string;
@@ -141,6 +163,8 @@ export interface Employee {
   firstName: string;
   lastName: string;
   jobTitle: string;
+  /** false: mesero. Atiende mesas; no abre turnos, no vende ni ve el dinero. */
+  handlesCash: boolean;
   status: "activo" | "invitado";
   /** Minutos antes del inicio y después del cierre en los que abre sus turnos (los define la dueña). */
   openEarlyMin: number;
@@ -171,6 +195,8 @@ export interface Sale {
   /** Lo que se anuló (el total original), o null. */
   voided: number | null;
   payment: PaymentMethod;
+  /** Pago combinado: lo que además se pagó en efectivo en una venta por QR o transferencia. */
+  cashPart?: number;
   /** Comprobante del pago por QR o transferencia (ruta en el bucket sale-receipts), o null. */
   receiptPath: string | null;
 }
@@ -182,6 +208,19 @@ export interface SaleLine {
   /** Lo que descontó la promoción en la línea (Bs); el monto es qty * price - discount. */
   discount: number;
   promo: string | null;
+  /** Datos del SIN del producto, para la factura (ver CatalogProduct). */
+  sinActivityCode?: string;
+  sinProductCode?: string;
+  sinUnitCode?: number;
+}
+
+/** A nombre de quién va la factura de una venta y si ya se hizo en el Portal del SIN (sale_invoices). */
+export interface SaleInvoice {
+  taxId: string;
+  name: string;
+  status: "por_facturar" | "facturada";
+  /** Número de la factura en el Portal, cuando ya se facturó. */
+  number?: string;
 }
 
 export interface ClosedShift {
@@ -319,6 +358,9 @@ export type Notification = {
       data: { business: string; owner: string; branch: string; shift: string | null; jobTitle: string };
     }
   | { kind: "invitation_answer"; data: { person: string; business: string; accepted: boolean } }
+  | { kind: "dish_ready"; data: { order_id: string; table: string; qty: number; name: string; branch: string; branch_id: string } }
+  | { kind: "void_request"; data: { order_id: string; table: string; qty: number; name: string; reason: string; person: string; branch: string; branch_id: string } }
+  | { kind: "table_call"; data: { order_id: string | null; table: string; call: "mesero" | "cuenta"; branch: string; branch_id: string } }
   | { kind: "cash_mismatch"; data: { branch: string; shift: string; date: string; difference: number } }
   | { kind: "shift_closed"; data: { branch: string; shift: string; person: string | null; date: string; difference: number } }
   | { kind: "shift_reminder"; data: { branch: string; shift: string; start: string; minutes: number } }
@@ -329,6 +371,9 @@ export type Notification = {
       kind: "extra_shift_request";
       requestId: string;
       pending: boolean;
+      /** Hasta cuándo se responde; después vence (`expired`). */
+      expiresAt: string;
+      expired: boolean;
       data: { person: string; branch: string; shift: string; start: string; end: string; at: string; reason: string | null };
     }
   | { kind: "extra_shift_answer"; data: { accepted: boolean; person: string; branch: string; shift: string } }
@@ -431,7 +476,7 @@ export interface Order {
 /** Cobro de un plan (docs/planes-de-suscripcion.md): el monto en Bs queda fijo hasta `expiresAt`. */
 export interface PlanCharge {
   id: string;
-  plan: "Negocio" | "Sucursales";
+  plan: "Negocio" | "Pro" | "Sucursales";
   period: "mensual" | "anual";
   extraBranches: number;
   /** US$ (antes de impuestos, si hay). */

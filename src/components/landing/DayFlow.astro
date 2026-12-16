@@ -1,0 +1,296 @@
+---
+// «Un día en el local»: los tres turnos en una línea, cada uno con una pieza de la app que se opera sola (MiniDemo +
+// src/scripts/demo-play.ts). landing.ts lo ata al scroll en los dos sentidos: enciende cada turno (`is-lit`) cuando la
+// línea de lectura pasa su punto, rellena la línea del día con `--fill` y, al subir, todo se deshace al revés. El turno
+// actual (`is-current`) brilla como neón en su color. Sin JS o con movimiento reducido quedan encendidos, sin neón y con
+// el estado final. Las cifras se encadenan: la leche de la mañana explica el
+// «quedan 3» de la tarde, y los gastos de la tarde son los que descuenta el cuadre de la noche.
+import { Moon, Sun, Sunset } from "@lucide/astro";
+import DemoSale from "./DemoSale.astro";
+import DemoExpense from "./DemoExpense.astro";
+import DemoClose from "./DemoClose.astro";
+
+const shifts = [
+  {
+    name: "Turno mañana",
+    icon: Sun,
+    tone: "morning",
+    title: "Abres el turno y registras cada venta",
+    text: "Eliges los productos, ves el total y marcas cómo pagó: efectivo, QR o transferencia. Más rápido que anotarlo en papel.",
+    demo: DemoSale,
+  },
+  {
+    name: "Turno tarde",
+    icon: Sunset,
+    tone: "afternoon",
+    title: "Anotas los gastos y cuidas el stock",
+    text: "Cada salida de dinero queda registrada con su concepto, y la app te avisa cuando un producto se está acabando.",
+    demo: DemoExpense,
+  },
+  {
+    name: "Turno noche",
+    icon: Moon,
+    tone: "night",
+    title: "Cierras el turno y sabes si la caja cuadra",
+    text: "Cuentas el efectivo y la app lo compara con lo esperado. Si sobra o falta, se ve al instante y queda anotado.",
+    demo: DemoClose,
+  },
+];
+---
+
+<section class="day" aria-labelledby="day-title">
+  <div class="wrap">
+    <header class="section-head">
+      <p class="eyebrow">Cómo funciona</p>
+      <h2 id="day-title">Un día en el local</h2>
+      <p>Cada turno registra lo suyo. Al final del día, los números ya están hechos.</p>
+    </header>
+
+    <ol class="timeline" role="list">
+      {
+        shifts.map(({ name, icon: Icon, tone, title, text, demo: Demo }) => (
+          <li class="shift" style={`--shift: var(--color-shift-${tone}); --shift-soft: var(--color-shift-${tone}-soft)`}>
+            <div class="shift-rail" aria-hidden="true">
+              <span class="shift-dot">
+                <Icon size={18} stroke-width={2} />
+              </span>
+            </div>
+            <div class="shift-copy">
+              <p class="shift-name">{name}</p>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </div>
+            <Demo />
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  .day {
+    padding-block: var(--section-gap);
+    border-block: 1px solid var(--color-border);
+    background: var(--color-surface-muted);
+  }
+
+  .timeline {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .shift {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 26rem);
+    align-items: start;
+    column-gap: clamp(1rem, 0.5rem + 2vw, 2.5rem);
+    padding-bottom: clamp(2.5rem, 1.5rem + 2.5vw, 4rem);
+  }
+
+  .shift:last-child {
+    padding-bottom: 0;
+  }
+
+  .shift-rail {
+    position: relative;
+    align-self: stretch;
+    display: flex;
+    justify-content: center;
+  }
+
+  /*
+   * La línea del día une los turnos y se corta en el último. Encima de la base gris, un relleno con el color del turno
+   * sigue al scroll (`--fill`, de 0 a 1, lo pone landing.ts): baja hasta el siguiente turno y se recoge al subir.
+   */
+  .shift:not(:last-child) .shift-rail::before,
+  .shift:not(:last-child) .shift-rail::after {
+    content: "";
+    position: absolute;
+    top: 3rem;
+    bottom: calc(-1 * clamp(2.5rem, 1.5rem + 2.5vw, 4rem));
+    width: 2px;
+    background: var(--color-border-strong);
+  }
+
+  .shift:not(:last-child) .shift-rail::before {
+    z-index: 1;
+    background: var(--shift);
+    transform-origin: top;
+    transform: scaleY(var(--fill, 1));
+  }
+
+  .shift-dot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border: 2px solid var(--shift);
+    border-radius: 50%;
+    background: var(--shift-soft);
+    color: var(--shift);
+    transition:
+      background-color 600ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 600ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .shift.is-armed .shift-dot {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface);
+    color: var(--color-text-subtle);
+  }
+
+  .shift.is-armed.is-lit .shift-dot {
+    border-color: var(--shift);
+    background: var(--shift);
+    color: var(--color-surface);
+  }
+
+  .shift-copy {
+    padding-top: 0.5rem;
+  }
+
+  /* El nombre del turno, como el chip de la app: su color sobre su -soft. */
+  .shift-name {
+    display: inline-flex;
+    margin: 0 0 0.875rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: 999px;
+    background: var(--shift-soft);
+    color: var(--shift);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    font-weight: var(--font-bold);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: var(--text-3xl);
+    line-height: 1.15;
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .shift-copy p:last-child {
+    max-width: 30rem;
+    margin: 1rem 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-lg);
+    line-height: var(--text-lg-lh);
+  }
+
+  .shift :global(.mini) {
+    transition:
+      border-color 600ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Con el turno encendido, la pieza flota y toma su color en el borde; apagada, queda atrás. */
+  .shift:not(.is-armed) :global(.mini),
+  .shift.is-lit :global(.mini) {
+    border-color: color-mix(in oklab, var(--shift) 55%, var(--color-border));
+    box-shadow: var(--shadow-float);
+  }
+
+  /*
+   * Neón del turno actual: una capa sobre el borde con el color del turno, un halo cercano y uno amplio. Entra con un
+   * fundido al llegar al turno, se va al pasar al siguiente y, mientras dura, respira (solo opacidad).
+   */
+  .shift :global(.mini) {
+    position: relative;
+  }
+
+  .shift :global(.mini)::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1.5px solid var(--shift);
+    border-radius: inherit;
+    box-shadow:
+      0 0 4px color-mix(in oklab, var(--shift) 80%, transparent),
+      0 0 16px color-mix(in oklab, var(--shift) 55%, transparent),
+      0 0 44px -4px color-mix(in oklab, var(--shift) 50%, transparent),
+      inset 0 0 14px -6px color-mix(in oklab, var(--shift) 60%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .shift.is-current :global(.mini)::after {
+    opacity: 1;
+  }
+
+  .shift.is-current .shift-dot {
+    box-shadow:
+      0 0 0 4px color-mix(in oklab, var(--shift) 20%, transparent),
+      0 0 18px color-mix(in oklab, var(--shift) 60%, transparent);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .shift.is-current :global(.mini)::after {
+      animation: neon 2.8s ease-in-out 500ms infinite;
+    }
+  }
+
+  @keyframes neon {
+    50% {
+      opacity: 0.6;
+    }
+  }
+
+  @media (max-width: 960px) {
+    .shift {
+      grid-template-columns: 3rem minmax(0, 1fr);
+      row-gap: 1.25rem;
+    }
+    /* El riel baja también junto a la pieza de ejemplo, que aquí va debajo del texto. */
+    .shift-rail {
+      grid-row: span 2;
+    }
+    .shift :global(.mini) {
+      grid-column: 2;
+      max-width: 34rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    h3 {
+      font-size: var(--text-2xl);
+      line-height: var(--text-2xl-lh);
+    }
+    .shift-copy p:last-child {
+      font-size: var(--text-base);
+      line-height: var(--text-base-lh);
+    }
+    .shift :global(.mini) {
+      max-width: none;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .shift {
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+    }
+    .shift-dot {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+    .shift:not(:last-child) .shift-rail::before,
+    .shift:not(:last-child) .shift-rail::after {
+      top: 2.25rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shift-dot,
+    .shift :global(.mini),
+    .shift-rail::before {
+      transition: none;
+    }
+  }
+</style>

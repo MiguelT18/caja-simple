@@ -3,7 +3,7 @@
 // en US$ y, con tipo de cambio, «hoy Bs …». La usan /planes y /app/[negocio]/plan.
 // La cuenta es la misma del cobro (usdFor y bsTotal, src/data/plans.ts).
 import { Minus, Plus, RotateCcw } from "@lucide/astro";
-import type { Period, Quote } from "../data/plans";
+import { planLabel, type Period, type Quote } from "../data/plans";
 import { shortDate, today } from "../lib/dates";
 
 interface Props {
@@ -26,10 +26,14 @@ interface Props {
   quote: Quote | null;
   /** En la app se paga en bolivianos: el total en Bs es la cifra grande y los dólares, la nota. */
   lead?: "usd" | "bs";
+  /** Plan con que arranca: Caja (Negocio) o Caja Fuerte (Pro). Se cambia en la misma calculadora. */
+  plan?: "Negocio" | "Pro";
+  /** Nombre del campo del plan en el formulario (el del cobro). */
+  planField?: string;
 }
 
 const MAX = 20;
-const { period, quote, current, name, form, discount = 0, founderMonths = 12, discountName = "Precio fundador", lead = "usd" } = Astro.props;
+const { period, quote, current, name, form, discount = 0, founderMonths = 12, discountName = "Precio fundador", lead = "usd", plan = "Negocio", planField = "calc-plan" } = Astro.props;
 const min = Math.min(MAX, Math.max(1, Astro.props.min ?? 1));
 const branches = Math.min(MAX, Math.max(min, Astro.props.branches ?? 1));
 const per = period === "mensual" ? "al mes" : "al año";
@@ -41,9 +45,22 @@ const rateText = quote
 
 <section class="calc" aria-labelledby="calc-title" data-lead={lead} data-branches={branches} data-current={current} data-min={min} data-discount={discount} data-founder-months={founderMonths} data-discount-name={discountName} data-max={MAX} data-period={period} data-quote={quote ? JSON.stringify(quote) : ""}>
   <div class="calc-input">
+    <fieldset class="calc-plans">
+      <legend class="calc-title">¿Qué plan?</legend>
+      <div class="calc-plan-options">
+        {
+          (["Negocio", "Pro"] as const).map((p) => (
+            <label class:list={["calc-plan", `tone-${p === "Pro" ? "fuerte" : "caja"}`]}>
+              <input type="radio" name={planField} form={form} value={p} checked={p === plan} data-calc-plan />
+              {planLabel[p]}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
     <div class="calc-head">
       <h2 id="calc-title" class="calc-title"><label for="calc-branches">¿Cuántos locales tienes?</label></h2>
-      <p class="calc-hint">El primero va en el plan Negocio; cada local más se suma como sucursal extra.</p>
+      <p class="calc-hint">El primero va en el plan; cada local más se suma como sucursal extra.</p>
     </div>
     <div class="stepper">
       <button type="button" class="stepper-btn" data-step="-1" aria-label="Un local menos" aria-controls="calc-branches">
@@ -112,7 +129,7 @@ const rateText = quote
 </section>
 
 <script>
-  import { bsTotal, discounted, planUsd, usdFor, usdLabel, type Period, type Quote } from "../data/plans";
+  import { bsTotal, discounted, planLabel, planUsd, usdFor, usdLabel, type Period, type Quote } from "../data/plans";
   import { onPage } from "../scripts/refresh";
 
   onPage((signal) => {
@@ -127,7 +144,7 @@ const rateText = quote
       let period = calc.dataset.period as Period;
       const quote: Quote | null = calc.dataset.quote ? JSON.parse(calc.dataset.quote) : null;
       const current = calc.dataset.current ? Number(calc.dataset.current) : undefined;
-      const input = calc.querySelector<HTMLInputElement>("input")!;
+      const input = calc.querySelector<HTMLInputElement>("input[type=number]")!;
       const price = calc.querySelector<HTMLElement>(".calc-price")!;
       const bs = calc.querySelector<HTMLElement>(".calc-bs")!;
       const usdText = price.querySelector("[data-usd]")!;
@@ -146,16 +163,17 @@ const rateText = quote
         // aria-disabled y no disabled: en el tope el botón conserva el foco (el clic ya no cambia nada).
         less.setAttribute("aria-disabled", String(branches === min));
         more.setAttribute("aria-disabled", String(branches === max));
-        // Un local: Negocio (o Gratis). Más: Sucursales, con cada local extra aparte.
+        // El plan elegido con 1 local; cada local más, aparte como sucursal extra.
+        const plan = (calc.querySelector<HTMLInputElement>("[data-calc-plan]:checked")?.value ?? "Negocio") as "Negocio" | "Pro";
         const extra = branches - 1;
-        const full = usdFor(extra === 0 ? "Negocio" : "Sucursales", period, extra);
+        const full = usdFor(plan, period, extra);
         // Anual: el precio fundador cubre solo los meses que le quedan.
         const months = period === "anual" ? founderMonths : 12;
         const usd = discounted(full, discount, months);
         if (discountLabel)
           discountLabel.textContent = `${discountName} · −${Math.round(discount * 100)}%${months < 12 ? ` en ${months} de 12 meses` : ""}`;
         if (discountAmount) discountAmount.textContent = `− ${usdLabel(Math.round((full - usd) * 100) / 100)}`;
-        base.textContent = usdLabel(planUsd.base[period]);
+        base.textContent = usdLabel(planUsd[plan][period]);
         extraRow.hidden = extra === 0;
         extraLabel.textContent = `${extra} ${extra === 1 ? "sucursal extra" : "sucursales extra"} × ${usdLabel(planUsd.extraBranch[period])}`;
         extraAmount.textContent = usdLabel(Math.round(extra * planUsd.extraBranch[period] * 100) / 100);
@@ -164,11 +182,11 @@ const rateText = quote
         bs.hidden = !quote;
         bs.textContent = quote ? `Bs ${bsTotal(usd, quote.rate, quote.tax).toLocaleString("es-BO")}${quote.tax ? " con impuestos" : ""}` : "";
         detail.textContent =
-          (extra === 0 ? "Plan Negocio (o Gratis, sin pagar)." : `Plan Sucursales: ${branches} locales en total.`) +
+          `Plan ${planLabel[plan]}${extra === 0 ? "" : `: ${branches} locales en total`}.` +
           (discount > 0 ? ` Sin el descuento serían ${usdLabel(full)}.` : "");
         if (currentNote) currentNote.hidden = current === undefined || branches === current;
         // Para lo que sigue a los locales fuera de la calculadora (en la app, la tarjeta del plan elegido).
-        calc.dispatchEvent(new CustomEvent("calc:change", { bubbles: true, detail: { branches } }));
+        calc.dispatchEvent(new CustomEvent("calc:change", { bubbles: true, detail: { branches, plan } }));
       };
 
       const set = (next: number) => {
@@ -227,8 +245,14 @@ const rateText = quote
         render();
       }, { signal });
 
-      // Desde fuera (en la app, «Elegir» en una tarjeta de plan): mismos límites que el stepper.
-      calc.addEventListener("calc:set", (event) => set((event as CustomEvent<{ branches: number }>).detail.branches));
+      for (const radio of calc.querySelectorAll<HTMLInputElement>("[data-calc-plan]")) radio.addEventListener("change", render);
+      // Desde fuera (en la app, «Elegir» en una tarjeta de plan): el plan y los locales, con los mismos límites que el stepper.
+      calc.addEventListener("calc:set", (event) => {
+        const { branches: next, plan } = (event as CustomEvent<{ branches?: number; plan?: string }>).detail;
+        const radio = plan && calc.querySelector<HTMLInputElement>(`[data-calc-plan][value="${plan}"]`);
+        if (radio) radio.checked = true;
+        set(next ?? branches);
+      });
 
       calc.querySelector("[data-reset]")?.addEventListener("click", () => {
         if (current !== undefined) set(current);
@@ -261,6 +285,55 @@ const rateText = quote
   .calc-head {
     display: grid;
     gap: 0.25rem;
+  }
+
+  /* Caja o Caja Fuerte: dos opciones con el color de cada plan; la elegida, con su borde y fondo suave. */
+  .calc-plans {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .calc-plans legend {
+    padding: 0;
+    margin-bottom: 0.5rem;
+  }
+
+  .calc-plan-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .calc-plan {
+    --plan: var(--color-plan-caja);
+    --plan-soft: var(--color-plan-caja-soft);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    font-weight: var(--font-semibold);
+    cursor: pointer;
+  }
+
+  .calc-plan.tone-fuerte {
+    --plan: var(--color-plan-fuerte);
+    --plan-soft: var(--color-plan-fuerte-soft);
+  }
+
+  .calc-plan input {
+    accent-color: var(--plan);
+  }
+
+  .calc-plan:has(input:checked) {
+    border-color: var(--plan);
+    background: var(--plan-soft);
+    box-shadow: inset 0 0 0 1px var(--plan);
   }
 
   .calc-title {

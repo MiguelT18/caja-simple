@@ -1,7 +1,7 @@
 ---
 // «Tus negocios» sin ninguno: crear el primero con todo lo que necesita (logo, rubro, descripción, sucursal con foto y
 // turnos). A la derecha, cómo se va a ver y lo que viene después. El diálogo de «Crear negocio» queda corto a propósito.
-import { Plus, Shirt, Store, Trash, UserPlus, UtensilsCrossed } from "@lucide/astro";
+import { HardDriveDownload, Plus, Shirt, Store, Trash, UserPlus, UtensilsCrossed } from "@lucide/astro";
 import BrandColorField from "./BrandColorField.astro";
 import BusinessProfileFields from "./BusinessProfileFields.astro";
 import FormInput from "./FormInput.astro";
@@ -31,7 +31,7 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
   </header>
 
   <div class="layout">
-    <form id={form} class="steps" data-action="createBusiness" data-redirect="/app/{slug}" enctype="multipart/form-data" novalidate>
+    <form id={form} class="steps" data-action="createBusiness" data-redirect="/app/{slug}" data-draft="manual" enctype="multipart/form-data" novalidate>
       <section class="step" aria-labelledby="step-business">
         <header class="step-head">
           <span class="step-n" aria-hidden="true">1</span>
@@ -47,7 +47,7 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
               <FormInput form={form} name="name" label="Nombre del negocio" placeholder="Ej.: Almacén López" required maxlength={80} />
               <fieldset class="kinds">
                 <legend class="field-label">Rubro</legend>
-                <p class="field-hint" id={`${form}-kind-hint`}>Cambia cómo se llaman algunas secciones. Lo puedes cambiar después.</p>
+                <p class="field-hint" id={`${form}-kind-hint`}>De él dependen las secciones de tu negocio y cómo se guardan tus datos (en un restaurante: menú, mesas y cocina). <strong>No se puede cambiar después</strong>: elígelo con calma.</p>
                 <div class="kind-options">
                   {
                     businessKinds.map((k, i) => {
@@ -86,7 +86,7 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
             <FormInput form={form} name="branchAddress" label="Dirección" hint="Opcional. La ve tu equipo en el menú." maxlength={160} />
           </div>
           <PhotoField form={form} name="branchImage" label="Foto de la fachada" />
-          <ShiftsEditor form={form} presets={[{ label: "Los de siempre", shifts: defaultShifts }]} />
+          <ShiftsEditor form={form} presets={[{ label: "Los de siempre", shifts: defaultShifts }]} chooseFormat />
         </div>
       </section>
 
@@ -135,16 +135,28 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
         </div>
       </section>
 
+      <!-- Cierre: qué se va a crear y una sola acción principal. El borrador va aparte, en tercer plano. -->
       <div class="submit">
+        <div class="submit-summary">
+          <p class="submit-title">¿Todo listo?</p>
+          <p class="submit-text" data-submit-summary>
+            Se crea tu negocio con su primera sucursal y sus turnos. Después puedes cambiar todo, menos el rubro.
+          </p>
+        </div>
+        <button type="submit" class="btn btn-primary">Crear mi negocio</button>
         <p class="notice notice-error" role="alert" data-form-notice></p>
-        <button type="submit" class="btn btn-primary">Crear negocio</button>
       </div>
+      <p class="draft-note" data-draft-note hidden>
+        <HardDriveDownload size={16} stroke-width={1.75} aria-hidden="true" />
+        <span>Lo que escribes se guarda en este equipo, por si se cierra la página.</span>
+        <button type="button" class="draft-clear" data-draft-reset>Borrar lo escrito</button>
+      </p>
     </form>
 
     <aside class="aside" aria-label="Vista previa y siguientes pasos">
       <div class="preview" aria-hidden="true">
         <p class="aside-label">Así se verá</p>
-        <div class="preview-card" data-preview>
+        <div class="preview-card" data-preview data-brand-scope>
           <MediaCard title="Tu negocio" monogram="TN" subtitle="Tu negocio · 1 sucursal" />
         </div>
         <p class="preview-note">Así aparece en Tus negocios.</p>
@@ -178,9 +190,24 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
       const logo: HTMLImageElement = art.insertBefore(Object.assign(document.createElement("img"), { alt: "", hidden: true }), art.firstChild);
       const source = form.querySelector<HTMLImageElement>('[data-photo-field]:has([name="image"]) [data-photo-preview]');
 
+      const summary = form.querySelector<HTMLElement>("[data-submit-summary]");
       const paint = () => {
-        const n = String(new FormData(form).get("name") ?? "").trim();
+        const data = new FormData(form);
+        const n = String(data.get("name") ?? "").trim();
         name.textContent = n || "Tu negocio";
+        // El cierre dice qué se va a crear con lo escrito hasta ahora.
+        if (summary) {
+          const branch = String(data.get("branchName") ?? "").trim();
+          const shifts = data.getAll("shiftStart").filter((v) => String(v).trim()).length;
+          const team = data.getAll("invitePerson").filter((v) => String(v).trim()).length;
+          const parts = [
+            `Se crea ${n ? `«${n}»` : "tu negocio"} con ${branch ? `la sucursal «${branch}»` : "su primera sucursal"}`,
+            shifts ? `${shifts} ${shifts === 1 ? "turno" : "turnos"}` : "",
+            team ? `${team} ${team === 1 ? "invitación" : "invitaciones"}` : "",
+          ].filter(Boolean);
+          const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} y ${parts.at(-1)}` : parts[0];
+          summary.textContent = `${list}. Después puedes cambiar todo, menos el rubro.`;
+        }
         monogram.textContent = (n || "Tu negocio").split(/\s+/).slice(0, 2).map((w) => w[0] ?? "").join("").toUpperCase();
       };
       form.addEventListener("input", paint);
@@ -273,6 +300,127 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
   });
 </script>
 
+<script>
+  import { toast } from "@/scripts/dialogs";
+  import { parseTime } from "@/lib/dates";
+  import { clearDraft, collect, confirmDiscard, formDraftKey, readDraft, snapshotOf, writeDraft, type Saved } from "@/scripts/drafts";
+  import { onPage } from "@/scripts/refresh";
+
+  // Borrador del primer negocio en este equipo: si la página se recarga o se cae, lo escrito vuelve (también los turnos
+  // y las invitaciones, que son filas que se agregan). Se borra al crear el negocio (action-forms.ts, data-draft) o con
+  // «Empezar de cero». Las fotos no se pueden guardar: se vuelven a elegir.
+  type Row = Record<string, string>;
+  const SHIFT_FIELDS = ["shiftName", "shiftStart", "shiftEnd"];
+  const TEAM_FIELDS = ["invitePerson", "invitePersonId", "inviteJob", "inviteShift"];
+
+  onPage((signal) => {
+    const form = document.getElementById("onboarding") as HTMLFormElement | null;
+    const shiftRows = form?.querySelector<HTMLElement>("[data-shifts-editor] [data-rows]");
+    const teamRows = form?.querySelector<HTMLElement>("[data-team-rows]");
+    const note = document.querySelector<HTMLElement>("[data-draft-note]");
+    const reset = note?.querySelector<HTMLButtonElement>("[data-draft-reset]");
+    if (!form || !shiftRows || !teamRows || !note || !reset) return;
+    const key = formDraftKey(form);
+
+    // Los campos sueltos (nombre, rubro, color, descripción, sucursal); los de las filas van aparte, fila por fila.
+    const fields = () =>
+      ([...form.elements] as HTMLInputElement[]).filter(
+        (el) => "value" in el && el.name && el.name !== "shiftPreset" && !el.closest("[data-row], [data-team-row]"),
+      );
+    const rowsOf = (list: HTMLElement, names: string[]): Row[] =>
+      [...list.children].map((row) =>
+        Object.fromEntries(names.map((n) => [n, row.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value ?? ""])),
+      );
+    const initial = snapshotOf(fields().map((f) => ({ id: f.id, name: f.name, type: f.type, value: f.defaultValue ?? "", checked: f.defaultChecked })));
+    // Los turnos se comparan con las horas en HH:MM: ver en 12 o 24 horas no es un cambio.
+    const canonical = (rows: Row[]) =>
+      JSON.stringify(rows.map((r) => ({ ...r, shiftStart: parseTime(r.shiftStart) ?? r.shiftStart, shiftEnd: parseTime(r.shiftEnd) ?? r.shiftEnd })));
+    const initialShifts = canonical(rowsOf(shiftRows, SHIFT_FIELDS));
+
+    let restoring = false;
+    const save = () => {
+      if (restoring) return;
+      const out: Saved = collect(fields(), initial);
+      const shifts = rowsOf(shiftRows, SHIFT_FIELDS);
+      if (canonical(shifts) !== initialShifts) out["@shifts"] = JSON.stringify(shifts);
+      if (teamRows.children.length) out["@team"] = JSON.stringify(rowsOf(teamRows, TEAM_FIELDS));
+      writeDraft(key, out);
+      note.hidden = Object.keys(out).length === 0;
+    };
+    // Elegir a alguien en las sugerencias no avisa con input: se guarda también al salir de un campo y tras un clic.
+    for (const type of ["input", "change", "focusout", "click"]) form.addEventListener(type, () => setTimeout(save), { signal });
+    const rowsChanged = new MutationObserver(() => save());
+    rowsChanged.observe(shiftRows, { childList: true });
+    rowsChanged.observe(teamRows, { childList: true });
+    signal.addEventListener("abort", () => rowsChanged.disconnect());
+
+    reset.addEventListener(
+      "click",
+      // Borra todo lo escrito: se pregunta antes.
+      async () => {
+        if (!(await confirmDiscard())) return;
+        clearDraft(key);
+        location.reload();
+      },
+      { signal },
+    );
+
+    const saved = readDraft(key);
+    if (!saved) return;
+    restoring = true;
+    // Después de que los demás scripts de la página se ataron a sus campos y botones.
+    requestAnimationFrame(() => {
+      const { scrollX, scrollY } = window;
+      const set = (input: HTMLInputElement | null, value: string, events = true) => {
+        if (!input || input.value === value) return;
+        input.value = value;
+        if (events) for (const type of ["input", "change"]) input.dispatchEvent(new Event(type, { bubbles: true }));
+      };
+
+      const seen = new Map<string, number>();
+      for (const f of fields()) {
+        const i = seen.get(f.name) ?? 0;
+        seen.set(f.name, i + 1);
+        const k = f.id || `${f.name}#${i}`;
+        if (!(k in saved)) continue;
+        if (f.type === "radio" || f.type === "checkbox") {
+          if (f.checked !== saved[k]) f.click();
+        } else if (f.type !== "file") set(f, String(saved[k]));
+      }
+
+      if (saved["@shifts"]) {
+        const add = form.querySelector<HTMLButtonElement>("[data-shifts-editor] [data-add]")!;
+        shiftRows.replaceChildren();
+        for (const row of JSON.parse(String(saved["@shifts"])) as Row[]) {
+          add.click();
+          const el = shiftRows.lastElementChild!;
+          for (const n of SHIFT_FIELDS) set(el.querySelector(`[name="${n}"]`), row[n] ?? "");
+        }
+      }
+      if (saved["@team"]) {
+        const add = form.querySelector<HTMLButtonElement>("[data-team-add]")!;
+        for (const row of JSON.parse(String(saved["@team"])) as Row[]) {
+          add.click();
+          const el = teamRows.lastElementChild!;
+          // Sin eventos en la persona: el buscador borraría la cuenta elegida y abriría sugerencias.
+          set(el.querySelector('[name="invitePerson"]'), row.invitePerson ?? "", false);
+          set(el.querySelector('[name="invitePersonId"]'), row.invitePersonId ?? "", false);
+          set(el.querySelector('[name="inviteJob"]'), row.inviteJob ?? "");
+          const shift = el.querySelector<HTMLInputElement>('[name="inviteShift"]');
+          if (shift && row.inviteShift) shift.dispatchEvent(new CustomEvent("select:set", { detail: row.inviteShift, bubbles: true }));
+        }
+      }
+
+      // Agregar filas enfoca su primer campo: la página queda donde estaba.
+      (document.activeElement as HTMLElement | null)?.blur();
+      window.scrollTo(scrollX, scrollY);
+      restoring = false;
+      note.hidden = false;
+      toast("Recuperamos lo que habías escrito. Las fotos no se guardan: elígelas de nuevo si las habías puesto.", "info");
+    });
+  });
+</script>
+
 <style>
   .first {
     max-width: 68rem;
@@ -349,8 +497,8 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
     height: 2rem;
     margin-top: 0.125rem;
     border-radius: 50%;
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
     font-weight: var(--font-extrabold);
   }
 
@@ -573,18 +721,81 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
     }
   }
 
+  /* Cierre del formulario: lo que se va a crear a la izquierda y la acción principal a la derecha. */
   .submit {
     display: grid;
-    justify-items: end;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-muted);
+  }
+
+  .submit-summary {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .submit-title {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+  }
+
+  .submit-text {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .submit .btn {
+    min-width: 12rem;
+  }
+
+  .submit .notice {
+    grid-column: 1 / -1;
   }
 
   .submit .notice:empty {
     display: none;
   }
 
-  .submit .btn {
-    min-width: 12rem;
+  /* Borrador: tercer plano, bajo el cierre. Solo aparece cuando hay algo escrito. */
+  .draft-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin: -0.5rem 0 0;
+    padding: 0 0.25rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .draft-note[hidden] {
+    display: none;
+  }
+
+  .draft-note :global(svg) {
+    flex: none;
+  }
+
+  .draft-clear {
+    min-height: 2.75rem;
+    padding: 0 0.25rem;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: var(--font-semibold);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .draft-clear:hover {
+    color: var(--color-expense);
   }
 
   /* Acompaña mientras se baja por el formulario. Mide unos 550px: en una ventana más baja no se fija (un scroll propio
@@ -688,6 +899,11 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
       grid-template-columns: minmax(0, 1fr);
     }
 
+    .submit {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 1rem;
+    }
+
     .submit .btn {
       width: 100%;
     }
@@ -696,14 +912,22 @@ const next = ["Agrega tus productos con precio y stock", "Abre el primer turno y
       grid-template-columns: minmax(0, 1fr);
     }
 
-    /* El logo chico junto a su botón, como en Tu cuenta. */
-    .identity :global(.cover .photo-row) {
-      grid-template-columns: auto minmax(0, 1fr);
+    /* La portada al centro, con su botón y la ayuda debajo, también centrados. */
+    .identity :global(.cover) {
       align-items: center;
+      text-align: center;
+    }
+
+    .identity :global(.cover .photo-row) {
+      justify-items: center;
+    }
+
+    .identity :global(.cover .photo-actions) {
+      justify-content: center;
     }
 
     .identity :global(.cover .photo-preview) {
-      width: 5rem;
+      width: 8rem;
     }
   }
 </style>

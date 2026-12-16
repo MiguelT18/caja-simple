@@ -33,6 +33,7 @@ import {
   businessStats,
   daysSince,
   firstSteps,
+  membership,
   hourSpan,
   peakHour,
   statsPeriods,
@@ -42,38 +43,42 @@ import {
   weekdayRange,
   type AiIdea,
 } from "@/data/queries";
+import LockedPreview from "@/components/app/LockedPreview.astro";
+import { sampleIdeas, sampleInsights } from "@/data/plan-preview";
 import { planLimits } from "@/data/plans";
 import { formatBs, paymentLabel, plural } from "@/lib/format";
 import { ago } from "@/scripts/live-core";
 import { clock, longDate, today } from "@/lib/dates";
 
-const ctx = await businessContext(Astro.locals, Astro.params.negocio!);
-if (!ctx) return Astro.rewrite("/404");
-const { business, branchSummary, salesTotal, expensesTotal } = ctx;
-const balance = salesTotal - expensesTotal;
-const salesCount = branchSummary.reduce((n, b) => n + b.salesCount, 0);
-const rows = branchSummary.map((b) => ({ label: b.branch.name, sales: b.sales, expenses: b.expenses }));
-const steps = await firstSteps(Astro.locals, branchSummary.map((b) => b.branch.id));
+const m = membership(Astro.locals, Astro.params.negocio!);
+if (!m || m.role !== "dueño") return Astro.rewrite("/404");
 
-// Estadísticas del período elegido (?periodo=). Más vendidos y sucursales para todos; lo demás desde el plan Negocio.
-const limits = planLimits[business.plan];
+// Estadísticas del período elegido (?periodo=). Más vendidos y sucursales para todos; lo demás desde el plan Caja.
+const limits = planLimits[m.business.plan];
 const insightsAllowed = limits.reports;
 const periods = statsPeriods(limits.historyDays);
 const range = statsRange(Astro.url.searchParams.get("periodo"), today(), limits.historyDays);
-// Si la consulta falla, el resto del Resumen se sigue viendo.
-const [loaded, ai] = await Promise.all([
-  businessStats(Astro.locals.supabase, business.id, range).catch((e) => {
+// Todo sale del negocio de la sesión, así que va a la par. Si las estadísticas fallan, el resto del Resumen se sigue viendo.
+const [ctx, steps, loaded, ai] = await Promise.all([
+  businessContext(Astro.locals, Astro.params.negocio!),
+  firstSteps(Astro.locals, m.business.id, m.branches.map((b) => b.id), m.business.kind === "restaurante"),
+  businessStats(Astro.locals.supabase, m.business.id, range, Astro.locals.userId!).catch((e) => {
     console.error(JSON.stringify({ level: "error", source: "business-stats", message: String(e) }));
     return null;
   }),
-  // Ideas con IA de hoy y cuántas quedan: null si no corresponde (plan Gratis) o si falla la consulta.
-  insightsAllowed
-    ? aiIdeas(Astro.locals.supabase, business.id, range.period, today()).catch((e) => {
+  // Ideas con IA de hoy y cuántas quedan: null si no corresponde (solo Caja Fuerte) o si falla la consulta.
+  limits.ai
+    ? aiIdeas(Astro.locals.supabase, m.business.id, range.period, today()).catch((e) => {
         console.error(JSON.stringify({ level: "error", source: "ai-ideas", message: String(e) }));
         return null;
       })
     : null,
 ]);
+if (!ctx) return Astro.rewrite("/404");
+const { business, branchSummary, salesTotal, expensesTotal } = ctx;
+const balance = salesTotal - expensesTotal;
+const salesCount = branchSummary.reduce((n, b) => n + b.salesCount, 0);
+const rows = branchSummary.map((b) => ({ label: b.branch.name, sales: b.sales, expenses: b.expenses }));
 const stats = loaded?.stats;
 const statsTotal = stats ? stats.branches.reduce((n, b) => n + b.revenue, 0) : 0;
 const statsSales = stats ? stats.branches.reduce((n, b) => n + b.sales, 0) : 0;
@@ -119,7 +124,12 @@ function aiLink(idea: AiIdea): { href: string; label: string } | undefined {
         : { href: catalogHref, label: "Ir al catálogo" };
   }
 }
-const aiShown = ai?.ideas?.length ? ai : null;
+// Sin el plan, la tendencia y las ideas se ven bloqueadas con datos de ejemplo (nunca con los del negocio).
+const insight = insightsAllowed
+  ? { total: statsTotal, change, peakHour: peak?.hour, bestDay: week?.best.dow, worstDay: week?.worst.dow, quiet: stats?.quiet ?? [] }
+  : sampleInsights(today());
+const aiShown = !limits.ai ? { ideas: sampleIdeas, steps: [] as string[], createdAt: null } : ai?.ideas?.length ? ai : null;
+const planHref = `${businessHref(m.business)}/plan`;
 const ticket = (revenue: number, sales: number) => (sales ? revenue / sales : 0);
 const workBranch = branchSummary.find((b) => b.branch.id === ctx.membership.employee?.branchId)?.branch;
 // Con menos ventas que esto, un «más vendido» o una hora pico no dicen nada: se pide más datos en vez de mostrar cifras.
@@ -136,7 +146,13 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
     title={business.name}
     {...ctx.backdrop}
     description={branchSummary.length === 1 ? "Cómo va la caja hoy." : `Cómo va la caja hoy en tus ${branchSummary.length} sucursales.`}
-  />
+  >
+    {/* El sello del negocio: su logo, o la inicial sobre su color. */}
+    <span slot="cover" class="business-seal" aria-hidden="true">
+      {business.name.charAt(0).toUpperCase()}
+      {ctx.backdrop.image && <img src={ctx.backdrop.image} alt="" decoding="async" data-fallback />}
+    </span>
+  </PageHeader>
 
   <SetupChecklist
     business={business}
@@ -379,22 +395,28 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
             }
           </div>
 
-          {
-            !insightsAllowed ? (
-              <p class="notice stats-upsell">
-                La tendencia, tu hora pico, los productos que no se mueven e ideas para vender más son del plan Negocio.{" "}
-                <a href={`${businessHref(business)}/plan`}>Ver los planes</a>
-              </p>
-            ) : (
-              <>
+        </>
+      )
+    }
+
+    {
+      stats && (!insightsAllowed || statsSales >= MIN_SALES) && (
+        <LockedPreview
+          locked={!insightsAllowed}
+          plan="Negocio"
+          heading="h3"
+          title="Tu tendencia y tu ritmo"
+          benefit="Cuánto vendes frente al período anterior, tu hora pico, tu mejor día y los productos que no se mueven."
+          href={planHref}
+        >
                 <div class="stats-grid">
                   <section class="card stat-card" aria-labelledby="trend-title">
                     <h3 id="trend-title" class="card-title">Ventas {range.period === "todo" ? "desde el inicio" : `de los últimos ${periodLabel}`}</h3>
-                    <p class="big num amount-income">{formatBs(statsTotal, "+")}</p>
-                    {change !== null ? (
-                      <p class:list={["trend", change < 0 ? "trend-down" : "trend-up"]}>
-                        {change < 0 ? <TrendingDown size={18} stroke-width={1.75} /> : <TrendingUp size={18} stroke-width={1.75} />}
-                        {change === 0 ? "Igual" : `${Math.abs(change)} % ${change < 0 ? "menos" : "más"}`} que en los {range.days} días anteriores
+                    <p class="big num amount-income">{formatBs(insight.total, "+")}</p>
+                    {insight.change !== null ? (
+                      <p class:list={["trend", insight.change < 0 ? "trend-down" : "trend-up"]}>
+                        {insight.change < 0 ? <TrendingDown size={18} stroke-width={1.75} /> : <TrendingUp size={18} stroke-width={1.75} />}
+                        {insight.change === 0 ? "Igual" : `${Math.abs(insight.change)} % ${insight.change < 0 ? "menos" : "más"}`} que en los {range.days} días anteriores
                       </p>
                     ) : (
                       <p class="stat-note">{range.period === "todo" ? "Todo lo vendido desde tu primera venta." : "Sin ventas en el período anterior para comparar."}</p>
@@ -405,26 +427,26 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                     <dl class="rhythm">
                       <div>
                         <dt>Hora pico</dt>
-                        <dd>{peak ? hourSpan(peak.hour) : "—"}</dd>
+                        <dd>{insight.peakHour === undefined ? "—" : hourSpan(insight.peakHour)}</dd>
                       </div>
                       <div>
                         <dt>Mejor día</dt>
-                        <dd>{week ? weekdayName(week.best.dow) : "—"}</dd>
+                        <dd>{insight.bestDay ? weekdayName(insight.bestDay) : "—"}</dd>
                       </div>
                       <div>
                         <dt>Día más flojo</dt>
-                        <dd>{week ? weekdayName(week.worst.dow) : "—"}</dd>
+                        <dd>{insight.worstDay ? weekdayName(insight.worstDay) : "—"}</dd>
                       </div>
                     </dl>
                   </section>
                 </div>
 
-                {stats.quiet.length > 0 && (
+                {insight.quiet.length > 0 && (
                   <section class="card stat-card" aria-labelledby="quiet-title">
                     <h3 id="quiet-title" class="card-title">Productos que no se mueven</h3>
                     <p class="stat-note">Tienen stock y no se venden hace más de 30 días.</p>
                     <ul class="quiet" role="list">
-                      {stats.quiet.map((q) => (
+                      {insight.quiet.map((q) => (
                         <li>
                           <PackageX size={18} stroke-width={1.75} aria-hidden="true" />
                           <span class="rank-name">{q.name}</span>
@@ -437,11 +459,25 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                   </section>
                 )}
 
+        </LockedPreview>
+      )
+    }
+
+    {
+      stats && (!limits.ai || statsSales >= MIN_SALES) && (
+        <LockedPreview
+          locked={!limits.ai}
+          plan="Pro"
+          heading="h3"
+          title="Ideas con IA para vender más"
+          benefit="La IA revisa tus ventas y gastos y te propone combos, promociones y qué reponer."
+          href={planHref}
+        >
                 <section aria-labelledby="ideas-title" class="ideas-block">
                   <div class="ideas-head">
                     <div class="ideas-heading">
                       <h3 id="ideas-title" class="ideas-title">Ideas para vender más</h3>
-                      {aiShown && (
+                      {limits.ai && aiShown && (
                         <span class="ai-tag">
                           <Sparkles size={14} stroke-width={1.75} aria-hidden="true" />
                           Con IA · hoy a las {clock(aiShown.createdAt!)}
@@ -462,7 +498,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                     )}
                   </div>
 
-                  {aiShown && (
+                  {limits.ai && aiShown && (
                     <details class="ideas-how">
                       <summary>
                         Cómo lo pensó la IA
@@ -482,6 +518,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                   )}
 
                   {/* Mientras piensa: los pasos de la IA llegan en vivo (canal privado «ideas:<uid>», ver el script). */}
+                  {limits.ai && (
                   <div class="card ideas-live" data-ideas-live={`ideas:${Astro.locals.userId}`}>
                     <p class="ideas-live-title">
                       <Sparkles size={18} stroke-width={1.75} aria-hidden="true" />
@@ -492,6 +529,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                     </ol>
                     <p class="stat-note">Puede tardar hasta un minuto.</p>
                   </div>
+                  )}
 
                   {aiShown ? (
                     <>
@@ -606,10 +644,7 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
                     ))}
                   </div>
                 </section>
-              </>
-            )
-          }
-        </>
+        </LockedPreview>
       )
     }
   </section>
@@ -788,6 +823,18 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
     gap: 1rem;
   }
 
+  /* Vista bloqueada: el mismo ritmo que el resto de la sección. */
+  .stats :global(.locked) {
+    margin: 0;
+  }
+
+  .stats :global(.locked-content) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 1rem;
+  }
+
   .stats-head {
     flex-wrap: wrap;
     align-items: center;
@@ -822,8 +869,28 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
 
   /* Píldora activa en el color del negocio, como los filtros de Vender. */
   .period[aria-current] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
+  }
+
+  .business-seal {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
+    font-size: var(--text-display);
+    font-weight: var(--font-extrabold);
+  }
+
+  .business-seal img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .stats-grid {
@@ -1033,10 +1100,6 @@ const longerPeriod = periods.find((p) => p.value === "todo") ?? periods[periods.
     color: var(--color-warning);
   }
 
-  .stats-upsell a {
-    color: inherit;
-    font-weight: var(--font-semibold);
-  }
 
   .ideas-block {
     display: grid;

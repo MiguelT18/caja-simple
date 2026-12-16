@@ -1,7 +1,7 @@
 // Estadísticas del Resumen del negocio. Se agregan en la base (public.business_stats); aquí se arma el rango y se
 // mapea. Nunca van a la caché: son ventas.
 import type { Supabase } from "@/lib/supabase";
-import { addDays } from "@/lib/dates";
+import { addDays, today } from "@/lib/dates";
 import { fail } from "./mappers";
 
 export type StatsPeriod = "30" | "60" | "90" | "anio" | "todo";
@@ -70,13 +70,21 @@ export function toStats(raw: unknown): BusinessStats {
 }
 
 /** El período y, si hay, el total vendido en el anterior. */
-export async function businessStats(sb: Supabase, businessId: string, range: ReturnType<typeof statsRange>) {
-  const call = (from: string, to: string) => sb.rpc("business_stats", { p_business: businessId, p_from: from, p_to: to });
+export async function businessStats(sb: Supabase, businessId: string, range: ReturnType<typeof statsRange>, userId: string) {
+  // Un agregado tolera unos minutos: el período con hoy se guarda 60 s (el Resumen se recalcula con cada venta);
+  // uno cerrado, un día. shortcut: «cerrado» = termina antes de ayer, por un turno abierto de ayer que aún anula ventas;
+  // un turno abierto más días seguidos podría dejar cifras viejas hasta un día.
+  // Import adentro: los tests de las funciones puras de este archivo no cargan astro:env (lo usa la caché).
+  const { cached } = await import("@/lib/cache");
+  const call = (from: string, to: string) =>
+    cached(`st:${userId}:${businessId}:${from}:${to}`, to < addDays(today(), -1) ? 24 * 60 * 60 : 60, async () => {
+      const { data, error } = await sb.rpc("business_stats", { p_business: businessId, p_from: from, p_to: to });
+      fail(error);
+      return data;
+    }, () => []);
   const [now, before] = await Promise.all([call(range.from, range.to), range.prev ? call(range.prev.from, range.prev.to) : undefined]);
-  fail(now.error);
-  fail(before?.error ?? null);
-  const stats = toStats(now.data);
-  const previous = before ? toStats(before.data).branches.reduce((n, b) => n + b.revenue, 0) : null;
+  const stats = toStats(now);
+  const previous = before ? toStats(before).branches.reduce((n, b) => n + b.revenue, 0) : null;
   return { stats, previous };
 }
 

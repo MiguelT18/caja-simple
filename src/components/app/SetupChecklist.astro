@@ -1,6 +1,9 @@
 ---
-// Primeros pasos de la dueña nueva: catálogo → inventario → turno → primera venta. Se oculta al completarlos.
-import { ChevronRight, CircleCheck, Circle } from "@lucide/astro";
+// Primeros pasos de la dueña nueva, según el rubro: armar lo que se vende → dejarlo listo en la sucursal → turno →
+// primera venta. Una tienda carga precio y stock; la ropa americana, prendas con precio al vender (sin stock); un
+// restaurante, su menú sin stock y sus mesas. Se oculta al completarlos.
+// Una línea de tiempo: los hechos quedan atenuados con su check, el que sigue se destaca con su acción y el resto espera.
+import { ArrowRight, Check, ChevronRight, Clock, LayoutGrid, Package, ReceiptText, Shirt, Store, Tags, Users, UtensilsCrossed } from "@lucide/astro";
 import { branchHref, businessHref } from "@/data/queries";
 import type { Branch, Business } from "@/data/types";
 
@@ -8,49 +11,113 @@ interface Props {
   business: Business;
   branch?: Branch;
   hasProducts: boolean;
+  /** Algún producto ya se vende en una sucursal (con su precio, o con precio al vender). */
   hasStock: boolean;
   opened: boolean;
   sold: boolean;
+  /** Restaurantes: alguna sucursal ya tiene mesas. */
+  tables?: boolean;
 }
 
-const { business, branch, hasProducts, hasStock, opened, sold } = Astro.props;
+const { business, branch, hasProducts, hasStock, opened, sold, tables = true } = Astro.props;
 const at = (section: string) => (branch ? branchHref(business, branch, section) : `${businessHref(business)}/sucursales`);
-const steps = [
-  { done: hasProducts, title: "Agrega tus productos", note: "Arma el catálogo del negocio, uno por uno o con un CSV.", href: `${businessHref(business)}/catalogo` },
-  { done: hasStock, title: "Ponles precio y stock", note: "En el inventario de la sucursal, lo que vas a vender ahí.", href: at("inventario") },
-  // Turnos y ventas los registra quien trabaja en la sucursal (la dueña, solo si se agrega como empleada).
-  { done: opened, title: "Abre el primer turno", note: "Lo abre quien trabaja en la sucursal: invita a tu equipo o agrégate tú en Equipo.", href: `${businessHref(business)}/empleados` },
-  { done: sold, title: "Registra la primera venta", note: "Desde Vender, en el turno abierto. Aquí ves cada venta.", href: at("ventas") },
-];
+const catalog = `${businessHref(business)}/catalogo`;
+
+type Step = { done: boolean; title: string; note: string; action: string; icon: typeof Package; href: string };
+
+// Lo que se vende y cómo queda listo en la sucursal: cambia con el rubro.
+const stock: Record<Business["kind"], Step[]> = {
+  tienda: [
+    { done: hasProducts, title: "Agrega tus productos", note: "Arma el catálogo del negocio, uno por uno o con un CSV.", action: "Ir al catálogo", icon: Package, href: catalog },
+    { done: hasStock, title: "Ponles precio y stock", note: "En el inventario de la sucursal: cuánto cuesta y cuántos tienes.", action: "Ir al inventario", icon: Tags, href: at("inventario") },
+  ],
+  ropa: [
+    { done: hasProducts, title: "Agrega tus prendas", note: "Por tipo: chamarras, poleras, jeans. Sin contar stock.", action: "Ir al catálogo", icon: Shirt, href: catalog },
+    { done: hasStock, title: "Llévalas a tu sucursal", note: "En cada prenda, marca «Vender en» tu sucursal. El precio lo escribes al vender.", action: "Ir al catálogo", icon: Store, href: catalog },
+  ],
+  restaurante: [
+    { done: hasStock, title: "Arma tu menú", note: "Tus platos y bebidas con su precio en la sucursal. No se cuenta stock.", action: "Ir al menú", icon: UtensilsCrossed, href: catalog },
+    { done: tables, title: "Arma tus mesas", note: "Las mesas del salón y, si quieres, la pantalla de cocina.", action: "Configurar mesas", icon: LayoutGrid, href: at("mesas/configurar") },
+  ],
+};
+
+// Turnos y ventas los registra quien trabaja en la sucursal; en Libreta, la dueña (private.owner_runs_cash).
+const shift: Step =
+  business.plan === "Gratis"
+    ? { done: opened, title: "Abre la caja", note: "En Turnos: cuenta el dinero con que empiezas y abre, a la hora que quieras.", action: "Ir a Turnos", icon: Clock, href: at("turnos") }
+    : { done: opened, title: "Abre el primer turno", note: "Lo abre quien trabaja en la sucursal: invita a tu equipo o agrégate tú en Equipo.", action: "Ir a Equipo", icon: Users, href: `${businessHref(business)}/empleados` };
+
+const sale: Step =
+  business.kind === "restaurante"
+    ? { done: sold, title: "Cobra la primera cuenta", note: "Desde Mesas o Vender, en el turno abierto. Aquí ves cada venta.", action: "Ir a Ventas", icon: ReceiptText, href: at("ventas") }
+    : { done: sold, title: "Registra la primera venta", note: "Desde Vender, en el turno abierto. Aquí ves cada venta.", action: "Ir a Ventas", icon: ReceiptText, href: at("ventas") };
+
+const steps = [...stock[business.kind], shift, sale];
 const done = steps.filter((s) => s.done).length;
+// El que sigue: el primero sin hacer (los pasos se pueden hacer en otro orden; los hechos no vuelven a destacarse).
+const current = steps.findIndex((s) => !s.done);
+const left = steps.length - done;
+const countWord = ["Cero", "Un", "Dos", "Tres", "Cuatro", "Cinco", "Seis"][steps.length] ?? String(steps.length);
 ---
 
 {
   done < steps.length && (
     <section class="card setup" aria-labelledby="setup-title">
-      <div class="setup-head">
-        <h2 id="setup-title" class="card-title">Primeros pasos</h2>
+      <header class="setup-head">
+        <div class="setup-heading">
+          <h2 id="setup-title" class="setup-h">Primeros pasos</h2>
+          <p class="setup-lead">
+            {done === 0
+              ? `${countWord} pasos y tu caja queda lista para vender.`
+              : left === 1
+                ? "Te falta un paso para tener tu caja lista."
+                : `Vas bien: te faltan ${left} pasos.`}
+          </p>
+        </div>
         <p class="setup-count">
-          {done} de {steps.length} listos
+          <span class="num">{done}</span> de <span class="num">{steps.length}</span> listos
         </p>
-      </div>
+        <div class="setup-meter" aria-hidden="true" style={`--steps: ${steps.length}`}>
+          {steps.map((s, i) => <span class:list={["meter-seg", { "is-done": s.done, "is-current": i === current }]} />)}
+        </div>
+      </header>
+
       <ol class="setup-steps" role="list">
-        {steps.map((s) => (
-          <li>
-            <a href={s.href} class:list={["setup-step", { "is-done": s.done }]}>
-              {s.done ? <CircleCheck size={22} stroke-width={1.75} class="setup-icon" /> : <Circle size={22} stroke-width={1.75} class="setup-icon" />}
-              <span class="setup-text">
-                <span class="setup-title">{s.title}</span>
-                <span class="setup-note">
-                  <span class="sr-only">{s.done ? "Listo. " : "Pendiente. "}</span>
-                  {s.note}
+        {steps.map((s, i) => {
+          const Icon = s.icon;
+          const isCurrent = i === current;
+          return (
+            <li class:list={["setup-item", { "is-done": s.done, "is-current": isCurrent }]}>
+              <a href={s.href} class="setup-step" aria-current={isCurrent ? "step" : undefined}>
+                <span class="setup-marker" aria-hidden="true">
+                  {s.done ? <Check size={16} stroke-width={2.5} /> : <span class="num">{i + 1}</span>}
                 </span>
-              </span>
-              <span class="setup-state" aria-hidden="true">{s.done ? "Listo" : "Pendiente"}</span>
-              <ChevronRight size={18} stroke-width={1.75} class="setup-go" />
-            </a>
-          </li>
-        ))}
+                <span class="setup-text">
+                  <span class="setup-title">
+                    {isCurrent && <Icon size={18} stroke-width={1.75} class="setup-title-icon" aria-hidden="true" />}
+                    {s.title}
+                  </span>
+                  <span class="sr-only">{s.done ? "Listo." : isCurrent ? "Sigue este paso." : "Pendiente."}</span>
+                  <span class="setup-note">{s.note}</span>
+                  {isCurrent && (
+                    <span class="btn btn-primary setup-cta" aria-hidden="true">
+                      {s.action}
+                      <ArrowRight size={18} stroke-width={2} />
+                    </span>
+                  )}
+                </span>
+                {s.done ? (
+                  <span class="setup-chip" aria-hidden="true">
+                    <Check size={14} stroke-width={2.5} />
+                    Listo
+                  </span>
+                ) : (
+                  !isCurrent && <ChevronRight size={18} stroke-width={1.75} class="setup-go" aria-hidden="true" />
+                )}
+              </a>
+            </li>
+          );
+        })}
       </ol>
     </section>
   )
@@ -58,41 +125,109 @@ const done = steps.filter((s) => s.done).length;
 
 <style>
   .setup {
+    --marker: 2rem;
     display: grid;
-    gap: 0.75rem;
+    gap: 1.25rem;
     margin-bottom: 1.5rem;
-    padding: 1.25rem;
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
   }
 
+  /* Encabezado: título y frase a la izquierda, la cuenta a la derecha y, debajo, la barra por segmentos. */
   .setup-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.25rem 1rem;
+  }
+
+  .setup-h {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.02em;
+  }
+
+  .setup-lead {
+    margin: 0.125rem 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .setup-count {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    white-space: nowrap;
   }
 
+  .setup-count .num:first-child {
+    color: var(--color-text);
+    font-size: var(--text-lg);
+    font-weight: var(--font-extrabold);
+  }
+
+  .setup-meter {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(var(--steps, 4), minmax(0, 1fr));
+    gap: 0.375rem;
+    margin-top: 0.625rem;
+  }
+
+  .meter-seg {
+    height: 0.375rem;
+    border-radius: 999px;
+    background: var(--color-border-strong);
+  }
+
+  .meter-seg.is-done {
+    background: var(--color-brand, var(--color-primary));
+  }
+
+  /* El que sigue: la mitad llena, como algo que ya empezó. */
+  .meter-seg.is-current {
+    background: linear-gradient(90deg, var(--color-brand, var(--color-primary)) 0 35%, var(--color-border-strong) 35%);
+  }
+
+  /* Línea de tiempo: cada paso con su marca a la izquierda, unidas por un trazo. */
   .setup-steps {
     display: grid;
-    gap: 0.125rem;
+    gap: 0.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  .setup-item {
+    position: relative;
+  }
+
+  .setup-item:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(0.75rem + var(--marker));
+    bottom: calc(-0.25rem - 0.75rem);
+    left: calc(0.75rem + var(--marker) / 2 - 1px);
+    width: 2px;
+    border-radius: 2px;
+    background: var(--color-border-strong);
+    pointer-events: none;
+  }
+
+  .setup-item.is-done:not(:last-child)::after {
+    background: var(--color-brand, var(--color-primary));
+  }
+
   .setup-step {
+    position: relative;
+    z-index: 1;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.625rem 0.5rem;
-    border-radius: 0.5rem;
+    grid-template-columns: var(--marker) minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.875rem;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
     color: inherit;
     text-decoration: none;
     transition: background-color 150ms;
@@ -102,26 +237,55 @@ const done = steps.filter((s) => s.done).length;
     background: var(--color-surface-hover);
   }
 
-  .setup-icon {
+  .setup-marker {
+    display: grid;
+    place-items: center;
+    width: var(--marker);
+    height: var(--marker);
+    border: 2px solid var(--color-border-strong);
+    border-radius: 50%;
+    background: var(--color-surface-muted);
     color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--font-extrabold);
   }
 
-  .is-done .setup-icon {
-    color: var(--color-income);
+  .is-done .setup-marker {
+    border-color: transparent;
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
+  }
+
+  .is-current .setup-marker {
+    border-color: var(--color-brand, var(--color-primary));
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 0 0 4px var(--color-primary-soft);
   }
 
   .setup-text {
     display: grid;
+    justify-items: start;
     gap: 0.125rem;
+    min-width: 0;
+    padding-top: 0.25rem;
   }
 
   .setup-title {
-    font-weight: var(--font-semibold);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: var(--font-bold);
+  }
+
+  .setup-title-icon {
+    flex: none;
+    color: var(--color-primary);
   }
 
   .is-done .setup-title {
     color: var(--color-text-muted);
-    text-decoration: line-through;
+    font-weight: var(--font-semibold);
   }
 
   .setup-note {
@@ -129,23 +293,90 @@ const done = steps.filter((s) => s.done).length;
     font-size: var(--text-sm);
   }
 
-  .setup-state {
-    color: var(--color-text-muted);
+  /* Los hechos ya no necesitan explicación: queda el título. */
+  .is-done .setup-note {
+    display: none;
+  }
+
+  /* El que sigue: sube a la superficie, con su explicación y la acción en píldora. */
+  .is-current .setup-step {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .is-current .setup-step:hover {
+    background: var(--color-surface);
+  }
+
+  .is-current .setup-title {
+    font-size: var(--text-lg);
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.01em;
+  }
+
+  .setup-cta {
+    margin-top: 0.75rem;
+    pointer-events: none;
+  }
+
+  .is-current .setup-step:hover .setup-cta {
+    background: var(--color-brand-hover, var(--color-primary-hover));
+    transform: scale(1.04);
+  }
+
+  .setup-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    background: var(--color-income-soft);
+    color: var(--color-income);
     font-size: var(--text-xs);
     font-weight: var(--font-semibold);
   }
 
-  .is-done .setup-state {
-    color: var(--color-income);
+  .setup-go {
+    margin-top: 0.375rem;
+    color: var(--color-text-muted);
+    transition: transform 150ms;
   }
 
-  .setup-go {
-    color: var(--color-text-muted);
+  .setup-step:hover .setup-go {
+    transform: translateX(2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .setup-go,
+    .setup-cta {
+      transition: none;
+    }
+
+    .setup-step:hover .setup-go,
+    .is-current .setup-step:hover .setup-cta {
+      transform: none;
+    }
   }
 
   @media (max-width: 30rem) {
-    .setup-state {
-      display: none;
+    .setup-step {
+      gap: 0.75rem;
+      padding: 0.625rem;
+    }
+
+    .setup-item:not(:last-child)::after {
+      top: calc(0.625rem + var(--marker));
+      bottom: calc(-0.25rem - 0.625rem);
+      left: calc(0.625rem + var(--marker) / 2 - 1px);
+    }
+
+    .setup-chip {
+      padding: 0.125rem 0.375rem;
+    }
+
+    .setup-cta {
+      justify-self: stretch;
     }
   }
 </style>

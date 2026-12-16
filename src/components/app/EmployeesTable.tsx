@@ -19,6 +19,8 @@ import { ShiftBadge } from "./ShiftBadge";
 import { Avatar } from "./Avatar";
 import { Field, safeAction, useActionForm } from "./products/form";
 import { refreshRegions } from "@/scripts/refresh";
+import { type TimeFormat } from "@/lib/dates";
+import { shiftHours } from "@/lib/format";
 import { confirmDialog, flashToast, toast } from "@/scripts/dialogs";
 
 export interface EmployeeRow {
@@ -28,6 +30,8 @@ export interface EmployeeRow {
   name: string;
   email: string;
   role: string;
+  /** false: mesero. */
+  handlesCash?: boolean;
   branchId: string;
   branch: string;
   shiftIds: string[];
@@ -59,9 +63,13 @@ interface Props {
   branches: BranchOption[];
   shifts: ShiftOption[];
   pageSize?: number;
+  /** En un restaurante se elige si la persona es de caja o mesero. */
+  restaurant?: boolean;
+  /** Cómo ve las horas la persona (Tu cuenta › Formato de hora). */
+  timeFormat?: TimeFormat;
 }
 
-export default function EmployeesTable({ rows, business, branches, shifts, pageSize = 10 }: Props) {
+export default function EmployeesTable({ rows, business, branches, shifts, pageSize = 10, restaurant, timeFormat = "24" }: Props) {
   const pager = usePage(rows, pageSize);
   // Persona y sucursal elegidas en el menú: abre el diálogo para elegir sus turnos.
   const [moving, setMoving] = useState<{ employee: EmployeeRow; branch: BranchOption } | null>(null);
@@ -131,7 +139,10 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
                     </span>
                   </span>
                 </TableCell>
-                <TableCell className="text-muted-foreground">{e.role}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {e.role}
+                  {e.handlesCash === false && <span className="chip chip-info ml-2">Mesas</span>}
+                </TableCell>
                 <TableCell>{e.branch}</TableCell>
                 <TableCell>
                   {e.shifts.length ? (
@@ -202,6 +213,8 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
         <AssignDialog
           key={`${moving.employee.id}-${moving.branch.id}`}
           employee={moving.employee}
+          restaurant={restaurant}
+          timeFormat={timeFormat}
           branch={moving.branch}
           shifts={shifts.filter((s) => s.branchId === moving.branch.id)}
           onClose={() => setMoving(null)}
@@ -212,7 +225,7 @@ export default function EmployeesTable({ rows, business, branches, shifts, pageS
 }
 
 /** Elige los turnos (uno o más) de la persona en la sucursal: la suya, para cambiar solo los turnos, u otra, para pasarla ahí. */
-function AssignDialog({ employee, branch, shifts, onClose }: { employee: EmployeeRow; branch: BranchOption; shifts: ShiftOption[]; onClose: () => void }) {
+function AssignDialog({ employee, branch, shifts, restaurant, timeFormat, onClose }: { employee: EmployeeRow; branch: BranchOption; shifts: ShiftOption[]; restaurant?: boolean; timeFormat: TimeFormat; onClose: () => void }) {
   const save = useActionForm((form) => actions.reassignEmployee(form) as never, onClose, `Cambios de ${employee.name} guardados.`);
   const same = branch.id === employee.branchId;
   // En su sucursal, marca sus turnos; si cambia, los del mismo momento del día (o el primero).
@@ -236,12 +249,26 @@ function AssignDialog({ employee, branch, shifts, onClose }: { employee: Employe
             <Field id="assign-job" label="Puesto" error={save.errors.jobTitle}>
               <input id="assign-job" name="jobTitle" className="input" defaultValue={employee.role} placeholder="Integrante" maxLength={60} />
             </Field>
+            {restaurant && (
+              <fieldset className="grid gap-1">
+                <legend className="mb-1 text-sm font-semibold">¿Qué hace?</legend>
+                {[
+                  { value: "caja", label: "Caja: vende, cobra y cuadra el turno", checked: employee.handlesCash !== false },
+                  { value: "mesero", label: "Mesero: atiende mesas, no ve el dinero", checked: employee.handlesCash === false },
+                ].map((o) => (
+                  <label key={o.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                    <input type="radio" name="role" value={o.value} defaultChecked={o.checked} className="size-5 shrink-0" />
+                    {o.label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <fieldset className="grid gap-1" aria-describedby={save.errors.shiftIds ? "assign-shifts-error" : undefined}>
               <legend className="mb-1 text-sm font-semibold">Turnos</legend>
               {shifts.map((s) => (
                 <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                   <input type="checkbox" name="shiftIds" value={s.id} defaultChecked={checked.has(s.id)} className="size-5 shrink-0" />
-                  {s.name} <span className="text-muted-foreground num">· {s.start}–{s.end}</span>
+                  {s.name} <span className="text-muted-foreground num">· {shiftHours(s, false, timeFormat)}</span>
                 </label>
               ))}
               {save.errors.shiftIds && <p id="assign-shifts-error" className="field-error">{save.errors.shiftIds}</p>}

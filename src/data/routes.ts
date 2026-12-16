@@ -5,15 +5,21 @@ import type { Branch, Business, Notification } from "./types";
 export const businessHref = (b: Business) => `/app/${b.slug}`;
 export const branchHref = (b: Business, br: Branch, section = "") => `/app/${b.slug}/sucursales/${br.slug}${section && `/${section}`}`;
 
-/** Dónde entra cada rol: la dueña al resumen del negocio; la empleada a registrar venta en su sucursal. */
+/** Quien atiende mesas y no maneja dinero (employees.handles_cash = false). */
+export const isWaiter = (m: Membership) => m.role === "empleado" && m.employee?.handlesCash === false;
+
+/** Las secciones de sucursal de un mesero: las demás muestran dinero. */
+export const WAITER_SECTIONS = ["mesas", "equipo"];
+
+/** Dónde entra cada rol: la dueña al resumen del negocio; la empleada a registrar venta en su sucursal; el mesero, a las mesas. */
 export const entryHref = (m: Membership) =>
-  m.role === "dueño" || !m.branches[0] ? businessHref(m.business) : branchHref(m.business, m.branches[0], "registrar-venta");
+  m.role === "dueño" || !m.branches[0] ? businessHref(m.business) : branchHref(m.business, m.branches[0], isWaiter(m) ? "mesas" : "registrar-venta");
 
 /** Secciones de sucursal que ve cada rol ("" es el resumen de la sucursal). */
 export const branchSections = (role: Role) =>
   role === "dueño"
-    ? ["", "registrar-venta", "ventas", "gastos", "inventario", "turnos", "reportes", "pedidos", "por-pagar"]
-    : ["registrar-venta", "ventas", "gastos", "inventario", "turnos", "equipo", "pedidos", "por-pagar"];
+    ? ["", "registrar-venta", "mesas", "ventas", "gastos", "inventario", "turnos", "reportes", "pedidos", "por-pagar"]
+    : ["registrar-venta", "mesas", "ventas", "gastos", "inventario", "turnos", "equipo", "pedidos", "por-pagar"];
 
 /** Color de una sucursal: el mismo que en «Sucursales» (por su orden en el negocio). */
 export const branchColor = (m: Membership, branchId: string) => colorAt(Math.max(0, m.branches.findIndex((b) => b.id === branchId)));
@@ -59,6 +65,12 @@ export function notificationHref(n: Notification, memberships: Membership[]): st
       return inBranch("gastos");
     case "sale_voided":
       return inBranch("ventas");
+    case "dish_ready":
+    case "void_request":
+      // La cuenta de la mesa; si ya se cobró, su página lo dice.
+      return inBranch(n.data.order_id ? `mesas/${n.data.order_id}` : "mesas");
+    case "table_call":
+      return inBranch("mesas");
     case "category_request":
     case "category_answer":
     case "fixed_change_request":

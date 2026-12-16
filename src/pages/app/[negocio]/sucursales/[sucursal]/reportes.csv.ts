@@ -1,4 +1,4 @@
-// Exportar las ventas y gastos de la sucursal en un rango de días, para abrir en Excel. Plan Negocio o superior.
+// Exportar las ventas y gastos de la sucursal en un rango de días, para abrir en Excel. Plan Caja o superior.
 import type { APIRoute } from "astro";
 import { planLimits } from "@/data/plans";
 import { membership, movements } from "@/data/queries";
@@ -10,7 +10,7 @@ export const GET: APIRoute = async ({ locals, params, url }) => {
   const m = membership(locals, params.negocio!);
   const branch = m?.branches.find((b) => b.slug === params.sucursal);
   if (!m || !branch || m.role !== "dueño") return new Response("No encontrado", { status: 404 });
-  if (!planLimits[m.business.plan].reports) return new Response("Exportar es del plan Negocio.", { status: 403 });
+  if (!planLimits[m.business.plan].reports) return new Response("Exportar es del plan Caja.", { status: 403 });
 
   const { from, to } = parseRange(url.searchParams, today(), 366);
   const [moves, shifts] = await Promise.all([

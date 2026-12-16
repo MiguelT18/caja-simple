@@ -6,6 +6,7 @@ import type { Tables } from "@/lib/database.types";
 import type { Supabase } from "@/lib/supabase";
 import { EMPLOYEE_COLUMNS, fail, toBranch, toBusiness, toEmployee, toPerson, toShift } from "./mappers";
 import type { Branch, Business, Employee, Notification, Person, Shift } from "./types";
+import { asPlan } from "./plans";
 
 export type Role = "dueño" | "empleado";
 
@@ -82,7 +83,7 @@ export async function loadSession(sb: Supabase, userId: string): Promise<Session
     return {
       business: {
         ...toBusiness(b),
-        plan: expired ? "Gratis" : b.plan,
+        plan: expired ? "Gratis" : asPlan(b.plan),
         planUntil: expired ? undefined : (b.plan_until ?? undefined),
         trial: (!expired && b.trial) || undefined,
       },
@@ -103,14 +104,14 @@ export async function loadSession(sb: Supabase, userId: string): Promise<Session
 
 /** Columnas de un aviso y el estado de lo que responde (para saber si sigue pendiente). La usan la campana y la Bandeja. */
 export const NOTIFICATION_SELECT =
-  "*, employee:employees(status), reopen:reopen_requests(status), join:join_requests(status), stock:stock_requests(status), extra:extra_shift_requests(status), delivery:stock_deliveries(status)";
+  "*, employee:employees(status), reopen:reopen_requests(status), join:join_requests(status), stock:stock_requests(status), extra:extra_shift_requests(status, expires_at), delivery:stock_deliveries(status)";
 
 type NotificationRow = Tables<"notifications"> & {
   employee: { status: string } | null;
   reopen: { status: string } | null;
   join: { status: string } | null;
   stock: { status: string } | null;
-  extra: { status: string } | null;
+  extra: { status: string; expires_at: string } | null;
   delivery: { status: string } | null;
 };
 
@@ -133,11 +134,16 @@ export function toNotifications(rows: NotificationRow[], memberships: Membership
         data: n.data,
         employeeId: n.employee_id ?? undefined,
         requestId: n.reopen_request_id ?? n.extra_request_id ?? n.join_request_id ?? n.stock_request_id ?? n.stock_delivery_id ?? undefined,
+        // Horas extra: vence sin respuesta en expires_at (como private.notification_pending), aunque el cron no lo marcó aún.
+        ...(n.extra && {
+          expiresAt: n.extra.expires_at,
+          expired: n.extra.status === "vencida" || (n.extra.status === "pendiente" && Date.parse(n.extra.expires_at) <= Date.now()),
+        }),
         pending:
           n.kind === "reopen_request" || n.kind === "reopen_sent"
             ? n.reopen?.status === "pendiente"
             : n.kind === "extra_shift_request"
-              ? n.extra?.status === "pendiente"
+              ? n.extra?.status === "pendiente" && Date.parse(n.extra.expires_at) > Date.now()
               : n.kind === "join_request"
                 ? n.join?.status === "pendiente"
                 : n.kind === "stock_request"
@@ -155,6 +161,8 @@ const session = (locals: Locals) => {
 };
 
 export const currentUser = (locals: Locals) => session(locals).user;
+/** Cómo ve las horas la persona con sesión (24 sin sesión): para shiftHours, formatTime y TimeInput. */
+export const timeFormatOf = (locals: Locals) => locals.session?.user.timeFormat ?? "24";
 export const myBusinesses = (locals: Locals) => session(locals).memberships;
 export const myAffiliate = (locals: Locals) => session(locals).affiliate;
 export const inbox = (locals: Locals) => ({ notifications: session(locals).notifications, unread: session(locals).unread });

@@ -1,6 +1,6 @@
 // Service worker de Caja Simple: avisos push (ver supabase/functions/send-push), página sin conexión
 // y una copia de cada página de /app ya vista para abrirla sin red (la cola de ventas vive en src/scripts/sale-queue.ts).
-const SHELL = "shell-v3"; // offline.html (con todo adentro: sin red no carga otro archivo) y los archivos con hash de /_astro (no cambian nunca)
+const SHELL = "shell-v4"; // offline.html (con todo adentro: sin red no carga otro archivo) y los archivos con hash de /_astro (no cambian nunca)
 // shortcut: los /_astro de builds viejos se acumulan hasta cambiar SHELL; poda por fecha si la caché crece.
 const PAGES = "pages-v3"; // la última copia de cada página de /app ya vista: se borra al entrar o salir de una cuenta
 const MAX_PAGES = 60; // shortcut: poda por orden de llegada, no por uso; cambia a LRU si la gente nota copias que faltan.

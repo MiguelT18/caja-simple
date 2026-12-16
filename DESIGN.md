@@ -4,11 +4,11 @@ Tono cálido y cercano, con modo claro y oscuro. Los valores base viven en `src/
 
 ## Reglas
 
-- **El acento es escaso.** `--color-primary` (ámbar) se reserva para la acción principal, el ítem activo, la señal «En curso» y el logo.
-- **Color del negocio:** dentro de un negocio el acento es su color, uno de los 10 de `src/data/brand.ts` (ámbar por defecto; rojo, fucsia, violeta, azul, celeste, turquesa, verde, lima y grafito, el neutro). Los tonos van repartidos por la rueda (OKLCH, cada ~35°) para que no se confundan, con la saturación más alta que deja el contraste AA. `Layout.astro` pone `brandStyle()` en el `<body>`: una escala del mismo color. El acento fuerte (`--color-primary`, `-hover`, `--color-focus`) va en botones primarios, íconos activos, foco, píldoras y conmutadores elegidos (en vez del negro invertido) y `accent-color`; el suave (`-soft`) en el fondo del ítem activo del menú y el ícono de la barra del turno; y los neutros teñidos (`tinted` en `brand.ts`: suelo, `--color-surface-muted`, `-hover`, bordes y barra de desplazamiento, con un 5–12 % del color: el contenido manda, el color acompaña) en tarjetas, inputs y controles. El panel (`--color-surface`, sidebar y contenido) es una variante del color: apenas teñida (3 % sobre blanco en claro, 6 % sobre `#161311` en oscuro). Los encabezados y la portada de la sucursal en Resumen usan el color del negocio; no lo toman los colores con significado (ingresos, gastos, avisos, turnos, categorías) ni las miniaturas de sucursal; fuera de un negocio queda el ámbar. No hay selector libre: cada color cumple AA en los dos temas (texto del botón sobre él y él como texto sobre las superficies; lo prueba `brand.test.ts`). El logo de Caja Simple usa `--color-logo` y siempre es ámbar. Se elige con `BrandColorField.astro` (muestras redondas con el nombre escrito; la elegida con anillo, check y nombre en negrita; vista previa en vivo) al crear el negocio y en Configuración; con un logo recién elegido sugiere el más parecido («Tu logo es azul. Usar este color», `src/lib/logo-color.ts`), sin cambiarlo solo. Lo que guía la vista son los colores con significado.
+- **El acento es escaso.** `--color-primary` (índigo, el color de Caja Simple) se reserva para la acción principal, el ítem activo, la señal «En curso» y el logo.
+- **Color del negocio:** dentro de un negocio manda su color, uno de los 10 de `src/data/brand.ts` (ámbar por defecto; rojo, fucsia, violeta, azul, celeste, turquesa, verde, lima y grafito, el neutro), con los tonos repartidos por la rueda (OKLCH, cada ~35°). Cada uno tiene dos papeles: **relleno** (`--color-brand`, con `--color-on-brand` encima y `-hover`): botones primarios, `.play-btn`, píldoras elegidas, degradado de encabezados y el sello o la inicial del negocio; y **tono legible** (`--color-primary`, `--color-focus`): texto, íconos activos, bordes, anillos, casillas y conmutadores. Ámbar, celeste, turquesa y lima se rellenan brillantes con texto oscuro (oscurecidos para aguantar blanco se ven café o apagados); el resto, con su tono y texto blanco; en oscuro, todos con texto oscuro. Nunca texto sobre el panel en `--color-brand`. Fuera de `/app` `--color-brand` no existe: se escribe `var(--color-brand, var(--color-primary))`. `brandStyle()` (en el `<body>`, `Layout.astro`) suma el fondo suave (`--color-primary-soft`) y los **neutros con el tono del color** (suelo, panel, superficies, bordes y barra de desplazamiento), generados en OKLCH con la misma claridad para todos, así el contraste no cambia. En el menú, el selector de negocio lleva su logo (o inicial), fondo suave y franja del relleno. No toman el color los significados (ingresos, gastos, avisos, turnos, categorías) ni las miniaturas de sucursal. No hay selector libre: cada color cumple AA en los dos temas (lo prueba `brand.test.ts`). El logo de Caja Simple usa `--color-logo` y siempre es índigo; fuera de un negocio (landing, acceso, «Tus negocios», «Tu cuenta») el acento es el índigo. Violeta va a ~322° para no confundirse con el índigo (~277°) ni con el turno noche (~297°). Se elige con `BrandColorField.astro` al crear el negocio y en Configuración: muestras con el nombre escrito, vista previa en vivo (en Configuración, en toda la página; al crear el negocio, solo en las vistas previas: la página sigue en índigo) y en una miniatura con conmutador claro/oscuro (`BrandPreview.astro`), «Volver al color guardado» y, con un logo recién elegido, la sugerencia «De tu logo: azul. Usar este color» (`src/lib/logo-color.ts`), sin cambiarlo solo. Lo que guía la vista son los colores con significado.
 - **Nada se comunica solo con color.** Los montos llevan signo (`+` / `−`), las alertas llevan ícono y los turnos su nombre escrito.
 - **Montos:** ingreso → `--color-income` con `+`; gasto → `--color-expense` con `−`; saldo → `--color-text`, y en `--color-expense` solo si es negativo. Siempre con la clase `.num` (cifras tabulares). La diferencia de un cierre se escribe «Sobran Bs 5,00» o «Faltan Bs 5,00» (`differenceLabel()` en `format.ts`), nunca con signo.
-- **Advertencias** (stock bajo, caja descuadrada) → `--color-warning` sobre `--color-warning-soft` y con ícono, para no confundirlas con el ámbar de marca.
+- **Advertencias** (stock bajo, caja descuadrada) → `--color-warning` sobre `--color-warning-soft` y con ícono, para no confundirlas con el ámbar de los negocios.
 - **Chips** (turnos, estados): texto con el color fuerte sobre el `-soft` correspondiente, en `--text-xs` + `--font-semibold`.
 - **Contraste:** todo el texto cumple WCAG AA en los dos temas. `--color-text-subtle` solo se usa en placeholders y datos poco importantes.
 - **Tema:** sigue `prefers-color-scheme`. `data-theme="light" | "dark"` en `<html>` lo fuerza. El botón es `src/components/ThemeToggle.astro` (luna/sol, `aria-pressed`, guarda la elección); va en el Sidebar de la app, primero en la barra de la landing y, en el acceso, fijo arriba a la derecha (en móvil, junto al título bajo la franja de la pizarra).
@@ -17,28 +17,32 @@ Tono cálido y cercano, con modo claro y oscuro. Los valores base viven en `src/
 
 ### Neutros (base)
 
+Neutros fríos (gris con un toque azul), para que el índigo y los colores con significado resalten.
+
 | Token | Claro | Oscuro | Uso |
 |---|---|---|---|
-| `--color-bg` | `#FAF8F5` | `#171310` | Fondo de la página |
-| `--color-surface` | `#FFFFFF` | `#211C18` | Tarjetas, sidebar, modales |
-| `--color-surface-muted` | `#F3EFE9` | `#2B2520` | Hover, superficies secundarias |
-| `--color-border` | `#E7E1D8` | `#3A322B` | Bordes y divisores |
-| `--color-border-strong` | `#D3CABD` | `#4D433A` | Bordes de inputs |
-| `--color-text` | `#1F1A17` | `#F3EEE8` | Texto principal |
-| `--color-text-muted` | `#6B625A` | `#B3A89C` | Texto secundario, etiquetas |
-| `--color-text-subtle` | `#8F857B` | `#8A7F74` | Placeholders |
+| `--color-bg` | `#F8F9FB` | `#0E1014` | Fondo de la página |
+| `--color-surface` | `#FFFFFF` | `#16191E` | Tarjetas, sidebar, modales |
+| `--color-surface-muted` | `#F1F3F6` | `#1F2329` | Hover, superficies secundarias |
+| `--color-border` | `#E3E6EB` | `#2B3038` | Bordes y divisores |
+| `--color-border-strong` | `#CBD0D8` | `#3D434D` | Bordes de controles decorativos |
+| `--color-input-border` | `#858C97` | `#717883` | Bordes de inputs (≥3:1) |
+| `--color-text` | `#14161A` | `#EEF0F3` | Texto principal |
+| `--color-text-muted` | `#5A616C` | `#A3AAB5` | Texto secundario, etiquetas |
+| `--color-text-subtle` | `#6B727D` | `#8F96A1` | Placeholders |
 
 ### Marca
 
-**Logo:** una caja abierta y un check que entra en ella, por «la caja cuadra». Va en trazo redondeado de 3/32 sobre un cuadrado ámbar de radio 8/32, y se lee desde 16 px. En la página es `Logo.astro`: el cuadrado es `currentColor` (el ámbar de cada tema) y el trazo es `--color-surface`. Los archivos están en `public/brand/`: `logo.svg`, `logo-512.png`, `logo-wordmark.svg` y `.png` (con «Caja Simple» en Plus Jakarta Sans 800 a trazos). Además están `public/favicon.svg` (con el ámbar oscuro en tema oscuro), `favicon.ico`, `public/icons/` (PWA, con el maskable en la zona segura) y `public/og.png`, la vista previa al compartir de 1200×630.
+**Logo:** una caja abierta y un check que entra en ella, por «la caja cuadra». Va en trazo redondeado de 3/32 sobre un cuadrado índigo de radio 8/32, y se lee desde 16 px. En la página es `Logo.astro`: el cuadrado es `currentColor` (`--color-logo`, el índigo de cada tema) y el trazo es `--color-surface`. Los archivos están en `public/brand/`: `logo.svg`, `logo-512.png`, `logo-wordmark.svg` y `.png` (con «Caja Simple» en Plus Jakarta Sans 800 a trazos). Además están `public/favicon.svg` (con el índigo claro en tema oscuro), `favicon.ico`, `public/icons/` (PWA, con el maskable en la zona segura) y `public/og.png`, la vista previa al compartir de 1200×630. Todos salen de `scripts/brand/generate.mjs` (`CHROME_PATH=<Edge o Chrome> node scripts/brand/generate.mjs`; sin `CHROME_PATH` no rehace `og.png`).
 
 | Token | Claro | Oscuro | Uso |
 |---|---|---|---|
-| `--color-primary` | `#B45309` | `#F0A04B` | Botón principal, ítem activo, logo |
-| `--color-primary-hover` | `#92400E` | `#F5B871` | Hover del botón principal |
-| `--color-primary-soft` | `#FDF1E3` | `#3A2A18` | Fondo del ítem activo |
-| `--color-on-primary` | `#FFFFFF` | `#1F1A17` | Texto sobre primario |
-| `--color-focus` | `#D97706` | `#F0A04B` | Anillo de foco (2px) |
+| `--color-primary` | `#4338CA` | `#A5B4FC` | Botón principal, ítem activo |
+| `--color-primary-hover` | `#3730A3` | `#C7D2FE` | Hover del botón principal |
+| `--color-primary-soft` | `#EEF0FF` | `#1E2140` | Fondo del ítem activo |
+| `--color-on-primary` | `#FFFFFF` | `#14161A` | Texto sobre primario |
+| `--color-focus` | `#4338CA` | `#A5B4FC` | Anillo de foco (2px) |
+| `--color-logo` | `#4338CA` | `#A5B4FC` | El logo, también dentro de un negocio |
 
 ### Con significado (texto / fondo `-soft`)
 
@@ -55,11 +59,15 @@ Tono cálido y cercano, con modo claro y oscuro. Los valores base viven en `src/
 |---|---|---|---|
 | Mañana | `--color-shift-morning` | `#1F6F99` / `#E4F2FA` | `#7CC4EA` / `#152A36` |
 | Tarde | `--color-shift-afternoon` | `#C2410C` / `#FFEDE3` | `#FB9A6A` / `#3A2216` |
-| Noche | `--color-shift-night` | `#4C3FB0` / `#ECEAFB` | `#A99DF5` / `#231F3D` |
+| Noche | `--color-shift-night` | `#6A36B5` / `#F0EBFE` | `#C3AAFE` / `#221A32` |
 
 ### Sucursales
 
-`--color-branch-1` … `--color-branch-6`, asignados en orden, para gráficos, leyendas y avatares: ámbar, azul, verde, violeta, turquesa, naranja (más claros en modo oscuro). A partir de la séptima sucursal se repite la paleta y se agrega una etiqueta o un patrón.
+`--color-branch-1` … `--color-branch-6`, asignados en orden, para gráficos, leyendas y avatares: índigo, ámbar, verde, violeta, turquesa, naranja (más claros en modo oscuro). A partir de la séptima sucursal se repite la paleta y se agrega una etiqueta o un patrón.
+
+### Planes
+
+Cada plan tiene su color en `PlanCard` (franja, ícono, nombre y checks), con su `-soft` y `--color-on-plan` encima: **Libreta** azul (`--color-plan-libreta` `#1D5F8F` / `#86BDE8`), **Caja** el índigo de la marca (`--color-plan-caja` `#4338CA` / `#A5B4FC`) y **Caja Fuerte** grafito, la bóveda (`--color-plan-fuerte` `#3F4752` / `#B4BCC7`). Caja lleva «Más elegido» escrito: el color solo refuerza.
 
 ### Mundo de `/app/*`
 
@@ -67,15 +75,15 @@ Tono cálido y cercano, con modo claro y oscuro. Los valores base viven en `src/
 
 | Token | Claro | Oscuro | Uso |
 |---|---|---|---|
-| `--color-bg` | `#E7E3DD` | `#0B0908` | Suelo detrás de los paneles y de la barra del turno |
-| `--color-surface` | `#FFFFFF` | `#161311` | Paneles (navegación y contenido), popovers |
-| `--color-surface-muted` | `#F3F0EB` | `#221E1B` | Superficie elevada: tarjetas, inputs, ítem activo |
-| `--color-surface-hover` | `#E9E5DF` | `#2C2723` | Hover de filas y tarjetas, sucursal actual, arte sin tono |
-| `--color-border` | `#E4DFD8` | `#2A2522` | Línea bajo el encabezado de tabla, divisores de cifras |
-| `--color-border-strong` | `#8A8077` | `#7D736A` | Bordes de inputs y botón secundario (≥3:1 sobre panel y elevada) |
-| `--color-text` / `-muted` / `-subtle` | `#1A1613` / `#5C544C` / `#6F665E` | `#F5F1EC` / `#B3A99E` / `#8F857B` | Texto (≥4.5:1 sobre panel y elevada) |
+| `--color-bg` | `#E4E7EB` | `#08090B` | Suelo detrás de los paneles y de la barra del turno |
+| `--color-surface` | `#FFFFFF` | `#131519` | Paneles (navegación y contenido), popovers |
+| `--color-surface-muted` | `#F1F3F5` | `#1D2025` | Superficie elevada: tarjetas, inputs, ítem activo |
+| `--color-surface-hover` | `#E7EAEE` | `#272B31` | Hover de filas y tarjetas, sucursal actual, arte sin tono |
+| `--color-border` | `#E1E4E9` | `#262A30` | Línea bajo el encabezado de tabla, divisores de cifras |
+| `--color-border-strong` | `#7D848F` | `#737A85` | Bordes de inputs y botón secundario (≥3:1 sobre panel y elevada) |
+| `--color-text` / `-muted` / `-subtle` | `#14161A` / `#545B66` / `#5F6670` | `#F1F3F5` / `#A9B0BA` / `#8F96A1` | Texto (≥4.5:1 sobre panel y elevada) |
 
-Marca, significado, turnos y sucursales no cambian. En la app el ámbar va en el botón redondo de acción (`.play-btn`), el ícono del ítem activo, el nombre de la sucursal actual, el punto de «En curso» y el anillo del turno abierto.
+Marca, significado, turnos y sucursales no cambian. Fuera de un negocio el acento es el índigo; dentro, el color del negocio (`brandStyle()`, ámbar por defecto), que va en el botón redondo de acción (`.play-btn`), el ícono del ítem activo, el nombre de la sucursal actual, el punto de «En curso» y el anillo del turno abierto.
 
 ## Tipografía
 
@@ -122,10 +130,17 @@ El mundo de la app es el de un reproductor de música con la marca de Caja Simpl
 - **Shell** (`Layout.astro`): `<body>` es una grilla de `18.5rem | 1fr` a toda la altura (`100dvh`) sobre `--color-bg`, con `0.5rem` de separación y de margen. A la izquierda la navegación; a la derecha `<main>`, un panel `--color-surface` con `--radius-panel` (8px) y su propio scroll. En una sucursal se suma abajo, a todo el ancho, la barra del turno.
 - **Sin bordes ni sombras en los paneles:** se separan por el tono del suelo. Las sombras quedan para lo que flota: popovers, modales, la barra del turno en móvil y el arte de tarjetas y portadas.
 - **Móvil (≤768px):** desaparece el suelo; todo queda sobre `--color-surface`, la navegación pasa a barra superior fija y la barra del turno a mini-reproductor fijo abajo.
+- **Ancho de las páginas:** en pantallas grandes el contenido no se estira. Dentro de `<main>` va la columna `.page` (`data-page`), centrada y con un ancho máximo según la ruta: `pageWidth()` de `src/lib/page-width.ts` (la usan `Layout.astro` y el esqueleto de navegación; `Layout` acepta `width` para un caso especial).
+  - `narrow` (68rem): formularios y listas cortas (Tu cuenta, Configuración, Ayuda, Novedades, Equipo, Hoy, Pedidos, Cobro, Mesas › Configurar).
+  - `default` (84rem): resúmenes y datos (resúmenes, Ventas, Gastos, Reportes, Turnos, Por pagar, Equipo del negocio, Planes, el editor de producto, la cuenta de una mesa).
+  - `wide` (104rem): galerías de tarjetas (Tus negocios, Buscar, Catálogo, Inventario, Sucursales, Promociones).
+  - `full` (sin tope): superficies de trabajo que ganan con el ancho (Vender y el salón de Mesas); lo que adentro se estiraría va en columnas (`auto-fill`).
+  - Lo que llega de borde a borde del panel (el degradado de `PageHeader`, el esqueleto, barras sticky) usa `var(--bleed)`, nunca `--main-pad`: es el margen de `main` más el aire a cada lado de la columna, y como padding alinea el texto con ella. En móvil vale lo mismo que `--main-pad`.
+  - Una página nueva se agrega a `pageWidth()` (y a su test). Los párrafos de ayuda largos llevan `max-width: 65ch`.
 
 ## Navegación
 
-- **Dos paneles apilados** (`Sidebar.astro`), los dos `--color-surface` con `--radius-panel`: arriba la marca (logo ámbar, «Caja Simple» en 800 y el lema), la campana y el tema; abajo la biblioteca, que crece y hace scroll sola (la barra de scroll aparece al pasar el mouse) y termina en la tarjeta de usuario.
+- **Dos paneles apilados** (`Sidebar.astro`), los dos `--color-surface` con `--radius-panel`: arriba la marca (logo índigo, «Caja Simple» en 800 y el lema), la campana y el tema; abajo la biblioteca, que crece y hace scroll sola (la barra de scroll aparece al pasar el mouse) y termina en la tarjeta de usuario.
 - **Biblioteca:** selector de negocio (`ContextSwitcher.astro`, son enlaces: muestra el rol en cada negocio con texto neutro, «Tu negocio» o «Trabajas aquí», y termina en «Tus negocios»), luego las secciones y al final «Sucursales». No hay selector de sucursal. En la sección de la sucursal, «Vender» va primero (lleva a «Registrar venta», que también está en la barra del turno), luego Resumen (solo dueño), Ventas, Gastos, Inventario y Turnos.
 - **«Sucursales» una sola vez:** la sección del negocio no repite el enlace; el título de la biblioteca lleva a la derecha «Ver todas» (`.library-all`, solo para el dueño), que es el enlace a la página de sucursales y toma `aria-current` en ella.
 - **Secciones:** el título es el nombre de la sucursal o del negocio, en `--text-sm`, 800 y `--color-text`, sin mayúsculas. Los enlaces (`--text-sm`, 600, `--color-text-muted`; `--color-text` al pasar) se definen en `src/data/navigation.ts`.
@@ -140,7 +155,7 @@ El mundo de la app es el de un reproductor de música con la marca de Caja Simpl
 
 `PageHeader.astro` abre cada página de `/app` con el color de su entidad.
 
-- **Degradado:** de arriba abajo, `--tint` al 30% → 10% (al 65%) → `--color-surface`, mezclado en `oklab`, de borde a borde del panel (anula el padding de `<main>` con `--main-pad`). `tint` es, por defecto, el color del negocio (`--color-primary`), también en las páginas de sucursal: el color de la sucursal queda para su miniatura y su arte. Con foto de fondo, encima va `--tint` al 35% arriba y la superficie con un 6% del tinte en el medio.
+- **Degradado:** de arriba abajo, `--tint` al 40% → 14% (al 65%) → `--color-surface`, mezclado en `oklab`, de borde a borde del panel (anula el padding de `<main>` con `--main-pad`). `tint` es, por defecto, el relleno del color del negocio (`--color-brand`), también en las páginas de sucursal: el color de la sucursal queda para su miniatura y su arte. Con foto de fondo, encima va `--tint` al 35% arriba y la superficie con un 6% del tinte en el medio.
 - **Fecha:** `eyebrow` (línea en `--text-sm` 600 sobre el h1) con `longDate()` de `src/lib/dates.ts`, «Martes 3 de noviembre», en toda página que muestra cifras de «hoy»: resúmenes, Vender, Ventas, Gastos y Turnos.
 - **Título:** h1 en `--text-display`, 800, `-0.035em`, `text-wrap: balance`. Con `compact` (solo «Registrar venta») baja a `--text-3xl` y el degradado se acorta, para ver los productos en el primer pantallazo del celular.
 - **Acción principal:** la del encabezado va en `.btn-primary` (Registrar gasto, Invitar empleado, Agregar sucursal…); el resto, en secundario.
@@ -193,6 +208,7 @@ El mundo de la app es el de un reproductor de música con la marca de Caja Simpl
   - **Tarjetas:** arte cuadrado de 3rem por plan, con más color cuanto más abarca (Gratis neutro, Negocio `--color-primary-soft`, Sucursales `--color-primary`). El precio va en Bs como cifra KPI (`PlanPrice lead="bs"`, US$ de nota). Se ven 4 viñetas y el resto en «Ver N más». La tarjeta que corresponde a los locales de la calculadora lleva el anillo ámbar de 2px y el chip «Lo que pagas»; «Elegir» pone sus locales en el stepper. El plan actual va con el chip «Tu plan».
   - **«Pagar tu plan»:** h2 en `--text-2xl` 800 y debajo el negocio que se paga (`ContextSwitcher` si tiene otros negocios propios); beneficios como `chip-income` con una línea; el período (`PeriodSwitch note={false}`) y la calculadora (`lead="bs"`: el total en Bs en `--text-4xl` 800); el cobro pendiente con anillo ámbar y su monto en 800; abajo, los tres pasos numerados y «Generar QR de pago» (a todo el ancho en el celular).
   - **Movimiento:** el cambio de período funde los precios (View Transitions), el total hace `tick` en Bs y US$, el cobro pendiente entra subiendo y las flechas de los plegables giran. Con movimiento reducido, nada se mueve.
+- **Vista bloqueada** (`LockedPreview.astro`; en diálogos, `PaidPreview.tsx`): lo que es de un plan pago se ve, no solo se anuncia. Arriba, siempre legible, el candado, «Disponible en el plan X», qué aporta y el botón al plan, con el color del plan que lo incluye. Debajo, la misma interfaz con datos inventados (`src/data/plan-preview.ts`, nunca del negocio) y el rótulo «Ejemplo», apagada, desvanecida abajo y con `inert`.
 - **Selector con menú** (`SelectMenu.astro` en páginas, `SelectMenu.tsx` en islas; misma pieza): cuando un `<select>` se queda corto (opciones con foto o datos, listas largas). Botón con aspecto de campo y lista pegada con buscador; la opción activa lleva fondo y barra ámbar a la izquierda. Cada opción y lo elegido se ven igual: foto o punto de color, nombre y una línea atenuada con lo que sirve para decidir (categoría, precio, stock escrito, sucursales). Lo usan Inventario (producto), el editor de producto (categoría) y el combo («Qué incluye»).
 - **Catálogo** (`ProductCatalog.tsx`): arriba el buscador y, a su lado, el grupo para crear: «Agregar producto» (primario) y luego «Armar combo» e «Importar» (secundarios, con candado si son del plan Negocio); en el celular el primario ocupa la fila y los otros dos comparten la de abajo. Debajo, las píldoras de filtro y, al final de esa fila y siempre a la vista, «Editar categorías» en botón fantasma, junto a lo que administra.
 - **Promociones** (`PromotionsManager.tsx`): arriba el resumen («N promociones · M valen hoy») y «Nueva promoción», el único botón primario. Dos secciones, «Activas» y «Desactivadas» (en pausa o vencidas), con h2 en `--text-2xl` 800 y el número. Cada tarjeta lleva el descuento como arte cuadrado de 4.5rem («−20%», «3x2», «Bs 8,00» en 800 sobre `--color-income-soft`, al 45 % si está desactivada), el nombre, el estado en chip con ícono y, en filas con ícono, cuándo vale, los productos y las sucursales. Las acciones van por peso: el interruptor «Activa / En pausa», «Editar» en secundario y «Borrar» en el menú «…». Una vencida cambia el interruptor por «Cambia las fechas para volver a usarla».
@@ -217,18 +233,20 @@ El mundo de la app es el de un reproductor de música con la marca de Caja Simpl
 
 ## Landing (`/`)
 
-Sigue el mundo de la app sin cargar `app-surface.css`: `site.css` define con scope `.landing` los botones en píldora (700, el primario a `scale(1.04)` al pasar el mouse), `--font-extrabold` para el h1 y las cifras, y las piezas de ejemplo compartidas (`.demo`, `.demo-head`, `.sample`, `.chip-*`, `.live-dot`).
+Sigue el mundo de la app sin cargar `app-surface.css`: `site.css` define con scope `.landing` los botones en píldora (700, el primario a `scale(1.04)` al pasar el mouse), el encabezado fijo translúcido (con desenfoque donde se puede), `.eyebrow` (rótulo corto sobre cada h2, en el acento y con una raya: ancla cada bloque), `.plan-tag` (el plan de una función, o «Próximamente» con borde punteado) y las piezas de ejemplo compartidas (`.demo`, `.demo-head`, `.sample`, `.chip-*`, `.live-dot`). Más aire entre bloques (`--section-gap`); el índigo va en el botón principal, «En curso», los enlaces, los eyebrows y el cierre; los íconos van neutros.
+- **Jerarquía:** tres niveles bien separados. h1 del hero en 800 hasta 4.5rem; h2 de cada bloque en 800 hasta 3.5rem; h3 de adentro en 800 entre `--text-3xl` y `--text-4xl`; los títulos de cada función, en 700 al tamaño del texto. Cada bloque tiene **una pieza principal que flota** (`--shadow-float`, sin borde: la cuenta del hero, el ejemplo del rubro, el turno encendido, la lista de sucursales); las demás llevan solo borde. El ritmo sale de alternar fondos de lado a lado (`--color-bg` / `--color-surface-muted`), y el hero lleva un halo del acento que comparte la celda de la tarjeta y se apaga antes de su borde (`closest-side`), así nunca se ve cortado.
 
-- **Piezas de ejemplo:** superficie sin borde con `--shadow-md`, la forma de la app (arte del turno, cuenta del mostrador, filas de biblioteca con arte cuadrado, arte tipo álbum con monograma) y siempre el rótulo «Ejemplo».
-- **Recorrido:** hero con la cuenta del turno abierto → «Un día en el local» (cielo y turnos, intacto) → sucursales con el aviso push (`BranchesGlance`) → una cuenta, dos papeles → detalles prácticos como filas de estante (`Practical`) → puente a `/planes` sin cifras → preguntas frecuentes con `<details>` nativo (`Faq`) → cierre.
-- **Cierre:** la noche del día: panel con el tinte del turno noche y una luna; el ámbar queda solo en el botón. El texto va en `--color-text` sobre el tinte.
-- **Movimiento:** el aviso push entra una vez al verse (`landing.ts`, con desenfoque y subida); sin JS o con movimiento reducido ya está a la vista.
+- **Contenido:** solo lo que la app ya hace. Las listas viven en `src/data/landing.ts` (rubros y funciones, con su plan) y `src/data/faq.ts` (preguntas, que también arman el JSON-LD `FAQPage`); los precios salen de `src/data/plans.ts`.
+- **Piezas de ejemplo:** superficie con borde fino (sin sombra; la sombra queda para lo que flota, como el aviso push), la forma de la app (arte del turno, cuenta del mostrador, filas de biblioteca, mesas, menú en miniatura) y siempre el rótulo «Ejemplo».
+- **Recorrido** (un componente por bloque en `src/components/landing/`, cada uno con su h2): `Hero` (la oferta, tres datos y la cuenta del turno abierto) → `ByKind` (control segmentado por rubro: tienda, ropa americana, restaurante; sin JS, los tres paneles apilados) → `DayFlow` («Un día en el local»: tres turnos con piezas que se operan solas) → `Features` (funciones agrupadas en filas: vender y cobrar, controlar la caja, crecer; no una grilla de tarjetas iguales) → `BranchesGlance` (sucursales con el aviso push y lo que cambia con tu equipo) → `YourBrand` (tres menús en miniatura con `brandStyle()` real) → `PlansPreview` (las `PlanCard` de `/planes`, en mensual) → `Faq` (`<details>` nativo) → `Closing`.
+- **Cierre:** panel del acento de lado a lado del contenido, con `--color-on-primary` encima y los botones invertidos.
+- **Movimiento:** «Un día en el local» sigue al scroll en los dos sentidos (`landing.ts`): cada turno se enciende cuando la línea de lectura (60% de la pantalla) pasa su punto, la línea del día se rellena con el scroll (`--fill`) y la pieza de cada turno avanza encendida y se rebobina al apagarse (`demo-play.ts`); al subir, todo se deshace al revés. El turno actual (el último encendido, `is-current`) brilla como neón en su color: borde y halo en una capa `::after` que entra con un fundido y respira solo con opacidad; el punto del turno también brilla. El aviso push entra una vez al verse; los montos del hero cuentan desde 0. Sin JS o con movimiento reducido, todo ya está a la vista en su estado final.
 
 ## Páginas de acceso: «Pizarra del día»
 
 `/auth/*` tiene su propio mundo, la pizarra de tiza del mostrador. El resto de la app no lo usa. Vive en `src/styles/auth.css`, que solo se activa con `<body class="auth-surface">` (lo pone `AuthLayout.astro`) y redefine los tokens de la app, así `.btn`, `.input`, `.field-*` y `.notice` se adaptan sin duplicar reglas.
 
-- **Composición:** en escritorio, una pizarra fija a la izquierda (`minmax(22rem, 37.5rem)`, marco de madera de 14px y sticky; se ajusta a la altura de la ventana y nunca hace scroll: en pantallas bajas oculta primero la nota, la descripción y la caja registradora, y luego las filas de capacidades menos la primera; el saludo, la cuenta y la frase se quedan) y el formulario de 26.25rem a la derecha. A ≤960px la pizarra se vuelve una franja arriba con el logo y el saludo, con marco y textura pero sin repisa, trazos ni dibujos.
+- **Composición:** en escritorio, pizarra y formulario forman una sola pieza de hasta 78rem, centrada en la ventana (en pantallas anchas la pared sobra a los lados, no entre los dos; en pantallas altas la fila se centra en vertical y el botón de tema queda a la altura del borde de la pizarra). La pizarra va a la izquierda (`minmax(22rem, 37.5rem)`, marco de madera de 14px y sticky; se ajusta a la altura de la ventana hasta 60rem y nunca hace scroll: en pantallas de menos de 50rem de alto oculta primero la nota, la descripción y la caja registradora, y luego las filas de capacidades menos la primera; el saludo, la cuenta y la frase se quedan) y el formulario de 26.25rem a la derecha. A ≤960px la pizarra se vuelve una franja arriba con el logo y el saludo, con marco y textura pero sin repisa, trazos ni dibujos.
 - **Material:** la pizarra (`src/components/auth/Board.astro`) es un objeto, no un rectángulo de color. Marco de madera con veta a lo largo de cada travesaño y bisel; pizarra con polvo de tiza (`--slate-grain`), borrones de borrador (`--chalk-dust`) y viñeta; renglones de tiza irregulares y cortados en lugar de bordes rectos; repisa abajo con una tiza blanca, una amarilla gastada y el borrador.
 - **Trazos y dibujos:** SVG en línea con el filtro `#chalk-stroke` (borde rasposo y grano). Subrayado amarillo bajo el saludo, raya de suma y óvalo suelto alrededor de «cuadra», flecha antes de la nota y una caja registradora en el hueco junto a la cuenta. Los dibujos son decoración, nunca datos: no se dibujan cifras, montos ni gráficos. La caja registradora se borra si la pizarra es angosta (`@container`) o baja.
 - **Pizarra:** solo contenido verdadero. Saludo según la hora de quien entra (`src/scripts/auth-board.ts`); la cuenta que hace la app escrita como en el mostrador, «ventas − gastos = caja cuadra», sin cifras; tres filas de capacidades (ventas y gastos por sucursal, cuadre por turno, empleados gratis) y la nota de la cuenta única. Ni fecha ni reloj: no le dicen nada nuevo a quien entra. Bajo la marca, la descripción fija «Tu negocio, bajo control. La caja del día, sin cuaderno ni calculadora.»; entre la cuenta y las filas, una frase que invita a la acción de cada página (prop `pitch` de `AuthLayout`). Las dos en tiza; la frase sin promesas que el producto no cumpla. Nunca se inventan cifras ni se adivina el turno.

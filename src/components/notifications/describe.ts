@@ -1,9 +1,13 @@
 // Qué dice cada aviso (ícono, título, detalle y tono). Lo usan la campana (NotificationBell) y la Bandeja (/app/bandeja).
 // Al agregar un tipo de aviso: su caso aquí y su categoría en src/lib/notifications.ts.
-import { AlarmClock, ArrowLeftRight, CalendarClock, CircleCheck, CircleX, ClipboardCheck, Clock, Crown, HandCoins, Hourglass, Lightbulb, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, Repeat, RotateCcw, Sparkles, Tags, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet } from "@lucide/astro";
+import { AlarmClock, ArrowLeftRight, CalendarClock, ChefHat, CircleCheck, CircleX, ClipboardCheck, Clock, ConciergeBell, Crown, HandCoins, Hourglass, Lightbulb, MessageCircle, PackageCheck, PackageMinus, PackagePlus, PackageX, Repeat, RotateCcw, Sparkles, Tags, TriangleAlert, Truck, UserCheck, UserPlus, UserX, Wallet } from "@lucide/astro";
 import type { Notification } from "@/data/types";
-import { shortDate, today } from "@/lib/dates";
+import { clock, shortDate, today } from "@/lib/dates";
 import { formatBs } from "@/lib/format";
+import { planLabel } from "@/data/plans";
+
+/** El plan del aviso (el id que guarda la base) con su nombre visible. */
+const planName = (plan: unknown) => planLabel[plan as keyof typeof planLabel] ?? String(plan);
 
 // «de hoy», «de ayer» o la fecha del turno.
 const dayOf = (date: string) => (date === today() ? "de hoy" : `del ${shortDate(date)}`);
@@ -18,6 +22,12 @@ export function describe(n: Notification): { icon: typeof AlarmClock; title: str
         detail: [jobTitle, branch, shift && `turno ${shift}`].filter(Boolean).join(" · "),
       };
     }
+    case "dish_ready":
+      return { icon: ChefHat, title: `${n.data.table}: ${n.data.qty} ${n.data.name} ${n.data.qty === 1 ? "listo" : "listos"}`, detail: `${n.data.branch} · Recógelo y márcalo entregado`, tone: "success" };
+    case "void_request":
+      return { icon: CircleX, title: `${n.data.person} pide anular ${n.data.qty} ${n.data.name}`, detail: `${n.data.branch} · ${n.data.table} · «${n.data.reason}»`, tone: "warning" };
+    case "table_call":
+      return { icon: ConciergeBell, title: n.data.call === "cuenta" ? `${n.data.table} pide la cuenta` : `${n.data.table} te llama`, detail: n.data.branch, tone: "warning" };
     case "invitation_answer":
       return n.data.accepted
         ? { icon: UserCheck, title: `${n.data.person} aceptó tu invitación`, detail: `Ya está en ${n.data.business}` }
@@ -48,7 +58,13 @@ export function describe(n: Notification): { icon: typeof AlarmClock; title: str
       return {
         icon: Clock,
         title: `${n.data.person} pide abrir el turno ${n.data.shift.toLowerCase()} fuera de horario`,
-        detail: [`${n.data.branch} · a las ${n.data.at} (horario ${n.data.start} a ${n.data.end})`, n.data.reason && `«${n.data.reason}»`].filter(Boolean).join(" · "),
+        detail: [
+          `${n.data.branch} · a las ${n.data.at} (horario ${n.data.start} a ${n.data.end})`,
+          n.data.reason && `«${n.data.reason}»`,
+          n.pending && `Responde hasta las ${clock(n.expiresAt)}`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         tone: n.pending ? "warning" : undefined,
       };
     case "extra_shift_answer":
@@ -94,16 +110,16 @@ export function describe(n: Notification): { icon: typeof AlarmClock; title: str
       return {
         icon: CalendarClock,
         title: n.data.trial
-          ? `Tu prueba del plan ${n.data.plan} en ${n.data.business} termina ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`
-          : `Tu plan ${n.data.plan} de ${n.data.business} vence ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`,
-        detail: n.data.trial ? "Paga el plan para seguir con stock, combos e historial completo" : "Renuévalo para no volver al plan Gratis",
+          ? `Tu prueba del plan ${planName(n.data.plan)} en ${n.data.business} termina ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`
+          : `Tu plan ${planName(n.data.plan)} de ${n.data.business} vence ${n.data.days === 1 ? "mañana" : `en ${n.data.days} días`}`,
+        detail: n.data.trial ? "Paga el plan para seguir con stock, combos e historial completo" : "Renuévalo para no volver al plan Libreta",
         tone: "warning",
       };
     case "plan_expired":
       return {
         icon: CalendarClock,
-        title: `${n.data.business} volvió al plan Gratis`,
-        detail: n.data.trial ? `Terminó tu prueba del plan ${n.data.plan}. Tus datos siguen guardados` : `Venció el plan ${n.data.plan}. Tus datos siguen guardados`,
+        title: `${n.data.business} volvió al plan Libreta`,
+        detail: n.data.trial ? `Terminó tu prueba del plan ${planName(n.data.plan)}. Tus datos siguen guardados` : `Venció el plan ${planName(n.data.plan)}. Tus datos siguen guardados`,
         tone: "warning",
       };
     case "reopen_request":

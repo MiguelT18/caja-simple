@@ -4,7 +4,14 @@ import { PUBLIC_UPGRADE_URL } from "astro:env/client";
 import { addDays, longDate } from "@/lib/dates";
 import { occurrence } from "@/lib/payables";
 
-export type PlanName = "Gratis" | "Negocio" | "Sucursales";
+// Id interno (enum public.plan) → nombre que se ve. Sucursales ya no se vende: queda por el historial de cobros.
+export type PlanName = "Gratis" | "Negocio" | "Pro";
+
+/** Sucursales (ya no se vende) cuenta como Caja: sus negocios pasaron ahí con sus sucursales. */
+export const asPlan = (plan: PlanName | "Sucursales"): PlanName => (plan === "Sucursales" ? "Negocio" : plan);
+
+/** El nombre del plan en la interfaz: nunca escribas «Gratis» o «Negocio» a mano. */
+export const planLabel: Record<PlanName | "Sucursales", string> = { Gratis: "Libreta", Negocio: "Caja", Pro: "Caja Fuerte", Sucursales: "Sucursales" };
 
 export interface PlanLimits {
   branches: number | null;
@@ -18,17 +25,24 @@ export interface PlanLimits {
   bulk: boolean;
   /** Crear y aplicar promociones con descuento. */
   promotions: boolean;
+  /** Personas en el equipo (la dueña no cuenta). */
+  employees: number | null;
+  /** Meseros (equipo que atiende mesas y no maneja dinero), aparte de `employees`. */
+  waiters: number | null;
+  /** Ideas con IA en el Resumen. */
+  ai: boolean;
 }
 
 // Lo que la app aplica de cada plan; null = sin tope. La base es la que manda (migraciones plan_limits y
-// free_plan_limits, promotions; bulk de importar, en la Action importProducts): esto solo lo muestra y tiene que coincidir.
+// free_plan_limits, promotions, planes_libreta_caja_fuerte; bulk de importar, en la Action importProducts): esto solo lo
+// muestra y tiene que coincidir. Las sucursales de más se cobran como extras en los planes pagos.
 export const planLimits: Record<PlanName, PlanLimits> = {
-  Gratis: { branches: 1, historyDays: 60, reports: false, products: 150, stock: false, bulk: false, promotions: false },
-  Negocio: { branches: 1, historyDays: null, reports: true, products: null, stock: true, bulk: true, promotions: true },
-  Sucursales: { branches: null, historyDays: null, reports: true, products: null, stock: true, bulk: true, promotions: true },
+  Gratis: { branches: 1, historyDays: 90, reports: false, products: 150, stock: true, bulk: false, promotions: false, employees: 0, waiters: 0, ai: false },
+  Negocio: { branches: null, historyDays: null, reports: true, products: null, stock: true, bulk: true, promotions: true, employees: 3, waiters: 5, ai: false },
+  Pro: { branches: null, historyDays: null, reports: true, products: null, stock: true, bulk: true, promotions: true, employees: null, waiters: null, ai: true },
 };
 
-/** Días que dura la prueba del plan Negocio: una vez por persona, la activa la dueña en la página Plan (public.start_trial). */
+/** Días que dura la prueba del plan Caja: una vez por persona, la activa la dueña en la página Plan (public.start_trial). */
 export const TRIAL_DAYS = 30;
 
 /** Días que quedan hasta `until` incluido (AAAA-MM-DD): el último día es 1. */
@@ -65,6 +79,8 @@ export interface Plan {
   name: PlanName;
   audience: string;
   features: PlanFeature[];
+  /** «Más elegido». */
+  featured?: boolean;
 }
 
 export type Period = "mensual" | "anual";
@@ -72,13 +88,15 @@ export type Period = "mensual" | "anual";
 // US$ (sin impuestos, si algún día los hay). El cobro lo calcula la base (private.plan_usd): esto solo lo muestra y tiene que coincidir
 // (plans.test.ts). El anual trae 2 meses gratis.
 export const planUsd = {
-  base: { mensual: 5.5, anual: 55 },
-  extraBranch: { mensual: 3.5, anual: 35 },
+  Negocio: { mensual: 15, anual: 150 },
+  Pro: { mensual: 29, anual: 290 },
+  /** Cada sucursal además de la primera, en cualquier plan pago. */
+  extraBranch: { mensual: 9, anual: 90 },
 } as const;
 
-/** US$ sin impuestos de un plan: Negocio, o Sucursales con `extra` sucursales más allá de la primera. */
+/** US$ sin impuestos de un plan con `extra` sucursales más allá de la primera. */
 export const usdFor = (plan: PlanName, period: Period, extra = 0) =>
-  plan === "Gratis" ? 0 : planUsd.base[period] + (plan === "Sucursales" ? extra : 0) * planUsd.extraBranch[period];
+  plan === "Gratis" ? 0 : planUsd[plan][period] + extra * planUsd.extraBranch[period];
 
 /**
  * Total en bolivianos, redondeado al boliviano (igual que private.bs_total). Sin NIT la tasa es 0 y el total es
@@ -108,22 +126,37 @@ export function founderMonthsLeft(until: string, today: string) {
   return Math.min(12, months + (ed !== td ? 1 : 0));
 }
 
+export interface BonusStage {
+  stage: number;
+  /** Meses pagados del negocio con los que se gana. */
+  months: number;
+  share: number;
+}
+
+/** Bono del afiliado en partes (Bs), como private.activate_plan_charge: la última es el total menos las anteriores. */
+export function bonusStages(total: number, stages: BonusStage[]) {
+  const amounts = stages.slice(0, -1).map((s) => Math.round(total * s.share));
+  amounts.push(total - amounts.reduce((sum, n) => sum + n, 0));
+  return stages.map((s, i) => ({ stage: s.stage, months: s.months, amount: amounts[i] }));
+}
+
 /**
  * Lo que recibe quien llega con el enlace de un afiliado, para el texto que comparte y sus condiciones: el precio
- * fundador mientras dure el programa, si no, los meses gratis; siempre la prueba larga y el alta asistida.
+ * fundador mientras dure el programa, si no, los meses gratis; siempre el alta asistida. La prueba solo se anuncia si es
+ * más larga que la de cualquiera.
  */
 export function referralOffer(founder: { discount: number; months: number } | null, perks: { freeMonths: number; trialDays: number }) {
-  const trial = `${perks.trialDays} días de prueba`;
-  if (founder) {
-    const span = founder.months === 12 ? "el primer año" : `los primeros ${founder.months} meses`;
-    return `precio fundador (${Math.round(founder.discount * 100)}% de descuento ${span}), ${trial} y la app configurada`;
-  }
+  const trial = perks.trialDays > TRIAL_DAYS ? [`${perks.trialDays} días de prueba`] : [];
+  const span = founder?.months === 12 ? "el primer año" : `los primeros ${founder?.months} meses`;
   const free = perks.freeMonths === 1 ? "un mes gratis" : `${perks.freeMonths} meses gratis`;
-  return perks.freeMonths > 0 ? `${trial}, ${free} en tu primer pago y la app configurada` : `${trial} y la app configurada`;
+  const first = founder
+    ? [`precio fundador (${Math.round(founder.discount * 100)}% de descuento ${span})`, ...trial]
+    : [...trial, ...(perks.freeMonths > 0 ? [`${free} en tu segundo pago`] : [])];
+  return first.length ? `${first.join(", ")} y la app configurada` : "la app configurada";
 }
 
 const usdFormat = (n: number) => n.toLocaleString("es-BO", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
-/** «US$ 5,50», «US$ 55». */
+/** «US$ 15», «US$ 5,50». */
 export const usdLabel = (n: number) => `US$ ${usdFormat(n)}`;
 
 /** Tipo de cambio y tasa con que se calcula el «hoy Bs …». */
@@ -135,24 +168,23 @@ export interface Quote {
 }
 
 /**
- * Precio de un plan como lo muestra la app: «US$ 5,50 al mes · hoy Bs 64» (con impuestos, «+ impuestos al mes»).
- * Sin tipo de cambio, solo dólares.
- * En Sucursales, el precio base y aparte lo de cada sucursal extra.
+ * Precio de un plan (con 1 local) como lo muestra la app: «US$ 15 al mes · hoy Bs 177» (con impuestos, «+ impuestos
+ * al mes»). Sin tipo de cambio, solo dólares. La sucursal extra va aparte (`extraPrice`).
  */
 export function priceOf(plan: PlanName, period: Period, quote?: Quote | null) {
-  const per = period === "mensual" ? "al mes" : "al año";
-  const bs = (usd: number) => (quote ? `Bs ${bsTotal(usd, quote.rate, quote.tax).toLocaleString("es-BO")}` : null);
   if (plan === "Gratis") return { usd: "US$ 0", detail: "Sin vencimiento", today: null };
-  const base = planUsd.base[period];
+  return usdPrice(planUsd[plan][period], period, quote);
+}
+
+/** Precio de cada sucursal extra: «US$ 9 al mes · hoy Bs 106». */
+export const extraPrice = (period: Period, quote?: Quote | null) => usdPrice(planUsd.extraBranch[period], period, quote);
+
+function usdPrice(usd: number, period: Period, quote?: Quote | null) {
+  const per = period === "mensual" ? "al mes" : "al año";
   // Sin NIT (tasa 0) no se habla de impuestos: el precio es el final.
   const tax = quote?.tax ? "+ impuestos " : "";
-  if (plan === "Negocio") return { usd: usdLabel(base), detail: `${tax}${per}`, today: bs(base) && `hoy ${bs(base)}` };
-  const extra = planUsd.extraBranch[period];
-  return {
-    usd: `${usdLabel(base)} + ${usdLabel(extra)}`,
-    detail: `por sucursal extra, ${tax}${per}`,
-    today: bs(base) && `hoy ${bs(base)} + ${bs(extra)} por sucursal extra`,
-  };
+  const today = quote ? `hoy Bs ${bsTotal(usd, quote.rate, quote.tax).toLocaleString("es-BO")}` : null;
+  return { usd: usdLabel(usd), detail: `${tax}${per}`, today };
 }
 
 /** Lo que todavía no está hecho va con «Próximamente»: el plan no promete lo que la app no hace. */
@@ -162,41 +194,43 @@ const soon = (text: string): PlanFeature => ({ text, soon: true });
 export const plans: Plan[] = [
   {
     name: "Gratis",
-    audience: "Puesto o tienda que recién empieza",
+    audience: "Para quien atiende solo su negocio. Gratis, sin vencimiento.",
     features: [
-      "1 sucursal por negocio, negocios ilimitados",
-      "Equipo ilimitado",
-      "Ventas, gastos, turnos y cuadre",
+      "Solo tú: abres la caja, vendes y cierras el día",
+      "1 local por negocio, negocios ilimitados",
+      "Ventas, gastos y cuadre de caja",
       "Cobros en efectivo, QR o transferencia",
-      "Hasta 150 productos, con su precio",
+      "Hasta 150 productos, con su stock",
       "Vende aunque se corte el internet",
-      "Aviso de cada cierre y si la caja no cuadra",
-      "Historial de los últimos 60 días",
+      "Datos para facturar en el Portal del SIN",
+      "Historial de los últimos 90 días",
     ],
   },
   {
     name: "Negocio",
-    audience: "Cuando quieres comparar con el mes pasado",
+    audience: "Cuando ya tienes empleados: turnos, cuadre por persona y la caja en vivo desde tu celular.",
+    featured: true,
     features: [
-      "Todo lo del plan Gratis",
-      "Productos sin límite",
-      "Control de stock con avisos de stock bajo",
-      "Importa productos desde Excel y arma combos",
+      "Todo lo de Libreta",
+      "Hasta 3 personas en tu equipo",
+      "Turnos y cuadre por persona",
+      "La caja en vivo desde tu celular",
+      "Productos sin límite: importa desde Excel y arma combos",
       "Promociones: descuentos, 2x1 o precios por fecha o día",
+      "Reportes por día, semana y mes; exporta a Excel o PDF",
       "Historial completo, sin límite de días",
-      "Reportes por día, semana y mes",
-      "Exporta a Excel o imprime en PDF",
     ],
   },
   {
-    name: "Sucursales",
-    audience: "Negocios con 2 o más locales",
+    name: "Pro",
+    audience: "Para crecer: tu asistente responde por WhatsApp e ideas con IA para vender más. Te dejamos todo configurado.",
     features: [
-      "Todo lo del plan Negocio",
-      soon("Vista consolidada de tus locales"),
-      soon("Comparación entre sucursales"),
-      soon("Permisos por persona y sucursal"),
-      soon("Historial de quién hizo cada cambio"),
+      "Todo lo de Caja",
+      "Equipo sin límite",
+      "Ideas con IA para vender más (3 por día)",
+      "Te dejamos la app configurada",
+      "Soporte prioritario",
+      soon("Asistente de WhatsApp: 300 conversaciones al mes"),
     ],
   },
 ];

@@ -11,6 +11,7 @@ import { colorOf, saleMode } from "./catalog";
 import { Field, FilePicker, MoneyInput, safeAction, useActionForm } from "./form";
 import { ProductCard } from "./ProductCard";
 import { ComboFields } from "./ComboFields";
+import { PaidPreview } from "./PaidPreview";
 import { SelectMenu } from "../SelectMenu";
 import { ScanBarcode } from "./ScanBarcode";
 import { MODES, ProductFormSettings } from "./ProductFormSettings";
@@ -93,6 +94,7 @@ export default function ProductEditor({
   limits,
   catalogHref,
   planHref,
+  invoicing = false,
 }: {
   businessId: string;
   kind: BusinessKind;
@@ -106,6 +108,8 @@ export default function ProductEditor({
   limits: Pick<PlanLimits, "stock" | "bulk">;
   catalogHref: string;
   planHref: string;
+  /** El negocio tiene NIT (Configuración › Facturación): muestra «Datos para factura». */
+  invoicing?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [mode, setMode] = useState<SaleMode>(() => (combo ? "combo" : saleMode(product, kind, config.defaultMode)));
@@ -198,6 +202,7 @@ export default function ProductEditor({
 
   // Foto: se achica al elegirla y se revisa antes de subir (el servidor rechazaría un archivo inválido).
   const [preview, setPreview] = useState(product?.image);
+  const [previewCombo, setPreviewCombo] = useState(false);
   const [removeImage, setRemoveImage] = useState(false);
   const [photoName, setPhotoName] = useState("");
   const [fileError, setFileError] = useState("");
@@ -245,6 +250,8 @@ export default function ProductEditor({
   const showBarcode = !isCombo && shows("barcode", Boolean(product?.barcode));
   const showDescription = shows("description", Boolean(product?.description));
   const showExtra = fields.length > 0 && shows("extra", Object.keys(product?.attributes ?? {}).length > 0);
+  const hasFiscal = Boolean(product?.sinActivityCode || product?.sinProductCode || product?.sinUnitCode);
+  const showFiscal = (invoicing || hasFiscal) && shows("fiscal", hasFiscal);
 
   // Dónde se vende: al crear, todas las sucursales (con casilla); al editar, donde ya se vende.
   const placing = creating && !isCombo && branches.length > 0;
@@ -289,7 +296,7 @@ export default function ProductEditor({
     soldIn: rows.map((r) => ({ branchId: r.branchId, branch: r.branch, price: r.price, stock: r.stock, minStock: null, low: false })),
   };
   const where = rows.length ? `Se vende en ${rows.map((r) => r.branch).join(", ")}` : creating && !isCombo ? "Todavía no se vende en ninguna sucursal" : "";
-  const how = isCombo ? "El stock sale de los productos que incluye" : mode === "free" ? "El precio se escribe al vender" : mode === "open" ? "Sin control de stock" : withStock ? "Con control de stock" : "Stock: plan Negocio";
+  const how = isCombo ? "El stock sale de los productos que incluye" : mode === "free" ? "El precio se escribe al vender" : mode === "open" ? "Sin control de stock" : withStock ? "Con control de stock" : "Stock: plan Caja";
   const firstPrice = rows.find((r) => r.price !== null)?.price;
 
   const dirtyIds = new Set(dirty.map((d) => d.id));
@@ -369,11 +376,11 @@ export default function ProductEditor({
                     const segment = "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-center font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none";
                     if (m.value === "combo" && !limits.bulk) {
                       return (
-                        <a key={m.value} href={planHref} className={cn(segment, "text-[var(--color-text-muted)] no-underline hover:text-[var(--color-text)]")} aria-label="Combo: del plan Negocio. Ver planes">
+                        <button key={m.value} type="button" onClick={() => setPreviewCombo(true)} className={cn(segment, "cursor-pointer text-[var(--color-text-muted)] hover:text-[var(--color-text)]")} aria-label="Combo: del plan Caja. Ver cómo es">
                           <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                           {m.label}
                           <Lock className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        </a>
+                        </button>
                       );
                     }
                     return (
@@ -565,7 +572,7 @@ export default function ProductEditor({
                 ))}
               {stocked && !withStock && (
                 <p className="field-hint m-0">
-                  El control de stock es del plan Negocio: por ahora se vende sin tope.{" "}
+                  El control de stock es del plan Caja: por ahora se vende sin tope.{" "}
                   <a href={planHref} className="underline underline-offset-2">
                     Ver planes
                   </a>
@@ -719,6 +726,23 @@ export default function ProductEditor({
             </Section>
           )}
 
+          {showFiscal && (
+            <Section dirty={dirtyIds} id="fiscal" title="Datos para factura" hint="Los códigos del SIN con los que facturas este producto. Los ves en el Portal Web del SIN, en sus catálogos.">
+              <input type="hidden" name="fiscal" value="true" />
+              <div className="grid min-w-0 gap-4 sm:grid-cols-3">
+                <Field id="product-sin-activity" label="Actividad económica" hint="Código de tu actividad." error={save.errors.sinActivityCode}>
+                  <input id="product-sin-activity" name="sinActivityCode" className="input num" inputMode="numeric" autoComplete="off" maxLength={10} defaultValue={product?.sinActivityCode} />
+                </Field>
+                <Field id="product-sin-product" label="Código de producto SIN" hint="Del catálogo de productos." error={save.errors.sinProductCode}>
+                  <input id="product-sin-product" name="sinProductCode" className="input num" inputMode="numeric" autoComplete="off" maxLength={10} defaultValue={product?.sinProductCode} />
+                </Field>
+                <Field id="product-sin-unit" label="Unidad de medida" hint="Su código en el SIN." error={save.errors.sinUnitCode}>
+                  <input id="product-sin-unit" name="sinUnitCode" className="input num" inputMode="numeric" autoComplete="off" maxLength={5} defaultValue={product?.sinUnitCode?.toString()} />
+                </Field>
+              </div>
+            </Section>
+          )}
+
           {save.message && (
             <p className="notice notice-error m-0" role="alert">
               {save.message}
@@ -766,7 +790,7 @@ export default function ProductEditor({
           mano en el celular) y, al final, en su lugar. El margen negativo de abajo se come el padding de <main>
           (3rem; 2rem a ≤768px) para que quede al ras del borde; en escritorio <main> es el que desplaza y sticky
           respeta su padding, así que bottom también lo descuenta. Borrar va aparte, a la izquierda. */}
-      <div className="sticky bottom-0 z-10 min-[769px]:-bottom-12 -mx-[var(--main-pad)] -mb-12 flex min-w-0 items-center gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-[var(--main-pad)] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-[769px]:-mb-8">
+      <div className="sticky bottom-0 z-10 min-[769px]:-bottom-12 -mx-[var(--bleed)] -mb-12 flex min-w-0 items-center gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-[var(--bleed)] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-[769px]:-mb-8">
         {product && (
           <Button type="button" variant="ghost" className="h-11 text-destructive hover:text-destructive max-sm:w-11 max-sm:px-0" onClick={remove}>
             <Trash2 strokeWidth={1.75} aria-hidden="true" />
@@ -788,6 +812,7 @@ export default function ProductEditor({
           </Button>
         </div>
       </div>
+      {previewCombo && <PaidPreview feature="combo" planHref={planHref!} onClose={() => setPreviewCombo(false)} />}
     </form>
   );
 }

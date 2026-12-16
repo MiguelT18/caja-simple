@@ -7,12 +7,12 @@ export * from "./branch"; // página de sucursal y barra del turno
 export * from "./business"; // páginas del negocio
 export { exportMyData } from "./account"; // descargar tus datos
 export { byPeriod, expensesByCategory, isLowStock, sum, totalsBy } from "./cash"; // cuentas puras
-export { branchImages, businessImages, headerBackdrop, closesBetween, CLOSES_PAGE_SIZE, movements, openOrders, orderLabels, receiptUrls, saleLines, stockDeliveries, stockMoves, stockRequests } from "./shared";
-export { currentQuote, founderPromo, ownedBusinesses, type FounderPromo, paymentDetails, planCharges, referralClaimable, referralInvite, referralPerks, trialOffer } from "./billing"; // cobro de planes
-export { affiliateSummary, commissionsByPeriod, type Commission } from "./affiliate"; // programa de afiliados
+export { branchImages, businessImages, headerBackdrop, closesBetween, CLOSES_PAGE_SIZE, movements, openOrders, orderLabels, receiptUrls, saleInvoices, saleLines, stockDeliveries, stockMoves, stockRequests } from "./shared";
+export { currentQuote, founderPromo, ownedBusinesses, type FounderPromo, paymentDetails, planCharges, referralClaimable, referralFreeMonthAt, referralInvite, referralPerks, trialOffer } from "./billing"; // cobro de planes
+export { affiliateSummary, commissionsByPeriod, referralStatus, type Commission } from "./affiliate"; // programa de afiliados
 export { branchOvertime, OVERTIME_STATUSES, type Overtime } from "./overtime"; // horas extra de la sucursal
 export { pendingOrders, type PendingOrder } from "./orders"; // pedidos pendientes: encargos y envíos
-export { DIRECTORY_PAGE_SIZE, joinRequests, searchBusinesses, type DirectoryBusiness, type JoinRequest } from "./directory"; // Buscar y pedidos para unirse
+export { DIRECTORY_PAGE_SIZE, directoryBusiness, joinRequests, searchBusinesses, type DirectoryBusiness, type DirectoryProfile, type JoinRequest } from "./directory"; // Buscar y pedidos para unirse
 export { aiIdeas, businessStats, statsPeriods, statsRange, type AiIdea, type BusinessStats } from "./stats"; // estadísticas del Resumen
 export { daysSince, hourSpan, peakHour, trend, weekdayName, weekdayRange } from "./insights";
 export { today } from "@/lib/dates";
@@ -21,3 +21,5 @@ export { businessPromotions, promotionsToday, type Promotion } from "./promotion
 export { myNews, NEWS_SEEN_COOKIE } from "./news"; // novedades de la app
 export { INBOX_PAGE_SIZE, inboxCounts, inboxPage, type InboxFilters } from "./inbox"; // Bandeja de avisos
 export { whatsappState, type WaConversation, type WhatsappState } from "./whatsapp"; // asistente de WhatsApp
+export { salonReport, voidsBy, prepByStation, type SalonReport, type Void, salonSetup, floor, tabById, tabMenu, tabDiscount, payQrUrl, type DiningTable, type Dish, type Station, type Tab, type TabItem, type ItemState, type FloorTable, type MenuDish } from "./tables"; // mesas y cocina
+export { isWaiter } from "./routes";

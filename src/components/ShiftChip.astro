@@ -2,6 +2,7 @@
 import { Moon, Sun, Sunset } from "@lucide/astro";
 import type { Shift } from "../data/types";
 import { shiftHours } from "../lib/format";
+import { timeFormatOf } from "../data/queries";
 
 interface Props {
   shift: Shift;
@@ -14,5 +15,5 @@ const Icon = { morning: Sun, afternoon: Sunset, night: Moon }[shift.tone];
 ---
 
 <span class={`chip chip-${shift.tone}`}>
-  <Icon size={14} stroke-width={2} />{shift.name}{withTime && <span class="num">{shiftHours(shift)}</span>}
+  <Icon size={14} stroke-width={2} />{shift.name}{withTime && <span class="num">{shiftHours(shift, false, timeFormatOf(Astro.locals))}</span>}
 </span>

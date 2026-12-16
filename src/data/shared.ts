@@ -1,20 +1,34 @@
 // Consultas que usan tanto la página de sucursal como la del negocio.
-import { getMany, setMany } from "@/lib/cache";
+import { getMany, recorderKey, setMany } from "@/lib/cache";
 import { clock } from "@/lib/dates";
 import type { Supabase } from "@/lib/supabase";
 import { fail } from "./mappers";
 import type { Membership } from "./session";
 import { cents, shiftCash } from "./cash";
-import type { Branch, Business, ClosedShift, Deposit, Expense, Order, Withdrawal, Recorder, Sale, SaleLine, StockDelivery, StockMove, StockRequest } from "./types";
+import type { Branch, Business, ClosedShift, Deposit, Expense, Order, Withdrawal, Recorder, Sale, SaleInvoice, SaleLine, StockDelivery, StockMove, StockRequest } from "./types";
 
-/** Nombres de quienes registraron movimientos. RLS solo deja ver a quien comparte negocio. */
+/**
+ * Nombres de quienes registraron movimientos. RLS solo deja ver a quien comparte negocio; los ids salen de filas que RLS
+ * ya dejó leer. Casi no cambian: van a Redis un día (`name:<id>`, «nombre\tapellido»; texto plano para que Upstash no lo
+ * convierta en JSON). Cambiar el nombre o borrar la cuenta borra la clave (actions/account.ts).
+ */
 export async function recorders(sb: Supabase, ids: (string | null)[]) {
   const unique = [...new Set(ids.filter((id): id is string => !!id))];
   const map = new Map<string, Recorder>();
   if (unique.length === 0) return map;
-  const { data, error } = await sb.from("profiles").select("id, first_name, last_name").in("id", unique);
+  const hits = await getMany(unique.map(recorderKey));
+  unique.forEach((id, i) => {
+    const hit = hits[i];
+    if (typeof hit !== "string") return;
+    const [firstName, lastName = ""] = hit.split("\t");
+    map.set(id, { firstName, lastName });
+  });
+  const missing = unique.filter((id) => !map.has(id));
+  if (missing.length === 0) return map;
+  const { data, error } = await sb.from("profiles").select("id, first_name, last_name").in("id", missing);
   fail(error);
   for (const p of data ?? []) map.set(p.id, { firstName: p.first_name, lastName: p.last_name });
+  await setMany((data ?? []).map((p) => [recorderKey(p.id), `${p.first_name}\t${p.last_name}`]), 24 * 60 * 60);
   return map;
 }
 export const unknownRecorder: Recorder = { firstName: "—", lastName: "" };
@@ -102,6 +116,7 @@ export async function movements(sb: Supabase, branchIds: string[], from: string,
     total: s.voided_at ? 0 : Number(s.total ?? 0),
     voided: s.voided_at ? Number(s.total ?? 0) : null,
     payment: s.payment_method ?? "efectivo",
+    cashPart: s.voided_at ? 0 : Number(s.cash_part ?? 0),
     receiptPath: s.receipt_path ?? null,
   }));
   const expenseList: Expense[] = (expenses.data ?? []).map((g) => ({
@@ -157,15 +172,44 @@ export async function closesOf(sb: Supabase, branchIds: string[], date: string) 
 export async function saleLines(sb: Supabase, branchId: string, from: string, to: string) {
   const { data, error } = await sb
     .from("sale_items")
-    .select("sale_id, qty, unit_price, discount, products(name), promotions(name), sales!inner(branch_id, business_date)")
+    .select("sale_id, qty, unit_price, discount, products(name, sin_activity_code, sin_product_code, sin_unit_code), promotions(name), sales!inner(branch_id, business_date)")
     .eq("sales.branch_id", branchId)
     .gte("sales.business_date", from)
     .lte("sales.business_date", to);
   fail(error);
   const map = new Map<string, SaleLine[]>();
   for (const i of data ?? [])
-    map.set(i.sale_id, [...(map.get(i.sale_id) ?? []), { name: i.products?.name ?? "Producto quitado", qty: i.qty, price: Number(i.unit_price), discount: Number(i.discount), promo: i.promotions?.name ?? null }]);
+    map.set(i.sale_id, [
+      ...(map.get(i.sale_id) ?? []),
+      {
+        name: i.products?.name ?? "Producto quitado",
+        qty: i.qty,
+        price: Number(i.unit_price),
+        discount: Number(i.discount),
+        promo: i.promotions?.name ?? null,
+        sinActivityCode: i.products?.sin_activity_code ?? undefined,
+        sinProductCode: i.products?.sin_product_code ?? undefined,
+        sinUnitCode: i.products?.sin_unit_code ?? undefined,
+      },
+    ]);
   return map;
+}
+
+/** A nombre de quién va la factura de cada venta de la sucursal entre `from` y `to` (las que la pidieron), por id de venta. */
+export async function saleInvoices(sb: Supabase, branchId: string, from: string, to: string) {
+  const { data, error } = await sb
+    .from("sale_invoices")
+    .select("sale_id, customer_tax_id, customer_name, status, invoice_number, sales!inner(branch_id, business_date)")
+    .eq("sales.branch_id", branchId)
+    .gte("sales.business_date", from)
+    .lte("sales.business_date", to);
+  fail(error);
+  return new Map(
+    (data ?? []).map((r): [string, SaleInvoice] => [
+      r.sale_id,
+      { taxId: r.customer_tax_id, name: r.customer_name, status: r.status as SaleInvoice["status"], number: r.invoice_number ?? undefined },
+    ]),
+  );
 }
 
 export const CLOSES_PAGE_SIZE = 10;
@@ -304,6 +348,8 @@ export async function openOrders(sb: Supabase, branchId: string): Promise<Order[
     .from("orders")
     .select("id, label, items, phone, due_on, delivery, order_deposits(amount, to_owner)")
     .eq("branch_id", branchId)
+    // Las cuentas de mesa (kind «cuenta») viven en Mesas, no entre los pedidos.
+    .eq("kind", "encargo")
     .is("sale_id", null)
     .order("created_at");
   fail(error);

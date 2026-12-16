@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countAt, parseKeys, stepAt, typedAt } from "./demo-play";
+import { countAt, nextElapsed, parseKeys, REWIND_SPEED, stepAt, typedAt } from "./demo-play";
 
 describe("stepAt", () => {
   const durations = [500, 1000];
@@ -35,4 +35,15 @@ describe("countAt", () => {
   });
   it("entre claves se queda en la anterior", () => expect(countAt(keys, 0, 3, 0.5)).toBe(14));
   it("al final llega al último valor", () => expect(countAt(keys, 0, 9, 1)).toBe(31.5));
+});
+
+describe("nextElapsed", () => {
+  it("avanza hasta el final y no se pasa", () => {
+    expect(nextElapsed(100, 50, 1000, true)).toBe(150);
+    expect(nextElapsed(990, 50, 1000, true)).toBe(1000);
+  });
+  it("se rebobina más rápido de lo que avanza y para en 0", () => {
+    expect(nextElapsed(500, 100, 1000, false)).toBe(500 - 100 * REWIND_SPEED);
+    expect(nextElapsed(50, 100, 1000, false)).toBe(0);
+  });
 });

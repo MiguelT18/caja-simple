@@ -2,7 +2,8 @@ import { formatBs } from "@/lib/format";
 
 /*
  * Tarjetas animadas de «Un día en el local» (src/components/landing/Demo*.astro). El HTML trae el estado final;
- * este reloj lo lleva al paso 0 y lo recorre paso a paso. Atributos que lee:
+ * este reloj lo lleva al paso 0 y lo recorre paso a paso: hacia adelante mientras su turno está encendido y hacia
+ * atrás (más rápido) cuando se apaga, así al subir la página todo se deshace en orden inverso. Atributos que lee:
  * - data-steps="600,700,…": duración de cada paso en ms (en la tarjeta).
  * - data-at="n": aparece desde el paso n. Con data-until="m" además se va en el paso m (es transitorio:
  *   sin JS no se ve).
@@ -45,7 +46,21 @@ export const parseKeys = (attr: string): Key[] =>
     return [value, step];
   });
 
-/** Arma el reloj de una tarjeta y la deja en el paso 0. `live` dice si su turno está a la vista (si no, se pausa). */
+/** Cuánto más rápido se rebobina que lo que avanza. */
+export const REWIND_SPEED = 1.8;
+
+/**
+ * El siguiente instante del reloj: avanza `dt` hacia el final si está encendido, o retrocede `dt × REWIND_SPEED`
+ * hacia el 0 si no, sin pasarse de los bordes.
+ */
+export function nextElapsed(elapsed: number, dt: number, total: number, forward: boolean) {
+  return forward ? Math.min(total, elapsed + dt) : Math.max(0, elapsed - dt * REWIND_SPEED);
+}
+
+/**
+ * Arma el reloj de una tarjeta y la deja en el paso 0. `live` dice si su turno está encendido: entonces avanza; si no,
+ * se rebobina. Hay que llamar a `wake()` cada vez que `live` cambia.
+ */
 export function mountDemo(card: HTMLElement, live: () => boolean) {
   const durations = (card.dataset.steps ?? "").split(",").map(Number);
   const total = durations.reduce((a, b) => a + b, 0);
@@ -87,24 +102,24 @@ export function mountDemo(card: HTMLElement, live: () => boolean) {
   };
 
   const frame = (now: number) => {
-    if (!forced && !live()) {
-      running = false;
-      return;
-    }
-    elapsed += Math.min(now - last, 100); // una pestaña dormida no salta pasos al volver
+    const forward = forced || live();
+    // Una pestaña dormida no salta pasos al volver.
+    elapsed = nextElapsed(elapsed, Math.min(now - last, 100), total, forward);
     last = now;
     const { step, progress } = stepAt(durations, elapsed);
     render(step, progress);
-    if (elapsed < total) {
+    if (replay) replay.hidden = elapsed < total;
+    if (forward ? elapsed < total : elapsed > 0) {
       requestAnimationFrame(frame);
     } else {
       running = forced = false;
-      if (replay) replay.hidden = false;
     }
   };
 
   const wake = () => {
-    if (running || elapsed >= total) return;
+    if (running) return;
+    const forward = forced || live();
+    if (forward ? elapsed >= total : elapsed <= 0) return;
     running = true;
     requestAnimationFrame((now) => {
       last = now;
@@ -115,6 +130,7 @@ export function mountDemo(card: HTMLElement, live: () => boolean) {
   replay?.addEventListener("click", () => {
     elapsed = 0;
     forced = true;
+    replay.hidden = true;
     render(0, 0);
     wake();
   });

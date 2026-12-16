@@ -1,0 +1,19 @@
+# Redis local para desarrollo, con la misma API REST que Upstash (serverless-redis-http).
+# Opcional: sin él y con UPSTASH_REDIS_REST_* vacías, la app funciona sin caché.
+# Uso: pnpm redis:start | pnpm redis:stop. Variables en .env.development.local (ver .env.example).
+name: caja-simple-redis
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+  http:
+    image: hiett/serverless-redis-http:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8079:80"
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: token-local
+      SRH_CONNECTION_STRING: redis://redis:6379
+    depends_on:
+      - redis

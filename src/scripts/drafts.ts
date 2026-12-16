@@ -7,6 +7,8 @@ import { confirmDialog } from "./dialogs";
 
 const PREFIX = "draft:";
 export const draftKey = (...parts: string[]) => PREFIX + parts.join(":");
+/** La clave del borrador de un formulario `data-draft` de action-forms.ts: la página y el id del formulario. */
+export const formDraftKey = (form: HTMLFormElement) => draftKey(location.pathname, form.id);
 
 /** Lo mínimo de un campo que hace falta para guardarlo y restaurarlo (un input, select o textarea). */
 export interface DraftField {
@@ -18,7 +20,7 @@ export interface DraftField {
   dataset?: { selectValue?: string; draftValue?: string };
 }
 
-type Saved = Record<string, string | boolean>;
+export type Saved = Record<string, string | boolean>;
 
 const SKIP = new Set(["file", "password", "hidden", "submit", "button", "reset", "image"]);
 const isCheck = (f: DraftField) => f.type === "checkbox" || f.type === "radio";
@@ -51,7 +53,7 @@ export function collect(fields: DraftField[], initial: Saved): Saved {
 export const snapshotOf = (fields: DraftField[]): Saved =>
   Object.fromEntries(keyed(fields).map(([key, f]) => [key, isCheck(f) ? Boolean(f.checked) : f.value]));
 
-function read(key: string): Saved | null {
+export function readDraft(key: string): Saved | null {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : null;
@@ -60,14 +62,14 @@ function read(key: string): Saved | null {
   }
 }
 
-function write(key: string, saved: Saved) {
+export function writeDraft(key: string, saved: Saved) {
   try {
     if (Object.keys(saved).length) localStorage.setItem(key, JSON.stringify(saved));
     else localStorage.removeItem(key);
   } catch {}
 }
 
-export const hasDraft = (key: string) => Boolean(read(key));
+export const hasDraft = (key: string) => Boolean(readDraft(key));
 
 export function clearDraft(key: string) {
   try {
@@ -92,9 +94,9 @@ const fieldsOf = (form: HTMLFormElement) =>
 export function keepDraft(form: HTMLFormElement, key: string) {
   // Los valores de fábrica (defaultValue), no los de ahora: un form.reset() vuelve a ellos.
   const initial = snapshotOf(fieldsOf(form).map((f) => ({ id: f.id, name: f.name, type: f.type, value: f.defaultValue ?? "", checked: f.defaultChecked, dataset: f.dataset })));
-  const saved = read(key);
+  const saved = readDraft(key);
   let restoring = Boolean(saved);
-  const save = () => !restoring && write(key, collect(fieldsOf(form), initial));
+  const save = () => !restoring && writeDraft(key, collect(fieldsOf(form), initial));
 
   if (saved) {
     const byKey = () => new Map(keyed(fieldsOf(form)));

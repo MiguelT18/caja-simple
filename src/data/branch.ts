@@ -1,6 +1,6 @@
 // Datos de una página de sucursal y de su barra del turno.
 import { businessVersion, cached } from "@/lib/cache";
-import { addDays, DEFAULT_MARGINS, inShiftWindow, lastWeek, minutesUntilOpen, openFrom, openUntil, today } from "@/lib/dates";
+import { addDays, clock, DEFAULT_MARGINS, inShiftWindow, lastWeek, minutesUntilOpen, openFrom, openUntil, today } from "@/lib/dates";
 import { closedReason, shiftDate, type BranchHours, type Closure } from "@/lib/schedule";
 import { cents, comboStock, shiftCash, sum, totalsBy } from "./cash";
 import { COMBO_PARTS, EMPLOYEE_COLUMNS, fail, toCatalogProduct, toEmployee, toShift } from "./mappers";
@@ -42,30 +42,37 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
         closures: closures.data ?? [],
       };
     });
+  // Desde el día del turno abierto si es más viejo que la semana: su esperado se calcula con sus movimientos.
+  const recent = closesOf(sb, [branch.id], day).then(async (closes) => {
+    const openDates = closes.filter((c) => c.status === "en-curso").map((c) => c.business_date);
+    const from = [week[0], ...openDates].sort()[0];
+    return [closes, await movements(sb, [branch.id], from), from] as const;
+  });
+  // El rango por defecto de Ventas es la misma semana: si coincide, se reutilizan esos movimientos en vez de pedirlos dos veces.
+  const sameWeek = range?.from === week[0] && range?.to === day;
   const [rows, inventory, [closes, moves], soldItems, history, previous, backdrop, reopenRows, extraRows] = await Promise.all([
     cached(`br:${locals.userId}:${branch.id}`, 600, slow, () => [businessVersion(m.business.id)]),
     sb.from("inventory").select(`price, stock, min_stock, products(*, categories(name), ${COMBO_PARTS})`).eq("branch_id", branch.id),
-    // Desde el día del turno abierto si es más viejo que la semana: su esperado se calcula con sus movimientos.
-    closesOf(sb, [branch.id], day).then(async (closes) => {
-      const openDates = closes.filter((c) => c.status === "en-curso").map((c) => c.business_date);
-      const from = [week[0], ...openDates].sort()[0];
-      return [closes, await movements(sb, [branch.id], from)] as const;
-    }),
+    recent,
     sb
       .from("sale_items")
       .select("qty, unit_price, discount, products(categories(name)), sales!inner(branch_id, business_date)")
       .eq("sales.branch_id", branch.id)
       .eq("sales.business_date", day),
-    range ? movements(sb, [branch.id], range.from, range.to) : undefined,
+    !range
+      ? undefined
+      : sameWeek
+        ? recent.then(([, moves, from]) => (from === week[0] ? moves : movements(sb, [branch.id], range.from, range.to)))
+        : movements(sb, [branch.id], range.from, range.to),
     lastCount(sb, branch.id),
     // Foto del encabezado (PageHeader): junto con lo demás, sin sumar una vuelta a la base.
     headerBackdrop(locals, m, branch),
     // Pedidos de reapertura sin responder (RLS: los propios, o todos si es la dueña).
     sb.from("reopen_requests").select("close_id").eq("branch_id", branch.id).eq("status", "pendiente"),
-    // Mis pedidos de horas extra sin usar: esperando respuesta o aceptados (sirven 12 horas, como en private.check_shift_schedule).
+    // Mis pedidos de horas extra sin usar: esperando respuesta (hasta expires_at) o aceptados (sirven 12 horas, como en private.check_shift_schedule).
     sb
       .from("extra_shift_requests")
-      .select("shift_id, status, decided_at")
+      .select("shift_id, status, decided_at, expires_at")
       .eq("branch_id", branch.id)
       .eq("requested_by", locals.userId!)
       .in("status", ["pendiente", "aceptada"])
@@ -77,8 +84,10 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
   const reopenPending = new Set((reopenRows.data ?? []).map((r) => r.close_id));
   fail(extraRows.error);
   const extra = extraRows.data ?? [];
-  /** Turnos con un pedido de horas extra mío esperando a la dueña. */
-  const extraPending = new Set(extra.filter((r) => r.status === "pendiente").map((r) => r.shift_id));
+  /** Turnos con un pedido de horas extra mío esperando a la dueña → hora en que vence («14:05»). */
+  const extraPending = new Map(
+    extra.filter((r) => r.status === "pendiente" && Date.parse(r.expires_at) > Date.now()).map((r) => [r.shift_id, clock(r.expires_at)]),
+  );
   /** Turnos que la dueña me dejó abrir fuera de horario. */
   const extraAccepted = new Set(
     extra.filter((r) => r.status === "aceptada" && r.decided_at && Date.now() - Date.parse(r.decided_at) < 12 * 60 * 60 * 1000).map((r) => r.shift_id),
@@ -87,7 +96,9 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
   const me = m.employee;
   const margins = { early: me?.openEarlyMin ?? DEFAULT_MARGINS.early, late: me?.openLateMin ?? DEFAULT_MARGINS.late };
   /** ¿Puedo abrir este turno ahora? Dentro de mi margen o con horas extra aceptadas. La base decide igual. */
-  const canOpenNow = (s: { id: string; start: string; end: string }) => extraAccepted.has(s.id) || inShiftWindow(s, margins);
+  // Libreta (plan Gratis): sin empleados, la dueña opera la caja sin horario (private.owner_runs_cash).
+  const ownerRuns = m.role === "dueño" && m.business.plan === "Gratis";
+  const canOpenNow = (s: { id: string; start: string; end: string }) => ownerRuns || extraAccepted.has(s.id) || inShiftWindow(s, margins);
   fail(soldItems.error);
   const shiftRows = { data: rows.shifts };
   const staffRows = { data: rows.staff };
@@ -188,15 +199,21 @@ export async function branchContext(locals: App.Locals, businessSlug: string, br
   // El turno abierto es el que se usa al registrar una venta o un gasto.
   const openClose = closes.find((c) => c.status === "en-curso");
   const currentShift = openClose ? shiftById(openClose.shift_id) : undefined;
-  const works = m.employee?.branchId === branch.id;
+  // Un mesero trabaja aquí pero no opera la caja.
+  const works = ownerRuns || (m.employee?.branchId === branch.id && m.employee.handlesCash);
+  /** Los turnos que puedo abrir: los míos o, en Libreta, la dueña cualquiera de la sucursal. */
+  const myShiftIds = ownerRuns ? shifts.map((s) => s.id) : works ? (m.employee?.shiftIds ?? []) : [];
   // Vende solo en su turno: uno de los suyos o el que abrió ella (la base lo exige, require_open_shift).
   const canSell = !!openClose && works && (openClose.opened_by === locals.userId || (m.employee?.shiftIds ?? []).includes(openClose.shift_id));
 
   return {
     ...m,
     membership: m,
-    /** ¿Opera la caja aquí? Solo con ficha activa en esta sucursal: la dueña, si se agregó como empleada (la base decide igual). */
+    /** ¿Opera la caja aquí? Con ficha activa en esta sucursal, o la dueña en Libreta (la base decide igual). */
     works,
+    /** La dueña en Libreta: abre la caja a cualquier hora, en cualquier turno. */
+    ownerRuns,
+    myShiftIds,
     /** ¿Vende en el turno abierto? Es suyo (asignado o lo abrió); si es de otra persona, no. */
     canSell,
     backdrop,
@@ -246,8 +263,7 @@ export function shiftBarData(ctx: NonNullable<Awaited<ReturnType<typeof branchCo
     // está en su horario: se abre o, si ya se cerró hoy, pide reabrirlo (la dueña decide). Fuera de horario, desde cuándo.
     // La base decide igual (horario y turno propio): su error sale en un toast.
     if (!ctx.works) return { branchName: ctx.branch.name, image, shiftsHref: href("turnos"), readonly: true };
-    const mine = ctx.membership.employee?.shiftIds ?? [];
-    const candidates = ctx.shifts.filter((s) => mine.includes(s.id) && !ctx.closedNow(s));
+    const candidates = ctx.shifts.filter((s) => ctx.myShiftIds.includes(s.id) && (ctx.ownerRuns || !ctx.closedNow(s)));
     const now = candidates.find((s) => ctx.canOpenNow(s));
     if (!now) {
       // El próximo en abrirse; fuera de horario se puede pedir abrirlo como horas extra (la dueña decide).
@@ -256,7 +272,7 @@ export function shiftBarData(ctx: NonNullable<Awaited<ReturnType<typeof branchCo
         branchName: ctx.branch.name, image, shiftsHref: href("turnos"),
         wait: next && {
           shiftId: next.id, shiftName: next.name, from: openFrom(next, ctx.margins), until: openUntil(next, ctx.margins),
-          extraPending: ctx.extraPending.has(next.id),
+          extraPending: ctx.extraPending.get(next.id),
         },
       };
     }

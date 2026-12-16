@@ -1,6 +1,8 @@
 // Cobro de planes (docs/planes-de-suscripcion.md): tipo de cambio del día, tasa de impuestos, datos de pago y los
 // cobros de un negocio. Nada va a la caché: el tipo de cambio cambia cada día y un cobro es dinero.
+import { TRIAL_DAYS, type BonusStage } from "./plans";
 import type { Supabase } from "@/lib/supabase";
+import { cached } from "@/lib/cache";
 import { today } from "@/lib/dates";
 import type { Quote } from "./plans";
 import { fail } from "./mappers";
@@ -35,8 +37,14 @@ export interface FounderPromo {
  * cupos son los de un referido (billing_settings.referral_founder_slots).
  */
 export async function founderPromo(sb: Supabase, businessId?: string, referred = false): Promise<FounderPromo | null> {
-  const { data, error } = await sb.rpc("founder_promo", { ...(businessId && { p_business: businessId }), p_referred: referred });
-  fail(error);
+  const load = async () => {
+    const { data, error } = await sb.rpc("founder_promo", { ...(businessId && { p_business: businessId }), p_referred: referred });
+    fail(error);
+    return data;
+  };
+  // Sin negocio es la misma para todos (cupos y descuento): 5 minutos en Redis, porque la barra sale en casi cada página y
+  // los cupos solo se mueven con un pago. Con negocio (página Plan) va fresca: trae su propio período de fundador.
+  const data = businessId ? await load() : await cached(`promo:founder:${referred ? 1 : 0}`, 300, load, () => []);
   const row = data?.[0];
   if (!row) return null;
   const until = row.founder_until && row.founder_until >= today() ? row.founder_until : null;
@@ -45,14 +53,37 @@ export async function founderPromo(sb: Supabase, businessId?: string, referred =
   return { slots: row.slots, left, discount: Number(row.discount), months: row.months, until, referred: row.referred };
 }
 
-/** Lo que gana quien llega con el enlace de un afiliado, sin contar el precio fundador: meses gratis en su primer pago y días de prueba. */
+/** Programa de afiliados (billing_settings): lo que recibe el referido (meses gratis y prueba) y lo que gana el afiliado. */
 export async function referralPerks(sb: Supabase) {
-  const { data, error } = await sb.from("billing_settings").select("referral_free_months, referral_trial_days").maybeSingle();
+  const { data, error } = await sb.from("billing_settings").select("referral_free_months, referral_trial_days, referral_bonus_by_plan, referral_founder_factor, referral_bonus_stages, referral_hold_days, referral_payout_min_bs, referral_setup_bs").maybeSingle();
   fail(error);
-  return { freeMonths: data?.referral_free_months ?? 1, trialDays: data?.referral_trial_days ?? 60 };
+  // Bono del afiliado por negocio que se queda, según el plan que paga (private.activate_plan_charge).
+  const byPlan = (data?.referral_bonus_by_plan ?? {}) as Record<string, number>;
+  const factor = Number(data?.referral_founder_factor ?? 0.72);
+  const bonus = (plan: "Negocio" | "Pro", fallback: number) => {
+    const full = Number(byPlan[plan] ?? fallback);
+    return { full, founder: Math.round(full * factor) };
+  };
+  return {
+    freeMonths: data?.referral_free_months ?? 1,
+    trialDays: data?.referral_trial_days ?? TRIAL_DAYS,
+    stages: (data?.referral_bonus_stages ?? []) as unknown as BonusStage[],
+    holdDays: data?.referral_hold_days ?? 15,
+    payoutMinBs: data?.referral_payout_min_bs ?? 40,
+    setupBs: data?.referral_setup_bs ?? 80,
+    /** Caja (Negocio) y Caja Fuerte (Pro): precio normal y precio fundador. */
+    bonus: { Negocio: bonus("Negocio", 250), Pro: bonus("Pro", 450) },
+  };
 }
 
-/** Días de prueba del plan Negocio que la dueña puede activar en este negocio (public.trial_offer); null si no le toca. */
+/** Cuándo recibió el negocio su mes gratis de referido; null si todavía no. */
+export async function referralFreeMonthAt(sb: Supabase, businessId: string): Promise<string | null> {
+  const { data, error } = await sb.from("businesses").select("referral_free_month_at").eq("id", businessId).maybeSingle();
+  fail(error);
+  return data?.referral_free_month_at ?? null;
+}
+
+/** Días de prueba del plan Caja que la dueña puede activar en este negocio (public.trial_offer); null si no le toca. */
 export async function trialOffer(sb: Supabase, businessId: string): Promise<number | null> {
   const { data, error } = await sb.rpc("trial_offer", { p_business: businessId });
   fail(error);

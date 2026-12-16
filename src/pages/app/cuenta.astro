@@ -6,7 +6,7 @@ import FormInput from "@/components/app/FormInput.astro";
 import Modal from "@/components/app/Modal.astro";
 import PhotoField from "@/components/app/PhotoField.astro";
 import Layout from "@/layouts/Layout.astro";
-import { accountSettings, myAffiliate, myBusinesses } from "@/data/queries";
+import { accountSettings, myAffiliate, myBusinesses, timeFormatOf } from "@/data/queries";
 import { shiftHours } from "@/lib/format";
 import { PUBLIC_VAPID_PUBLIC_KEY } from "astro:env/client";
 
@@ -14,11 +14,13 @@ const { user, jobs, totpFactorId, hasPassword } = await accountSettings(Astro.lo
 const vapidKey = PUBLIC_VAPID_PUBLIC_KEY ?? "";
 // El programa de afiliados es de la persona, no de un negocio: va en su cuenta.
 const affiliate = myAffiliate(Astro.locals);
+const timeFormat = timeFormatOf(Astro.locals);
 const owned = myBusinesses(Astro.locals).filter((m) => m.role === "dueño").map((m) => m.business.name);
 import CodeInput from "@/components/CodeInput.astro";
 
 const sections = [
   { id: "perfil", label: "Perfil", icon: UserRound },
+  { id: "horas", label: "Formato de hora", icon: Clock },
   { id: "contrasena", label: "Contraseña", icon: KeyRound },
   ...(jobs.length > 0 ? [{ id: "turnos", label: "Tus turnos", icon: Clock }] : []),
   { id: "dos-pasos", label: "Dos pasos", icon: ShieldCheck },
@@ -70,6 +72,28 @@ const sections = [
           </form>
         </section>
 
+        <section id="horas" class="section" tabindex="-1" aria-labelledby="time-format-title">
+          <header class="section-head">
+            <h2 id="time-format-title">Formato de hora</h2>
+            <p>Cómo ves las horas de los turnos y horarios en todos tus negocios. Solo cambia para ti: tu equipo elige el suyo.</p>
+          </header>
+          <form id="time-format-form" class="surface" data-action="saveTimeFormat" data-reload data-success="Formato de hora guardado." novalidate>
+            <fieldset class="time-format">
+              <legend class="field-label">Ver las horas en</legend>
+              <label class="time-format-option">
+                <input type="radio" name="timeFormat" value="24" checked={timeFormat === "24"} />
+                <span>24 horas <span class="time-format-example num">14:00 · 22:00–06:00</span></span>
+              </label>
+              <label class="time-format-option">
+                <input type="radio" name="timeFormat" value="12" checked={timeFormat === "12"} />
+                <span>12 horas <span class="time-format-example num">2:00 p. m. · 10:00 p. m.–6:00 a. m.</span></span>
+              </label>
+            </fieldset>
+            <p class="notice notice-error" role="alert" data-form-notice></p>
+            <button type="submit" class="btn btn-primary">Guardar formato</button>
+          </form>
+        </section>
+
         <section id="contrasena" class="section" tabindex="-1" aria-labelledby="password-title" data-region="password">
           <header class="section-head">
             <h2 id="password-title">Contraseña</h2>
@@ -104,7 +128,7 @@ const sections = [
                         {shifts.map((s) => (
                           <label class="job-shift">
                             <input type="checkbox" name="shiftIds" value={s.id} checked={employee.shiftIds.includes(s.id)} />
-                            <span>{s.name} <span class="num">({shiftHours(s)})</span></span>
+                            <span>{s.name} <span class="num">({shiftHours(s, false, timeFormat)})</span></span>
                           </label>
                         ))}
                       </fieldset>
@@ -238,7 +262,11 @@ const sections = [
       >
         <div class="qr" data-totp-qr>
           <span class="skeleton qr-skeleton" aria-hidden="true"></span>
+          <div class="qr-code" role="img" aria-label="Código QR para tu app de autenticación" data-totp-qr-code hidden></div>
         </div>
+        <p class="field-hint">
+          ¿Estás en el celular donde tienes la app? <a class="otp-link" href="#" data-totp-link>Abrir en mi app de autenticación</a>
+        </p>
         <p class="field-hint secret">¿No puedes escanear? Escribe esta clave en la app: <code data-totp-secret>…</code></p>
         <CodeInput id="totp-enroll-form-code" label="Código de 6 dígitos" required />
       </Modal>
@@ -289,7 +317,9 @@ const sections = [
         const notice = enroll.querySelector<HTMLElement>("[data-form-notice]")!;
         const box = enroll.querySelector<HTMLElement>("[data-totp-qr]")!;
         const skeleton = box.querySelector<HTMLElement>(".qr-skeleton")!;
-        box.querySelector("img")?.remove();
+        const code = box.querySelector<HTMLElement>("[data-totp-qr-code]")!;
+        code.hidden = true;
+        code.replaceChildren();
         skeleton.hidden = false;
         notice.textContent = "";
         const { data, error } = await actions.enrollTotp().catch(() => ({ data: undefined, error: new Error("No hay conexión. Intenta de nuevo.") }));
@@ -301,9 +331,11 @@ const sections = [
         }
         enroll.querySelector<HTMLInputElement>('input[name="factorId"]')!.value = data.factorId;
         enroll.querySelector("[data-totp-secret]")!.textContent = data.secret;
-        const img = Object.assign(new Image(180, 180), { src: data.qr, alt: "Código QR para tu app de autenticación" });
-        box.append(img);
+        // SVG que dibuja nuestro servidor (uqr) desde el enlace otpauth: no es contenido de nadie.
+        code.innerHTML = data.qr;
+        code.hidden = false;
         skeleton.hidden = true;
+        enroll.querySelector<HTMLAnchorElement>("[data-totp-link]")!.href = data.uri;
       });
 
       // Push: el interruptor suscribe o da de baja este navegador.
@@ -568,8 +600,8 @@ const sections = [
     position: sticky;
     top: 0;
     z-index: 2;
-    margin: 0 calc(-1 * var(--main-pad));
-    padding: 0.5rem var(--main-pad);
+    margin: 0 calc(-1 * var(--bleed));
+    padding: 0.5rem var(--bleed);
     background: var(--color-surface);
   }
 
@@ -608,8 +640,8 @@ const sections = [
   }
 
   .index-link[aria-current] {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-brand, var(--color-primary));
+    color: var(--color-on-brand, var(--color-on-primary));
   }
 
   .index-label {
@@ -763,14 +795,54 @@ const sections = [
     background: var(--color-qr-bg);
   }
 
-  .qr-skeleton {
-    width: 180px;
-    height: 180px;
+  .qr-skeleton,
+  .qr-code {
+    width: 200px;
+    height: 200px;
+  }
+
+  .qr-skeleton[hidden],
+  .qr-code[hidden] {
+    display: none;
+  }
+
+  /* El SVG trae viewBox: llena la caja nítido, sin achicar un mapa de bits. */
+  .qr-code :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .otp-link {
+    color: var(--color-text);
+    font-weight: var(--font-semibold);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   .secret code {
     color: var(--color-text);
     font-weight: var(--font-semibold);
     overflow-wrap: anywhere;
+  }
+
+  .time-format {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .time-format-option {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+
+  .time-format-example {
+    color: var(--color-text-muted);
   }
 </style>

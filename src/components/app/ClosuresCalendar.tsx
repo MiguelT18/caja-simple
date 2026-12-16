@@ -8,6 +8,7 @@ import { es } from "react-day-picker/locale";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
+import { formatTime, type TimeFormat } from "@/lib/dates";
 import { closedReason, closureHits, type BranchHours, type Closure, type ScheduleShift } from "@/lib/schedule";
 import { confirmDialog, toast } from "@/scripts/dialogs";
 import { refreshRegions } from "@/scripts/refresh";
@@ -22,6 +23,8 @@ interface Props {
   shifts: ScheduleShift[];
   hours: BranchHours[];
   closures: Closure[];
+  /** Cómo ve las horas la persona (Tu cuenta › Formato de hora). */
+  timeFormat?: TimeFormat;
 }
 
 type Kind = "day" | "hours" | "shifts";
@@ -36,16 +39,16 @@ const longFormat = new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "num
 const longDay = (day: string) => longFormat.format(toDate(day));
 
 /** Qué cierra: «Todo el día», «De 14:00 a 18:00» o «Turnos: Mañana». */
-function closureLabel(c: Closure, shifts: ScheduleShift[]) {
+function closureLabel(c: Closure, shifts: ScheduleShift[], tf: TimeFormat) {
   const what = c.start
-    ? `De ${c.start} a ${c.end}`
+    ? `De ${formatTime(c.start, tf)} a ${formatTime(c.end ?? "", tf)}`
     : c.shiftIds
       ? `Turnos: ${c.shiftIds.map((id) => shifts.find((s) => s.id === id)?.name ?? "quitado").join(", ")}`
       : "Todo el día";
   return c.note ? `${what} · ${c.note}` : what;
 }
 
-export default function ClosuresCalendar({ branchId, today, isOwner, shifts, hours, closures }: Props) {
+export default function ClosuresCalendar({ branchId, today, isOwner, shifts, hours, closures, timeFormat = "24" }: Props) {
   const [day, setDay] = useState<string>();
   const upcoming = closures.filter((c) => c.day >= today);
   const closedDays = new Set(upcoming.map((c) => c.day));
@@ -86,7 +89,7 @@ export default function ClosuresCalendar({ branchId, today, isOwner, shifts, hou
             labels={{
               labelDayButton: (date, m) => {
                 const d = toDay(date);
-                const notes = upcoming.filter((c) => c.day === d).map((c) => closureLabel(c, shifts));
+                const notes = upcoming.filter((c) => c.day === d).map((c) => closureLabel(c, shifts, timeFormat));
                 return [longDay(d), notes.length ? `cerrado: ${notes.join("; ")}` : m.weekClosed ? "no trabaja ningún turno" : ""]
                   .filter(Boolean)
                   .join(", ");
@@ -117,7 +120,7 @@ export default function ClosuresCalendar({ branchId, today, isOwner, shifts, hou
                   </span>
                   <span className="min-w-0 flex-1 text-sm">
                     <span className="block font-bold first-letter:uppercase">{c.day === today ? "Hoy" : longDay(c.day)}</span>
-                    <span className="block text-muted-foreground [overflow-wrap:anywhere]">{closureLabel(c, shifts)}</span>
+                    <span className="block text-muted-foreground [overflow-wrap:anywhere]">{closureLabel(c, shifts, timeFormat)}</span>
                   </span>
                   {isOwner && (
                     <Button type="button" variant="ghost" size="icon" aria-label={`Quitar el cierre del ${longDay(c.day)}`} onClick={() => remove(c)}>
@@ -142,7 +145,7 @@ export default function ClosuresCalendar({ branchId, today, isOwner, shifts, hou
         </div>
       </div>
 
-      {day && <ClosureDialog branchId={branchId} day={day} shifts={shifts} existing={upcoming.filter((c) => c.day === day)} onClose={() => setDay(undefined)} onRemove={remove} />}
+      {day && <ClosureDialog branchId={branchId} day={day} shifts={shifts} timeFormat={timeFormat} existing={upcoming.filter((c) => c.day === day)} onClose={() => setDay(undefined)} onRemove={remove} />}
     </div>
   );
 }
@@ -151,6 +154,7 @@ function ClosureDialog({
   branchId,
   day,
   shifts,
+  timeFormat,
   existing,
   onClose,
   onRemove,
@@ -158,6 +162,7 @@ function ClosureDialog({
   branchId: string;
   day: string;
   shifts: ScheduleShift[];
+  timeFormat: TimeFormat;
   existing: Closure[];
   onClose: () => void;
   onRemove: (c: Closure) => void;
@@ -215,7 +220,7 @@ function ClosureDialog({
           <ul className="grid gap-2" role="list">
             {existing.map((c) => (
               <li key={c.id} className="flex items-center gap-2 text-sm">
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{closureLabel(c, shifts)}</span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{closureLabel(c, shifts, timeFormat)}</span>
                 <Button type="button" variant="ghost" onClick={() => onRemove(c)}>
                   <Trash2 size={16} strokeWidth={1.75} />
                   Quitar
@@ -240,10 +245,10 @@ function ClosureDialog({
         {kind === "hours" && (
           <div className="grid grid-cols-2 gap-3">
             <Field id="closure-start" label="Desde" error={errors.start}>
-              <TimeInput id="closure-start" value={start} onChange={(e) => setStart(e.target.value)} />
+              <TimeInput id="closure-start" value={start} onValueChange={setStart} />
             </Field>
             <Field id="closure-end" label="Hasta" error={errors.end}>
-              <TimeInput id="closure-end" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <TimeInput id="closure-end" value={end} onValueChange={setEnd} />
             </Field>
             <p className="field-hint col-span-2">No abre ningún turno que empiece en ese rango.</p>
           </div>
@@ -264,7 +269,7 @@ function ClosureDialog({
                   })}
                   className="size-5 shrink-0"
                 />
-                {s.name} <span className="text-muted-foreground">· {s.start} a {s.end}</span>
+                {s.name} <span className="text-muted-foreground">· {formatTime(s.start, timeFormat)} a {formatTime(s.end, timeFormat)}</span>
               </label>
             ))}
             {errors.shiftIds && <p className="field-error">{errors.shiftIds}</p>}

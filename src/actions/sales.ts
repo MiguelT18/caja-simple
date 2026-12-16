@@ -16,6 +16,11 @@ export const saleItems = z
   .array(z.object({ productId: uuid, qty: z.number().int().min(1).max(10_000), price: z.number().positive("Escribe el precio").max(9_999_999).optional() }))
   .max(200, "La venta tiene demasiadas líneas (máximo 200)");
 export const payment = z.enum(["efectivo", "qr", "transferencia"]).default("efectivo");
+// A nombre de quién va la factura (opcional): NIT o CI y nombre o razón social, como los pide el Portal del SIN.
+export const saleInvoice = z.object({
+  taxId: z.string().trim().regex(/^[0-9A-Za-z-]{1,20}$/, "El NIT o CI lleva números (y letras, si tu CI las tiene), sin espacios"),
+  name: z.string().trim().min(1, "Escribe el nombre o la razón social").max(120, "Máximo 120 caracteres"),
+});
 
 export const sales = {
   registerSale: defineAction({
@@ -28,8 +33,9 @@ export const sales = {
       items: saleItems.min(1, "La venta no tiene productos"),
       // Cuándo se hizo en el mostrador (también sin conexión); la base la acota al turno abierto.
       soldAt: z.iso.datetime({ offset: true }).optional(),
+      invoice: saleInvoice.optional(),
     }),
-    handler: async ({ saleId, branchId, shiftId, payment, items, soldAt }, context) => {
+    handler: async ({ saleId, branchId, shiftId, payment, items, soldAt, invoice }, context) => {
       const { data, error } = await db(context).rpc("register_sale", {
         p_sale: saleId,
         p_branch: branchId,
@@ -37,9 +43,23 @@ export const sales = {
         p_payment: payment,
         p_items: items,
         p_sold_at: soldAt,
+        p_invoice: invoice,
       });
       check(error);
       return { id: data };
+    },
+  }),
+
+  /** Ya se facturó en el Portal del SIN: guarda su número. Sin número, vuelve a «Por facturar» (solo la dueña). */
+  markInvoiced: defineAction({
+    accept: "form",
+    input: z.object({
+      saleId: uuid,
+      number: z.string().trim().max(30, "Máximo 30 caracteres").nullish().transform((v) => v || null),
+    }),
+    handler: async ({ saleId, number }, context) => {
+      check((await db(context).rpc("mark_invoiced", { p_sale: saleId, p_number: number as string })).error);
+      return { ok: true };
     },
   }),
 

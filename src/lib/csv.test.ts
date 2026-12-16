@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importColumns, parseCsv, parseMoney, productsFromCsv } from "./csv";
+import { gridToCsv, importColumns, parseCsv, parseMoney, productsFromCsv } from "./csv";
 
 describe("parseCsv", () => {
   it("separa por coma o punto y coma, con comillas, BOM y CRLF", () => {
@@ -113,5 +113,33 @@ describe("productsFromCsv sin encabezado y por sucursal", () => {
     const { rows, errors } = productsFromCsv("nombre;precio;stock Centro;stock sur\nLeche;7;24;", { branches });
     expect(errors).toEqual([]);
     expect(rows).toEqual([{ name: "Leche", price: 7, stockByBranch: { b1: 24 } }]);
+  });
+});
+
+describe("productsFromCsv con datos para facturar", () => {
+  it("lee actividad, código SIN y unidad con encabezado", () => {
+    const { rows, errors } = productsFromCsv("nombre;actividad;código SIN;unidad de medida\nLeche 1 L;471110;99100;57\nPan;;;");
+    expect(errors).toEqual([]);
+    expect(rows).toEqual([
+      { name: "Leche 1 L", sinActivityCode: "471110", sinProductCode: "99100", sinUnitCode: 57 },
+      { name: "Pan" },
+    ]);
+  });
+  it("reporta códigos que no son números", () => {
+    const { errors } = productsFromCsv("nombre;actividad;codigo sin;unidad\nA;47a;1;1\nB;1;x;1\nC;1;1;0");
+    expect(errors).toEqual([
+      "Fila 2: la actividad «47a» lleva solo números.",
+      "Fila 3: el código SIN «x» lleva solo números.",
+      "Fila 4: la unidad «0» tiene que ser su código del SIN (un número).",
+    ]);
+  });
+});
+
+describe("importColumns con datos para facturar", () => {
+  it("los agrega al final y una tabla con ellos se lee igual", () => {
+    const columns = importColumns({ barcode: false, category: false, fiscal: true });
+    expect(columns.map((c) => c.key)).toEqual(["name", "price", "stock", "minStock", "sinActivity", "sinProduct", "sinUnit"]);
+    const { text } = gridToCsv(columns, [{ name: "Leche", sinActivity: "471110", sinProduct: "99100", sinUnit: "57" }]);
+    expect(productsFromCsv(text).rows).toEqual([{ name: "Leche", sinActivityCode: "471110", sinProductCode: "99100", sinUnitCode: 57 }]);
   });
 });

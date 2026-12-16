@@ -77,6 +77,7 @@ export const employees = {
       inviteJob: z.array(z.string()).max(MAX_INVITES).default([]),
       inviteBranch: z.array(z.string()).max(MAX_INVITES).default([]),
       inviteShift: z.array(z.string()).max(MAX_INVITES).default([]),
+      inviteRole: z.array(z.string()).max(MAX_INVITES).default([]),
     }),
     handler: async ({ businessId, ...form }, context) => {
       const sb = db(context);
@@ -102,6 +103,7 @@ export const employees = {
           shift_ids: [r.shiftId],
           ...(r.personId ? { person_id: r.personId, email: "" } : { email: r.email }),
           job_title: r.jobTitle,
+          handles_cash: r.handlesCash,
         })),
       );
       check(error, "Alguien de la lista ya está en tu equipo.");
@@ -158,7 +160,8 @@ export const employees = {
     accept: "form",
     input: z.object({
       businessId: uuid,
-      branchId: z.union([uuid, z.literal("")]).optional().transform((v) => v || undefined),
+      // nullish: sin el campo (negocio de una sola sucursal) o con «La que necesiten» (""), Astro manda null.
+      branchId: z.union([uuid, z.literal("")]).nullish().transform((v) => v || undefined),
       message: z.string().trim().max(300, "Usa 300 caracteres o menos").nullish().transform((v) => v || undefined),
     }),
     handler: async ({ businessId, branchId, message }, context) => {
@@ -288,13 +291,15 @@ export const employees = {
       jobTitle: z.string().trim().max(60, "Máximo 60 caracteres").nullish().transform((v) => v || DEFAULT_JOB),
       openEarlyMin: z.coerce.number({ error: "Escribe los minutos" }).int("Escribe minutos enteros").min(0, "Desde 0").max(240, "Hasta 240 minutos"),
       openLateMin: z.coerce.number({ error: "Escribe los minutos" }).int("Escribe minutos enteros").min(0, "Desde 0").max(240, "Hasta 240 minutos"),
+      // Sin el campo (negocios que no son restaurante), no cambia.
+      role: z.enum(["caja", "mesero"]).nullish(),
     }),
-    handler: async ({ id, branchId, shiftIds, jobTitle, openEarlyMin, openLateMin }, context) => {
+    handler: async ({ id, branchId, shiftIds, jobTitle, openEarlyMin, openLateMin, role }, context) => {
       const sb = db(context);
       // Invitar a un correo sin cuenta manda un correo: el límite evita usar la app para mandar spam.
       await limit(context, "invite", 10, 60 * 60);
       // La base exige que todos sean de esa sucursal (private.check_employee_shifts).
-      const { error } = await sb.from("employees").update({ branch_id: branchId, shift_ids: shiftIds, job_title: jobTitle, open_early_min: openEarlyMin, open_late_min: openLateMin }).eq("id", id).select("id").single();
+      const { error } = await sb.from("employees").update({ branch_id: branchId, shift_ids: shiftIds, job_title: jobTitle, open_early_min: openEarlyMin, open_late_min: openLateMin, ...(role && { handles_cash: role === "caja" }) }).eq("id", id).select("id").single();
       check(error);
       return { ok: true };
     },

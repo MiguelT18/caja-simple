@@ -406,7 +406,7 @@ function PromotionForm({
                 aria-label={long}
                 title={long}
                 onClick={() => setDays((s) => flip(s, n))}
-                className="size-11 rounded-full border text-sm font-semibold aria-pressed:border-[var(--color-primary)] aria-pressed:bg-[var(--color-primary)] aria-pressed:text-[var(--color-on-primary)]"
+                className="size-11 rounded-full border text-sm font-semibold aria-pressed:border-[var(--color-primary)] aria-pressed:bg-[var(--color-brand,var(--color-primary))] aria-pressed:text-[var(--color-on-brand,var(--color-on-primary))]"
               >
                 {short}
               </button>

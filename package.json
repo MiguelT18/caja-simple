@@ -1,7 +1,7 @@
 {
   "name": "caja-simple",
   "type": "module",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "engines": {
     "node": ">=22.23.4"
   },
@@ -14,7 +14,9 @@
     "release:announce": "psql \"$DB_URL\" -v ON_ERROR_STOP=1 -v rel=\"$(node scripts/release/notes.ts \"$(psql \"$DB_URL\" -At -c 'select version from public.app_releases')\")\" -f scripts/release/announce.sql",
     "db:start": "pnpm dlx supabase@3.0.0 start",
     "db:stop": "pnpm dlx supabase@3.0.0 stop",
-    "db:reset": "pnpm dlx supabase@3.0.0 db reset",
+    "redis:start": "docker compose -f compose.redis.yml up -d",
+    "redis:stop": "docker compose -f compose.redis.yml stop",
+    "db:reset": "pnpm dlx supabase@3.0.0 db reset && docker restart supabase_rest_caja-simple supabase_kong_caja-simple",
     "db:status": "pnpm dlx supabase@3.0.0 status",
     "fn:ideas": "pnpm dlx supabase@3.0.0 functions serve ideas --env-file .env.functions.local",
     "db:types": "pnpm dlx supabase@3.0.0 gen types typescript --local --schema public > src/lib/database.types.ts"
@@ -45,7 +47,8 @@
     "sortablejs": "1.15.6",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
-    "tw-animate-css": "^1.4.0"
+    "tw-animate-css": "^1.4.0",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",

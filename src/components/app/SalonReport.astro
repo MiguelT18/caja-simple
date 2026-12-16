@@ -1,0 +1,200 @@
+---
+// Reportes de un restaurante: ventas por mesero, anulaciones (con la merma) y cuánto tarda cada estación.
+import { prepByStation, voidsBy, type SalonReport } from "@/data/queries";
+import { clock, dayOf, formatTime, shortDate, type TimeFormat } from "@/lib/dates";
+import { formatBs, plural } from "@/lib/format";
+
+interface Props {
+  report: SalonReport;
+  rangeText: string;
+  timeFormat: TimeFormat;
+}
+
+const { report, rangeText, timeFormat } = Astro.props;
+const { waiters, voids, prep } = report;
+const voided = voids.reduce((s, v) => s + Number(v.amount), 0);
+const waste = voids.filter((v) => v.waste).reduce((s, v) => s + Number(v.amount), 0);
+const groups = [
+  { title: "Por motivo", head: "Motivo", rows: voidsBy(voids, "reason") },
+  { title: "Por persona", head: "Quién anuló", rows: voidsBy(voids, "person") },
+];
+const stations = prepByStation(prep);
+const minutes = (n: number) => `${n.toLocaleString("es-BO")} min`;
+const hour = (h: number) => formatTime(`${String(h).padStart(2, "0")}:00`, timeFormat);
+---
+
+<section class="card salon-card" aria-labelledby="waiters-title">
+  <h2 id="waiters-title" class="card-title">Ventas por mesero</h2>
+  {waiters.length === 0 ? (
+    <p class="empty-state">Sin cuentas cobradas {rangeText}.</p>
+  ) : (
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Atendió</th>
+            <th scope="col" class="end">Cuentas</th>
+            <th scope="col" class="end">Promedio</th>
+            <th scope="col" class="end">Vendido</th>
+          </tr>
+        </thead>
+        <tbody>
+          {waiters.map((w) => (
+            <tr>
+              <th scope="row">{w.name}</th>
+              <td class="end num">{w.tabs}</td>
+              <td class="end num">{formatBs(Number(w.average))}</td>
+              <td class="end num">{formatBs(Number(w.total))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+</section>
+
+<section class="card salon-card" aria-labelledby="voids-title">
+  <h2 id="voids-title" class="card-title">Anulaciones y merma</h2>
+  {voids.length === 0 ? (
+    <p class="empty-state">No se anuló ningún plato {rangeText}.</p>
+  ) : (
+    <>
+      <p class="note">
+        Anulado: <strong class="num">{formatBs(voided)}</strong>. De eso, ya estaba preparado (merma):{" "}
+        <strong class="num">{formatBs(waste)}</strong>. Montos a precio de venta.
+      </p>
+      <div class="pair">
+        {groups.map((g) => (
+          <div class="table-wrap">
+            <table class="table">
+              <caption class="sr-only">Anulaciones {g.title.toLowerCase()}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{g.head}</th>
+                  <th scope="col" class="end">Platos</th>
+                  <th scope="col" class="end">Monto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.rows.map((r) => (
+                  <tr>
+                    <th scope="row">{r.name}</th>
+                    <td class="end num">{r.qty}</td>
+                    <td class="end num">{formatBs(r.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+      <details>
+        <summary>Ver {plural(voids.length, "anulación", "anulaciones")} una por una</summary>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Cuándo</th>
+                <th scope="col">Cuenta</th>
+                <th scope="col">Plato</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Quién anuló</th>
+                <th scope="col" class="end">Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {voids.map((v) => (
+                <tr>
+                  <th scope="row">{shortDate(dayOf(v.at))} · {formatTime(clock(v.at), timeFormat)}</th>
+                  <td>{v.tab}</td>
+                  <td>{v.qty} × {v.name}{v.waste && <span class="chip chip-warning">Merma</span>}</td>
+                  <td>{v.reason ?? "Sin motivo"}</td>
+                  <td>{v.person ?? "Sin nombre"}</td>
+                  <td class="end num">{formatBs(Number(v.amount))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
+  )}
+</section>
+
+<section class="card salon-card" aria-labelledby="prep-title">
+  <h2 id="prep-title" class="card-title">Tiempo de preparación</h2>
+  {prep.length === 0 ? (
+    <p class="empty-state">Ninguna estación marcó platos como listos {rangeText}.</p>
+  ) : (
+    <>
+      <p class="note">
+        Desde que el pedido llega a la estación hasta que se marca listo.{" "}
+        {stations.map((s) => `${s.station}: ${minutes(s.minutes)} en ${plural(s.dishes, "pedido", "pedidos")}`).join(" · ")}.
+      </p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Estación</th>
+              <th scope="col">Hora del pedido</th>
+              <th scope="col" class="end">Pedidos</th>
+              <th scope="col" class="end">Promedio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {prep.map((p) => (
+              <tr>
+                <th scope="row">{p.station}</th>
+                <td>{hour(p.hour)}</td>
+                <td class="end num">{p.dishes}</td>
+                <td class="end num">{minutes(Number(p.minutes))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )}
+</section>
+
+<style>
+  .salon-card {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1rem;
+    padding: 1.25rem;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1rem;
+  }
+
+  summary {
+    min-height: 2.75rem;
+    cursor: pointer;
+    font-weight: var(--font-semibold);
+  }
+
+  .table th[scope="row"] {
+    font-weight: var(--font-regular);
+    text-align: left;
+  }
+
+  .chip {
+    margin-left: 0.5rem;
+  }
+
+  @media (max-width: 480px) {
+    .salon-card {
+      padding: 1rem;
+    }
+  }
+</style>

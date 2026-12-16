@@ -8,7 +8,7 @@ interface Props {
   to: string;
   /** Hoy: el último día que se puede elegir. */
   max: string;
-  /** En Gratis el historial llega a 60 días: avisa si el rango pide más atrás. */
+  /** En Gratis el historial llega a 90 días: avisa si el rango pide más atrás. */
   historyStart?: string;
   /** El tope de parseRange que usa la página. */
   maxDays?: number;
@@ -35,7 +35,7 @@ const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
   {
     historyStart && from < historyStart && (
       <p class="notice range-notice" role="status">
-        En el plan Gratis el historial muestra los últimos 60 días. Lo anterior sigue guardado y aparece al pasar a un plan pago.
+        En el plan Libreta el historial muestra los últimos 90 días. Lo anterior sigue guardado y aparece al pasar a un plan pago.
       </p>
     )
   }

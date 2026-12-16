@@ -4,8 +4,8 @@ import { ActionError, type ActionAPIContext } from "astro:actions";
 import { z } from "astro/zod";
 import { rateLimit } from "@/lib/cache";
 import { imageInfo, tooLarge } from "@/lib/image";
-import { today, toneOf } from "@/lib/dates";
-import { effectivePlan, planLimits } from "@/data/plans";
+import { parseTime, shiftNames, today, toneOf } from "@/lib/dates";
+import { asPlan, effectivePlan, planLimits } from "@/data/plans";
 
 // Los mensajes que zod arma solo (los que no escribimos a mano) también en español: nada en inglés llega a la pantalla.
 z.config(z.locales.es());
@@ -46,7 +46,7 @@ export async function limit(context: ActionAPIContext, name: string, max: number
 export async function limitsOf(sb: ReturnType<typeof db>, businessId: string) {
   const { data, error } = await sb.from("businesses").select("plan, plan_until").eq("id", businessId).single();
   check(error);
-  return planLimits[effectivePlan(data!.plan, data!.plan_until, today())];
+  return planLimits[effectivePlan(asPlan(data!.plan), data!.plan_until, today())];
 }
 
 /** Mensaje claro para los errores de Postgres/PostgREST. */
@@ -89,33 +89,39 @@ export async function freeSlug(base: string, taken: (slug: string) => Promise<bo
 }
 
 // Turnos que vienen de ShiftsEditor: campos repetidos, uno por fila.
-export const time = z.string().regex(/^\d{2}:\d{2}$/, "Hora no válida");
+// Llega como la ve la persona («14:00» o «2:00 p. m.», ver Tu cuenta › Formato de hora) y se guarda como HH:MM.
+export const time = z.preprocess((v) => (typeof v === "string" ? (parseTime(v) ?? v) : v), z.string().regex(/^\d{2}:\d{2}$/, "Hora no válida"));
+export const timeFormat = z.enum(["24", "12"]);
 export const kind = z.enum(["tienda", "ropa", "restaurante"], { error: "Elige el rubro" }).default("tienda");
 export const shiftList = {
+  // El nombre no se elige: sale de la hora de inicio (shiftNames); el editor lo manda solo para mostrarlo.
   shiftName: z.array(z.string().trim()).default([]),
   shiftStart: z.array(z.string()).default([]),
   shiftEnd: z.array(z.string()).default([]),
 };
 
-/** Une las filas del editor de turnos y las valida; los errores van al campo shiftName. */
+/**
+ * Une las filas del editor de turnos y las valida; los errores van al campo shiftName. El nombre lo pone la hora de
+ * inicio (shiftNames; en la base, private.name_shifts), no lo que llegue.
+ */
 export function shiftsFrom(input: { shiftName: string[]; shiftStart: string[]; shiftEnd: string[] }) {
   const fail = (message: string): never => {
     throw new ActionError({ code: "BAD_REQUEST", message });
   };
-  const shifts = input.shiftName.map((name, i) => ({ name, start: input.shiftStart[i] ?? "", end: input.shiftEnd[i] ?? "", }));
-  if (shifts.length === 0) fail("Agrega al menos un turno.");
-  if (shifts.length > 8) fail("Máximo 8 turnos por sucursal.");
+  // Las horas llegan como se ven en el editor («14:00» o «2:00 p. m.»): se guardan siempre como HH:MM.
+  const hhmm = (text = "") => parseTime(text) ?? text;
+  const rows = input.shiftStart.map((start, i) => ({ start: hhmm(start), end: hhmm(input.shiftEnd[i]) }));
+  if (rows.length === 0) fail("Agrega al menos un turno.");
+  if (rows.length > 8) fail("Máximo 8 turnos por sucursal.");
   const seen = new Set<string>();
-  for (const [i, s] of shifts.entries()) {
-    const label = s.name || `El turno ${i + 1}`;
-    if (!s.name) fail(`Ponle nombre al turno ${i + 1}.`);
-    if (s.name.length > 40) fail(`El nombre «${s.name}» es muy largo (máximo 40 caracteres).`);
-    if (!time.safeParse(s.start).success || !time.safeParse(s.end).success) fail(`${label}: revisa las horas.`);
-    if (s.start === s.end) fail(`${label}: la hora de inicio y la de fin no pueden ser iguales.`);
-    if (seen.has(s.name.toLowerCase())) fail(`Hay dos turnos llamados «${s.name}».`);
-    seen.add(s.name.toLowerCase());
+  for (const [i, s] of rows.entries()) {
+    if (!time.safeParse(s.start).success || !time.safeParse(s.end).success) fail(`Turno ${i + 1}: revisa las horas.`);
+    if (s.start === s.end) fail(`Turno ${i + 1}: la hora de inicio y la de fin no pueden ser iguales.`);
+    if (seen.has(s.start)) fail(`Dos turnos empiezan a las ${s.start}: cambia la hora de uno.`);
+    seen.add(s.start);
   }
-  return shifts.map((s) => ({ ...s, tone: toneOf(s.start) }));
+  const names = shiftNames(rows.map((s) => s.start));
+  return rows.map((s, i) => ({ name: names[i], ...s, tone: toneOf(s.start) }));
 }
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];

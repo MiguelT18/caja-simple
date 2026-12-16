@@ -5,7 +5,7 @@ import BranchCard from "@/components/app/BranchCard.astro";
 import BranchDialogs from "@/components/app/BranchDialogs.astro";
 import Layout from "@/layouts/Layout.astro";
 import { businessContext, businessHref } from "@/data/queries";
-import { planLimits } from "@/data/plans";
+import { planLabel, planLimits } from "@/data/plans";
 import { plural } from "@/lib/format";
 
 const ctx = await businessContext(Astro.locals, Astro.params.negocio!);
@@ -25,7 +25,7 @@ const canAddBranch = maxBranches === null || branchSummary.length < maxBranches;
         </button>
       ) : (
         <p class="notice">
-          Tu plan {business.plan} incluye {plural(maxBranches!, "sucursal", "sucursales")}. <a href={`${businessHref(business)}/plan`}>Ver planes →</a>
+          Tu plan {planLabel[business.plan]} incluye {plural(maxBranches!, "sucursal", "sucursales")}. En Caja y Caja Fuerte, cada sucursal extra se suma a tu cobro. <a href={`${businessHref(business)}/plan`}>Ver planes →</a>
         </p>
       )
     }

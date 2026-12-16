@@ -1,0 +1,118 @@
+---
+// Cierre de la landing: una línea y las acciones, en un panel del acento (índigo) para que la página termine con
+// fuerza. Encima va --color-on-primary, y los botones se invierten para seguir leyéndose (AA en los dos temas).
+interface Props {
+  signedIn: boolean;
+}
+
+const { signedIn } = Astro.props;
+---
+
+<section class="wrap closing" aria-labelledby="closing-title">
+  <div class="closing-panel">
+    <h2 id="closing-title">Esta noche sabes si la caja cuadra</h2>
+    <p>
+      {
+        signedIn
+          ? "Entra a tu negocio y registra la próxima venta."
+          : "Crea tu cuenta, agrega tu negocio y registra la primera venta en tu próximo turno. Es gratis mientras atiendes solo."
+      }
+    </p>
+    <div class="actions">
+      {
+        signedIn ? (
+          <a href="/app" class="btn btn-primary btn-lg">Ir a tus negocios</a>
+        ) : (
+          <>
+            <a href="/auth/crear-cuenta" class="btn btn-primary btn-lg">Crear cuenta gratis</a>
+            <a href="/auth/iniciar-sesion" class="btn btn-secondary btn-lg">Ya tengo cuenta</a>
+          </>
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .closing {
+    padding-block: var(--section-gap);
+  }
+
+  .closing-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(2.5rem, 1.5rem + 5vw, 5rem) clamp(1.25rem, 1rem + 3vw, 4rem);
+    border-radius: 2rem;
+    background:
+      radial-gradient(40rem 20rem at 50% 0%, color-mix(in oklab, var(--color-on-primary) 12%, transparent), transparent 70%),
+      var(--color-primary);
+    color: var(--color-on-primary);
+    text-align: center;
+  }
+
+  h2 {
+    max-width: 16ch;
+    margin: 0;
+    font-size: clamp(2.375rem, 1.4rem + 4.2vw, 4.25rem);
+    line-height: 1;
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  p {
+    max-width: 34rem;
+    margin: 1.25rem 0 0;
+    color: inherit;
+    font-size: var(--text-lg);
+    line-height: var(--text-lg-lh);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 2rem;
+  }
+
+  /* Botones invertidos sobre el panel del acento. */
+  .actions .btn-primary,
+  .actions .btn-primary:hover:not(:disabled) {
+    border-color: var(--color-on-primary);
+    background: var(--color-on-primary);
+    color: var(--color-primary);
+  }
+
+  .actions .btn-secondary,
+  .actions .btn-secondary:hover:not(:disabled) {
+    border-color: color-mix(in oklab, var(--color-on-primary) 60%, transparent);
+    background: transparent;
+    color: var(--color-on-primary);
+  }
+
+  .actions .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-on-primary);
+  }
+
+  .actions :global(:focus-visible) {
+    outline-color: var(--color-on-primary);
+  }
+
+  @media (max-width: 640px) {
+    p {
+      font-size: var(--text-base);
+      line-height: var(--text-base-lh);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .actions {
+      align-self: stretch;
+    }
+    .actions .btn {
+      flex: 1 1 100%;
+    }
+  }
+</style>

@@ -9,6 +9,7 @@ App web para llevar la caja de negocios pequeños con una o varias sucursales: v
 | `AGENTS.md` (este) | Siempre: mapa del código, comandos y convenciones. |
 | [`PRODUCT.md`](PRODUCT.md) | Antes de decidir qué construir o cómo redactar: usuarios, propósito, voz, principios. |
 | [`DESIGN.md`](DESIGN.md) | Antes de tocar UI: tokens, color, tipografía, íconos, navegación y el mundo de las páginas de acceso. |
+| «SEO y Web Vitals» (abajo, en este archivo) | Siempre que toques algo que se ve o se carga en el navegador, sobre todo en las páginas públicas. |
 | [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md) | Antes de tocar `src/data/` o `/app/*`: persona → negocios → sucursales → inventario, roles y rutas. |
 | [`docs/planes-de-suscripcion.md`](docs/planes-de-suscripcion.md) | Si tocas precios, planes o sus límites (`src/data/plans.ts`, migración `plan_limits`). |
 | [`docs/plan-mvp.md`](docs/plan-mvp.md) | Antes de elegir qué construir: pendientes hacia el MVP, por prioridad. |
@@ -20,7 +21,7 @@ No repitas en este archivo lo que ya dicen esos documentos. Enlázalos.
 
 ```sh
 pnpm install
-pnpm astro dev --background   # servidor de dev en segundo plano (levanta también `pnpm fn:ideas`, abajo, en segundo plano: sin él, ideas con IA falla); también: pnpm astro dev stop | status | logs (con pnpm: un astro global de otra versión da 500 en todo)
+pnpm astro dev --background   # servidor de dev en segundo plano (no levanta las Edge Functions: corre también `pnpm fn:ideas`, abajo, en segundo plano; sin él, ideas con IA falla); también: pnpm astro dev stop | status | logs (con pnpm: un astro global de otra versión da 500 en todo)
 pnpm build               # verificación mínima antes de dar algo por terminado
 pnpm astro check         # tipos (usa TypeScript 6: astro check no soporta la 7)
 pnpm test                # vitest: funciones puras (src/**/*.test.ts) y que planLimits coincida con las migraciones
@@ -31,10 +32,10 @@ Supabase: **se desarrolla y se prueba contra la base local** (Docker); la de pro
 ```sh
 pnpm db:start        # levanta Supabase local (la primera vez baja las imágenes). Studio: http://127.0.0.1:44323 · correos: :44324
 pnpm db:status       # URL y claves locales: van en .env.development.local (ver .env.example)
-pnpm db:reset        # base local desde cero: todas las migraciones + supabase/seed.sql (cuentas *@ejemplo.test, clave ejemplo123)
+pnpm db:reset        # base local desde cero: todas las migraciones + supabase/seed.sql (cuentas *@ejemplo.test, clave ejemplo123); al final reinicia PostgREST y Kong: si quedan los de antes, las consultas tardan o fallan con «An unexpected error occurred»
 pnpm db:types        # tipos desde la base local → src/lib/database.types.ts
 pnpm db:stop
-pnpm fn:ideas        # Edge Functions en local (el edge runtime está apagado): ideas, send-push, send-invite, whatsapp. Siempre junto con `astro dev`, en segundo plano. Necesita GROQ_API_KEY en .env.functions.local
+pnpm fn:ideas        # Edge Functions en local (el edge runtime está apagado): ideas, send-push, send-invite, whatsapp. Siempre junto con `astro dev`, en otro proceso en segundo plano (`astro dev` no lo arranca). Después de `db:start` o `db:stop`, vuelve a levantarlo. Necesita GROQ_API_KEY en .env.functions.local
 pnpm dlx supabase migration new <nombre>   # migración nueva; se prueba con db:reset, tests y la app en local
 ```
 
@@ -93,7 +94,7 @@ src/
 │   ├── navigation.ts # enlaces del Sidebar según rol (agrega aquí las rutas nuevas de /app)
 │   ├── types.ts      # tipos de dominio (Business, Branch, Product…)
 │   └── plans.ts      # planes, precios en US$ y la cuenta a Bs (bsTotal)
-├── lib/              # csv.ts (importar productos), supabase.ts (cliente de servidor), cache.ts (Redis de Upstash; opcional), mail.ts (correos para el equipo vía Resend; opcional), database.types.ts (generado), auth.ts, format.ts (dinero y texto), dates.ts (hora de Bolivia)
+├── lib/              # page-width.ts (ancho máximo de cada página de /app: DESIGN.md › Estructura), csv.ts (importar productos), supabase.ts (cliente de servidor), cache.ts (Redis de Upstash; opcional), mail.ts (correos para el equipo vía Resend; opcional), database.types.ts (generado), auth.ts, format.ts (dinero y texto), dates.ts (hora de Bolivia)
 ├── scripts/          # JS del navegador: auth-form.ts (validación y envío), action-forms.ts (formularios → Actions), sale-queue.ts (ventas sin conexión), nav-skeleton.ts (esqueleto al navegar en /app), auth-board.ts
 └── styles/
     ├── tokens.css    # todos los valores de diseño; colores con light-dark()
@@ -109,6 +110,7 @@ Fuera de `src/`: `scripts/release/` (notas de la versión actual para el aviso; 
 ## Convenciones
 
 - **Idioma:** la UI, los comentarios y los nombres de rutas van en español neutro con tuteo. Los identificadores de código van en inglés.
+- **Respuestas en español (siempre):** todo agente responde a la persona en español: mensajes, resúmenes, preguntas, planes y explicaciones. También los mensajes de commit. Solo el código, los comandos y los textos citados de herramientas quedan como están.
 - **Estilos:**
   - Usa solo `var(--…)` de `tokens.css`, nunca colores hex sueltos en los componentes.
   - El modo oscuro sale solo de `light-dark()`: no escribas bloques `@media (prefers-color-scheme)` para colores.
@@ -122,10 +124,12 @@ Fuera de `src/`: `scripts/release/` (notas de la versión actual para el aviso; 
   - Inputs de al menos 16px.
   - Nada se comunica solo con color.
   - `aria-*` correctos en los controles personalizados (popover, menú, toggles).
-- **Versiones y novedades (obligatorio):** la app usa semver `x.y.z`; la versión es la de `package.json`. Todo cambio que la persona nota (cambia cómo se usa la app o la actualiza) sube la versión **y** lleva su nota en el mismo commit:
-  - **Mayor (x):** cambia cómo se usa algo que ya existía (flujo rehecho, se quita una función, rediseño grande). **Menor (y):** función nueva; el parche vuelve a 0. **Parche (z):** mejora o arreglo que se nota.
+- **Versiones y novedades (obligatorio):** la app usa semver `x.y.z`; la versión es la de `package.json`. Todo cambio que la persona nota (cambia cómo se usa la app o la actualiza) lleva su nota en el mismo commit. La versión sube con calma, para que la app no parezca a medio hacer:
+  - **Una versión por deploy, no por commit.** Compárala con la de producción (`git show origin/main:package.json`). Si `dev` ya va por delante, tu cambio **reutiliza esa versión** y solo la sube si su tipo es más alto que el del salto pendiente. Ejemplo: main en 1.0.0 y dev en 1.0.1 (parche); llega una función nueva → 1.1.0; llega otra → sigue en 1.1.0, con su propia nota.
+  - **Mayor (x), casi nunca:** solo cuando la persona tiene que volver a aprender a usar una parte central de la app (vender, abrir y cerrar la caja, turnos, cuadre): el flujo se rehace de punta a punta, se quita una función que se usaba o se rediseña toda la app. Cambiar una opción, un orden, un campo o una pantalla suelta **no** es mayor. Ante la duda, menor. Si la subes, explica por qué en tu resumen.
+  - **Menor (y):** función nueva o cambio visible en cómo funciona algo; el parche vuelve a 0. **Parche (z):** arreglo o mejora chica. Los retoques solo visuales (colores, espaciado, tipografía, degradados) no suben nada si ya hay un salto pendiente: solo suman su nota.
   - Lo que no se nota (refactor, docs, CI, tests) no sube la versión ni lleva nota.
-  - La nota va en `src/content/novedades/AAAA-MM-DD-slug.md`: `title`, `date`, `summary` (una línea: franja y aviso), `para` (`todos`, `dueña` o `empleada`), `version` (la nueva de `package.json`) y `tipo` (`nuevo`, `mejora` o `arreglo`). Varias notas pueden compartir versión.
+  - La nota va en `src/content/novedades/AAAA-MM-DD-slug.md`: `title`, `date`, `summary` (una línea: franja y aviso), `para` (`todos`, `dueña` o `empleada`), `version` (la de `package.json` según la regla de arriba) y `tipo` (`nuevo`, `mejora` o `arreglo`). Varias notas pueden compartir versión.
   - El aviso «Salió la versión x.y.z» (campana y push, lleva a `/app/novedades#vx.y.z`) lo manda solo `.github/workflows/announce-release.yml` cuando termina el deploy a producción, una vez por versión. Si un deploy lleva varias versiones (p. ej. 0.4.4 y 0.5.0), sale un solo aviso con las notas de todas. El mismo workflow crea la etiqueta `v<versión>` en el commit desplegado. No crees avisos ni etiquetas a mano. En local: `DB_URL=… pnpm release:announce`.
   - `pnpm test` falla si `package.json` no coincide con la versión de la nota más nueva. Novedades guarda el historial por versión; la franja y el «Nuevo» del menú se apagan al verla (cookie `novedades-vistas`, con la versión).
 - **Commit y push (automático, solo a `dev`):** al terminar **cualquier** tarea que cambie archivos (suba o no la versión, también docs), haz commit en la rama local `dev` y push a `origin/dev`, sin preguntar. Nunca quedan cambios tuyos sin commit.
@@ -143,6 +147,45 @@ Fuera de `src/`: `scripts/release/` (notas de la versión actual para el aviso; 
 - **Componentes propios, no nativos:** donde exista un componente de la casa, úsalo en vez del control nativo. Listas para elegir: `SelectMenu` (con `scope` para acotar opciones según otro campo, `allowCustom` para aceptar lo escrito y `select:options` para opciones que cambian en el navegador; nunca `<select>` ni `<datalist>`; `FormInput options` ya lo usa). Campos: `FormInput`. Diálogos: `Modal`/`AppDialog`. Fechas: `DatePicker` (un día) y `DateRangePicker` (rango); nunca `type="date"`. Horas: `TimeInput` (`.astro` y `.tsx`; `FormInput type="time"` ya lo usa); nunca `type="time"`. Casillas y opciones: el `<input type="checkbox|radio">` real ya se dibuja con los tokens (`app.css`, capa base); con etiqueta, `Checkbox`. En islas React, los de `src/components/ui/`. Si no hay uno, créalo como componente reutilizable antes de usar el nativo. Funciona también en filas clonadas de un `<template>`: cambia `__i__` en `id`, `for` y `aria-*`, como hace Invitar en `empleados.astro`.
 - **Formularios de /app:** en páginas Astro, `<form data-action="nombreDeLaAccion">` con `FormInput` y `Modal` (`src/components/app/`); en islas React, `actions.x()` directo.
 - **Después de guardar, sin recargar:** marca con `data-region="nombre"` cada bloque de la página que muestra datos que cambian (totales, tablas, la isla, `PageHeader live`). `action-forms.ts` y las islas llaman a `refreshRegions()` (`src/scripts/refresh.ts`), que vuelve a pedir la página y cambia solo esas regiones; las islas conservan su estado y reciben los props nuevos. Un script que se ata a elementos al cargar usa `onRegions(init)`. `data-reload` (o `reload` en `Modal`) recarga entera: solo cuando cambia el Sidebar o la sesión.
+
+## SEO y Web Vitals (siempre)
+
+Toda tarea que toque una página, un layout, un componente visible, estilos, fuentes, imágenes o scripts de cliente cuida el SEO y las Core Web Vitals. La meta es el umbral «Bueno» de Google en el percentil 75, en móvil: **LCP ≤ 2,5 s**, **INP ≤ 200 ms** y **CLS ≤ 0,1**. En Lighthouse móvil: **Rendimiento ≥ 90** y **SEO, Accesibilidad y Buenas prácticas = 100** en las páginas públicas. Un cambio nunca empeora estas cifras sin decirlo y explicar por qué.
+
+- **Qué se indexa:**
+  - Las páginas públicas (`/`, `/planes`, `/privacidad`, `/terminos`) se indexan.
+  - `/app/*`, `/auth/*`, `/api/*`, `/pantalla` y `/r/*` llevan `noindex` y quedan fuera del sitemap.
+  - Una página pública nueva se agrega al sitemap y a los enlaces del pie.
+- **Metadatos:**
+  - Cada página pública tiene su propio `title` (≤ 60 caracteres, con la intención de búsqueda primero y «· Caja Simple» al final) y su `description` (120–155 caracteres), vía `SiteLayout`.
+  - Lleva canonical absoluto, Open Graph (`og:title`, `og:description`, `og:url`, `og:image` 1200×630) y `twitter:card`. Todo sale de `BaseHead.astro`: no se escriben `<meta>` sueltos en las páginas.
+- **Estructura:**
+  - Un solo `<h1>` por página. Los encabezados van en orden (h2 → h3), sin saltar niveles para lograr un estilo.
+  - Usa HTML semántico (`header`, `main`, `nav`, `section` con `aria-labelledby`, `footer`).
+  - Los enlaces llevan texto que dice adónde van, nunca «clic aquí».
+  - El texto importante para buscar se renderiza en el servidor, nunca solo con JS.
+- **Datos estructurados:** JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`, `FAQPage`) solo con datos verdaderos y los mismos que se ven en la página. Nunca calificaciones, reseñas ni cifras inventadas (ver «Datos falsos»).
+- **LCP:**
+  - Lo que se ve primero (título del hero y CTA) es HTML del servidor que no espera JS, fuentes ni datos lentos.
+  - Una imagen grande arriba usa `<Image>` / `<Picture>` de `astro:assets` (AVIF/WebP, `width` y `height`), con `loading="eager"` y `fetchpriority="high"` solo en esa. Las demás van `lazy`.
+  - En las páginas públicas no hay consultas lentas que bloqueen el render. Lo que depende de la base o de la sesión se cachea, o se resuelve después sin mover lo de arriba.
+- **CLS:**
+  - Toda imagen, iframe, video o embed tiene dimensiones o `aspect-ratio`.
+  - Todo lo que aparece después (barra de promo, avisos, esqueletos, contadores) tiene su espacio reservado.
+  - Nunca se inserta contenido encima de lo ya pintado.
+  - Las animaciones usan solo `transform` y `opacity`, nunca `width`, `height`, `top` o `margin`.
+- **INP:**
+  - JS mínimo en las páginas públicas.
+  - Islas solo si hacen falta, con `client:visible` o `client:idle` antes que `client:load`.
+  - Los handlers hacen poco y ceden el hilo: el trabajo pesado va a `requestIdleCallback` / `scheduler.yield()` o a después de pintar.
+  - Los listeners de scroll y toque son `passive`.
+  - Nada de leer y escribir el layout en bucle.
+- **Fuentes:** locales con `@fontsource` (nunca de un CDN externo), solo los pesos y subconjuntos que se usan, `font-display: swap` y `preload` solo de la que pinta arriba.
+- **Terceros:** no se agregan scripts de terceros (analítica, chat, píxeles) sin pedirlo. Si se pide uno, va `defer`, `async` o después de la interacción.
+- **Peso:** todo recurso nuevo de las páginas públicas (imagen, librería, fuente) justifica su tamaño. Revisa el peso del bundle tras `pnpm build`.
+- **Cómo se verifica:**
+  - Al cambiar una página pública, corre Lighthouse en modo móvil sobre esa página: en local, con `pnpm astro dev` solo como referencia de SEO y CLS; las cifras de rendimiento valen en el deploy de vista previa.
+  - Al terminar, informa las cifras de antes y después (LCP, CLS, INP o TBT, y las puntuaciones). Si alguna empeora o no llega a la meta, dilo.
 
 ## Herramientas
 

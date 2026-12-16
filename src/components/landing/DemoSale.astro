@@ -18,8 +18,8 @@ const steps = [500, 650, 650, 650, 650, 600, 600, 600, 900];
   steps={steps}
 >
   <ul class="picks" role="list">
-    <li class="pick" data-tap="1 2"><span>Leche 1 L</span><span class="num">Bs 7,00</span></li>
-    <li class="pick" data-tap="3"><span>Mantequilla 200 g</span><span class="num">Bs 12,50</span></li>
+    <li class="pick" data-tap="1 2"><span>Leche 1&nbsp;L</span><span class="num">Bs 7,00</span></li>
+    <li class="pick" data-tap="3"><span>Mantequilla 200&nbsp;g</span><span class="num">Bs 12,50</span></li>
     <li class="pick" data-tap="4"><span>Galletas</span><span class="num">Bs 5,00</span></li>
   </ul>
 
@@ -72,6 +72,16 @@ const steps = [500, 650, 650, 650, 650, 600, 600, 600, 900];
     font-size: var(--text-xs);
     line-height: var(--text-xs-lh);
     font-weight: var(--font-medium);
+  }
+
+  /* Nombres largos: dos líneas como mucho, sin dejar la unidad sola. */
+  .pick > span:first-child {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    hyphens: auto;
   }
 
   .pick .num {

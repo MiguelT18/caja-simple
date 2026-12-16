@@ -1,5 +1,5 @@
 ---
-// Precio de un plan como pide docs/planes-de-suscripcion.md: «US$ 5,50 al mes · hoy Bs 64».
+// Precio de un plan como pide docs/planes-de-suscripcion.md: «US$ 15 al mes · hoy Bs 177».
 // En la app (lead="bs") se paga en bolivianos: Bs como cifra grande y los dólares de nota.
 import { bsTotal, planUsd, priceOf, type Period, type PlanName, type Quote } from "@/data/plans";
 
@@ -16,7 +16,7 @@ const bs = (usd: number) => quote && `Bs ${bsTotal(usd, quote.rate, quote.tax).t
 const per = period === "mensual" ? "/mes" : "/año";
 // Sin tipo de cambio no hay Bs: queda el precio en dólares.
 const inBs = lead === "bs" && (plan === "Gratis" || quote);
-const big = plan === "Gratis" ? "Bs 0" : bs(planUsd.base[period]);
+const big = plan === "Gratis" ? "Bs 0" : bs(planUsd[plan][period]);
 ---
 
 {
@@ -26,7 +26,6 @@ const big = plan === "Gratis" ? "Bs 0" : bs(planUsd.base[period]);
         {big}
         {plan !== "Gratis" && <small>{per}</small>}
       </span>
-      {plan === "Sucursales" && <span class="extra num">+ {bs(planUsd.extraBranch[period])} por sucursal extra</span>}
       <span class="detail num">{plan === "Gratis" ? price.detail : `${price.usd}${quote?.tax ? " + impuestos" : ""}`}</span>
     </p>
   ) : (
@@ -76,10 +75,5 @@ const big = plan === "Gratis" ? "Bs 0" : bs(planUsd.base[period]);
     font-size: var(--text-sm);
     font-weight: var(--font-semibold);
     letter-spacing: 0;
-  }
-
-  .extra {
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
   }
 </style>

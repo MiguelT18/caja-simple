@@ -1,42 +1,13 @@
 ---
-// Preguntas frecuentes con <details> nativo: se abren con teclado y sin JS. Las respuestas salen de
-// PRODUCT.md y docs/planes-de-suscripcion.md; no prometen nada que la app no haga.
+// Preguntas frecuentes con <details> nativo: se abren con teclado y sin JS. Las preguntas viven en src/data/faq.ts, que
+// también arma el JSON-LD FAQPage de index.astro: lo que ven los buscadores es lo mismo que se ve aquí.
 import { Plus } from "@lucide/astro";
-
-const faqs = [
-  {
-    q: "¿Necesito una caja registradora o una impresora?",
-    a: "No. Caja Simple funciona en el navegador del celular o de la computadora que ya tienes en el local.",
-  },
-  {
-    q: "¿Mi equipo tiene que pagar?",
-    a: "Nunca. El plan es del negocio y lo paga quien lo administra, por sucursal. Quien trabaja en tu local entra gratis con su propia cuenta.",
-  },
-  {
-    q: "¿Qué incluye el plan Gratis y hasta cuándo dura?",
-    a: "No vence. Incluye una sucursal, hasta 150 productos, equipo ilimitado, ventas, gastos, turnos y cuadre. Cuando quieras, activas 30 días gratis del plan Negocio para probar el control de stock, los combos, importar desde Excel y el historial completo.",
-  },
-  {
-    q: "¿Qué pasa si se corta el internet en el local?",
-    a: "Puedes seguir vendiendo: las ventas quedan guardadas en el celular y se envían solas cuando vuelve la conexión.",
-  },
-  {
-    q: "¿Cómo pago el plan?",
-    a: "Por QR bancario, desde la app de cualquier banco. El precio está en dólares y se cobra en bolivianos al tipo de cambio del día. El plan se activa cuando confirmamos el pago.",
-  },
-  {
-    q: "¿Puedo tener mi negocio y además trabajar en uno ajeno?",
-    a: "Sí, con la misma cuenta. Cada negocio aparece con tu papel en él: «Tu negocio» o «Trabajas aquí».",
-  },
-  {
-    q: "¿Puedo llevarme mis datos?",
-    a: "Sí. Desde Tu cuenta descargas toda tu información cuando quieras.",
-  },
-];
+import { faqs } from "@/data/faq";
 ---
 
 <section class="wrap faq" aria-labelledby="faq-title">
   <header class="section-head">
+    <p class="eyebrow">Preguntas</p>
     <h2 id="faq-title">Preguntas frecuentes</h2>
     <p>Lo que suelen preguntar antes de empezar.</p>
   </header>

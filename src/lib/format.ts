@@ -1,3 +1,5 @@
+import { formatTime, type TimeFormat } from "./dates";
+
 const bs = new Intl.NumberFormat("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** «Bs 1.240,00». Con `sign`, antepone + o − (DESIGN.md: los montos llevan signo); sin él, solo los negativos llevan −. */
@@ -23,9 +25,12 @@ export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 
 /** ¿Termina al día siguiente? (22:00–06:00) */
 export const overnight = (s: { start: string; end: string }) => s.end < s.start;
 
-/** «07:00–14:00»; si cruza la medianoche, «22:00–06:00 +1» (con `long`, «… (termina al día siguiente)»). */
-export const shiftHours = (s: { start: string; end: string }, long = false) =>
-  `${s.start}–${s.end}${overnight(s) ? (long ? " (termina al día siguiente)" : " +1") : ""}`;
+/**
+ * «07:00–14:00»; si cruza la medianoche, «22:00–06:00 +1» (con `long`, «… (termina al día siguiente)»). Con `format`
+ * «12», en 12 horas: «7:00 a. m.–2:00 p. m.» (el de la persona: timeFormatOf).
+ */
+export const shiftHours = (s: { start: string; end: string }, long = false, format: TimeFormat = "24") =>
+  `${formatTime(s.start, format)}–${formatTime(s.end, format)}${overnight(s) ? (long ? " (termina al día siguiente)" : " +1") : ""}`;
 
 /** «2 h 10 min», «45 min». */
 export const duration = (min: number) => {

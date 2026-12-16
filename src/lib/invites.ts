@@ -11,6 +11,8 @@ export interface InviteForm {
   inviteJob: string[];
   inviteBranch: string[];
   inviteShift: string[];
+  /** «mesero» o «caja»; solo en restaurantes. */
+  inviteRole?: string[];
 }
 
 export interface InviteRow {
@@ -20,6 +22,7 @@ export interface InviteRow {
   jobTitle: string;
   branchId: string;
   shiftId: string;
+  handlesCash: boolean;
 }
 
 const uuid = z.uuid();
@@ -48,7 +51,8 @@ export function inviteRowsFrom(input: InviteForm, shifts: { id: string; branchId
     if (!shift) return at(`elige un turno.`);
     if (shift.branchId !== branchId) return at(`ese turno es de otra sucursal.`);
     seen.add(personId ?? email);
-    rows.push({ person, personId, email, jobTitle, branchId, shiftId });
+    const waiter = input.inviteRole?.[i] === "mesero";
+    rows.push({ person, personId, email, jobTitle: waiter && jobTitle === DEFAULT_JOB ? "Mesero" : jobTitle, branchId, shiftId, handlesCash: !waiter });
   }
   return { rows };
 }
